@@ -68,7 +68,7 @@ export class ReportLockService {
     now = new Date(),
   ): Promise<SupervisorAreaTaskStatus[]> {
     const assignments =
-      await ReportLockRepository.findActiveAssignmentsForSupervisor(supervisorId);
+      await ReportLockRepository.findActiveAssignmentsForSupervisor(supervisorId, now);
     return assignments.map((record) => mapAssignmentToAreaTaskStatus(record, now));
   }
 
@@ -79,8 +79,8 @@ export class ReportLockService {
     now = new Date(),
   ): Promise<PaginatedSupervisorReportWorkItems> {
     const [assignments, lateReports] = await Promise.all([
-      ReportLockRepository.findActiveAssignmentsForSupervisor(supervisorId),
-      ReportLockRepository.findLateReportsForSupervisor(supervisorId),
+      ReportLockRepository.findActiveAssignmentsForSupervisor(supervisorId, now),
+      ReportLockRepository.findLateReportsForSupervisor(supervisorId, now),
     ]);
     const areas = assignments.map((record) => mapAssignmentToAreaTaskStatus(record, now));
 

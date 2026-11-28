@@ -162,19 +162,42 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     ).rejects.toMatchObject({ code: "INVALID_FILE_REFERENCE", statusCode: 400 });
   });
 
-  it("[AC-20.1 / D-05, K-02] 4 role boleh baca/buat sesuai scope; Edit hanya pembuat sendiri atau OWNER", async () => {
+  it("semua role dapat membaca Comms; hanya OWNER dan ADMIN dapat membuat atau mengubah", async () => {
     const smEntry = makeRawEntry(smActor, { id: "comms-sm" });
     vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    vi.spyOn(CommsRepository, "findManyByProject").mockResolvedValue([smEntry]);
     vi.spyOn(CommsRepository, "create").mockResolvedValue(smEntry);
 
-    const smCreate = await invokeApp<ApiEnvelope<{ createdBy: { role: string } }>>(app, {
+    for (const actor of [ownerActor, adminActor, smActor, supActor]) {
+      const read = await invokeApp<ApiEnvelope>(app, {
+        method: "GET",
+        path: `/api/v1/projects/${PROJ_ID}/comms`,
+        headers: { Authorization: `Bearer ${makeToken(actor)}` },
+      });
+      expect(read.status, `${actor.role} dapat membaca Comms`).toBe(200);
+    }
+
+    const adminCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: `/api/v1/projects/${PROJ_ID}/comms`,
-      headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+      headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
       body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Koordinasi Logistik" },
     });
-    expect(smCreate.status).toBe(201);
-    expect(smCreate.body.data?.createdBy.role).toBe(Role.SITE_MANAGER);
+    expect(adminCreate.status).toBe(201);
+
+    const smCreate = await invokeApp<ApiEnvelope>(app, {
+        method: "POST",
+        path: `/api/v1/projects/${PROJ_ID}/comms`,
+        headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+        body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
+      });
+    const supCreate = await invokeApp<ApiEnvelope>(app, {
+      method: "POST",
+      path: `/api/v1/projects/${PROJ_ID}/comms`,
+      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
+    });
+    expect([smCreate.status, supCreate.status]).toEqual([403, 403]);
 
     vi.spyOn(CommsRepository, "findByIdWithProject").mockResolvedValue({
       ...smEntry,
@@ -182,31 +205,32 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     });
     vi.spyOn(CommsRepository, "update").mockResolvedValue(smEntry);
 
-    // Non-creator ADMIN ditolak edit catatan milik Site Manager
-    const adminEditOther = await invokeApp<ApiEnvelope>(app, {
+    const smEditOwn = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/comms/comms-sm",
+      headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+      body: { subject: "Update Site Manager" },
+    });
+    const supEdit = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/comms/comms-sm",
+      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      body: { subject: "Update Supervisor" },
+    });
+    const adminEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/comms/comms-sm",
       headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
-      body: { subject: "Coba ubah" },
+      body: { subject: "Update Admin" },
     });
-    expect(adminEditOther.status).toBe(403);
-
-    // Pembuat sendiri (SITE_MANAGER) & OWNER diizinkan edit
-    const [smEditOwn, ownerEditAny] = await Promise.all([
-      invokeApp<ApiEnvelope>(app, {
-        method: "PATCH",
-        path: "/api/v1/comms/comms-sm",
-        headers: { Authorization: `Bearer ${makeToken(smActor)}` },
-        body: { subject: "Update SM" },
-      }),
-      invokeApp<ApiEnvelope>(app, {
-        method: "PATCH",
-        path: "/api/v1/comms/comms-sm",
-        headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
-        body: { subject: "Update Owner" },
-      }),
-    ]);
-    expect([smEditOwn.status, ownerEditAny.status]).toEqual([200, 200]);
+    const ownerEdit = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/comms/comms-sm",
+      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      body: { subject: "Update Owner" },
+    });
+    expect([smEditOwn.status, supEdit.status]).toEqual([403, 403]);
+    expect([adminEdit.status, ownerEdit.status]).toEqual([200, 200]);
 
     // SUPERVISOR di luar scope project ditolak 403 AREA_SCOPE_FORBIDDEN
     vi.spyOn(ProjectRepository, "findById")

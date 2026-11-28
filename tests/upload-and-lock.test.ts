@@ -4,6 +4,7 @@ import { app } from "../src/app.js";
 import { ReportLockRepository } from "../src/features/report/report-lock.repository.js";
 import { ReportLockService } from "../src/features/report/report-lock.service.js";
 import { ReportUploadSessionService } from "../src/features/report/report-upload-session.service.js";
+import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { FileRepository } from "../src/features/upload/file.repository.js";
 import { UploadRepository } from "../src/features/upload/upload.repository.js";
 import { UploadSessionRepository } from "../src/features/upload/upload-session.repository.js";
@@ -26,20 +27,29 @@ const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
 const STORED_FILE_ID = "33333333-3333-4333-8333-333333333333";
 const SESSION_ID = "44444444-4444-4444-8444-444444444444";
 
-function supHeader(sub = "sup-1") {
+function fieldHeader(sub: string, role: Role, username: string, name: string, jobTitle: string) {
   const token = signAccessToken({
     sub,
-    role: Role.SUPERVISOR,
-    username: "sup1",
-    name: "Budi Pengawas",
-    jobTitle: "Supervisor",
+    role,
+    username,
+    name,
+    jobTitle,
   });
   return { Authorization: `Bearer ${token}` };
+}
+
+function supHeader(sub = "sup-1") {
+  return fieldHeader(sub, Role.SUPERVISOR, "sup1", "Budi Pengawas", "Supervisor");
+}
+
+function siteManagerHeader(sub = "sm-1") {
+  return fieldHeader(sub, Role.SITE_MANAGER, "sm1", "Budi Site Manager", "Site Manager");
 }
 
 function mockArea(supervisorId: string, endDate: Date | null = null) {
   return vi.spyOn(UploadRepository, "findAreaWithAssignments").mockResolvedValue({
     id: AREA_ID,
+    code: "QA-AREA",
     projectId: PROJECT_ID,
     project: { id: PROJECT_ID, code: "VLA01" },
     assignments: [
@@ -74,6 +84,21 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
     expect(uploadRes.status).toBe(403);
     expect(uploadRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
 
+    mockArea("sm-lain");
+    const managerUpload = await invokeApp<ApiEnvelope>(app, {
+      method: "POST",
+      path: "/api/v1/uploads/sessions",
+      headers: siteManagerHeader(),
+      body: {
+        areaId: AREA_ID,
+        reportSessionId: SESSION_ID,
+        reportDate: "2026-11-16",
+        file: { fileName: "foto.jpg", contentType: "image/jpeg", fileSizeBytes: 250_000 },
+      },
+    });
+    expect(managerUpload.status).toBe(403);
+    expect(managerUpload.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
+
     vi.spyOn(FileRepository, "findById").mockResolvedValue({
       id: STORED_FILE_ID,
       driveFileId: "drive-1",
@@ -85,7 +110,7 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
         report: {
           supervisorId: "sup-lain",
           area: {
-            project: { siteManagerId: null },
+            project: { id: PROJECT_ID },
             assignments: [{ supervisorId: "sup-lain" }],
           },
         },
@@ -95,6 +120,11 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
       projectDocument: null,
       commsEntry: null,
     } as never);
+    vi.spyOn(ProjectRepository, "findById").mockImplementation(async (_id, supervisorUserId, siteManagerUserId) => {
+      if (!supervisorUserId && !siteManagerUserId) return { id: PROJECT_ID } as never;
+      if (supervisorUserId === "sup-1" || siteManagerUserId === "sm-1") return null;
+      return null;
+    });
     const viewRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
       path: `/api/v1/files/${STORED_FILE_ID}/content`,
@@ -102,6 +132,14 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
     });
     expect(viewRes.status).toBe(403);
     expect(viewRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
+
+    const managerViewRes = await invokeApp<ApiEnvelope>(app, {
+      method: "GET",
+      path: `/api/v1/files/${STORED_FILE_ID}/content`,
+      headers: siteManagerHeader(),
+    });
+    expect(managerViewRes.status).toBe(403);
+    expect(managerViewRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
   });
 
   it("menolak inisiasi upload di luar rentang penugasan (BR-10)", async () => {
@@ -181,6 +219,22 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
     expect(okRes.body.data?.storedFileId).toBe(STORED_FILE_ID);
     expect(okRes.body.data?.uploadSessionId).toBe("us-photo-1");
     expect(okRes.body.data?.chunkSizeBytes).toBeGreaterThan(0);
+
+    mockArea("sm-1");
+    const siteManagerRes = await invokeApp<
+      ApiEnvelope<{ storedFileId: string; uploadSessionId: string; chunkSizeBytes: number }>
+    >(app, {
+      method: "POST",
+      path: "/api/v1/uploads/sessions",
+      headers: siteManagerHeader(),
+      body: {
+        areaId: AREA_ID,
+        reportSessionId: SESSION_ID,
+        reportDate: "2026-11-16",
+        file: { fileName: "foto-sm.webp", contentType: "image/webp", fileSizeBytes: 180_000 },
+      },
+    });
+    expect(siteManagerRes.status).toBe(201);
   });
 
   it("menghitung kunci bertahap urut terlama, melewati libur rutin, dan melempar 423 (AC-10.1, BR-11, BR-20)", async () => {

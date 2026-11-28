@@ -1,5 +1,5 @@
 import { Prisma, ProjectStatus } from "@prisma/client";
-import { canEditCommsEntry, isCommsAllowedRole } from "../../helpers/access-policy.helper.js";
+import { isCommsAllowedRole, isCommsMutationAllowedRole } from "../../helpers/access-policy.helper.js";
 import type { AuthenticatedUser } from "../../types/express.d.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import type { CommsEntryItem } from "./comms.type.js";
@@ -43,20 +43,17 @@ export type RawCommsWithProject = Prisma.CommsEntryGetPayload<{
   select: typeof commsWithProjectSelect;
 }>;
 
-/** Memastikan role pengguna termasuk kebijakan akses modul Comms (BR-35, K-02). */
+/** Memastikan role pengguna boleh membaca Comms; project scope divalidasi oleh ProjectService. */
 export function assertCommsRoleAccess(actor: AuthenticatedUser): void {
   if (!isCommsAllowedRole(actor.role)) {
     throw new ResponseError("FORBIDDEN", "Anda tidak memiliki akses ke modul Comms project.");
   }
 }
 
-/** Memastikan hanya pembuat catatan atau OWNER yang boleh mengubah entri Comms (BR-35, D-05). */
-export function assertCanEditComms(actor: AuthenticatedUser, createdById: string): void {
-  if (!canEditCommsEntry(actor, createdById)) {
-    throw new ResponseError(
-      "FORBIDDEN",
-      "Hanya pembuat catatan atau Owner yang dapat mengubah catatan Comms ini.",
-    );
+/** Memastikan hanya OWNER atau ADMIN yang dapat mengubah Comms. */
+export function assertCommsMutationAccess(actor: AuthenticatedUser): void {
+  if (!isCommsMutationAllowedRole(actor.role)) {
+    throw new ResponseError("FORBIDDEN", "Hanya Owner atau Admin yang dapat mengubah Comms.");
   }
 }
 

@@ -7,7 +7,10 @@ export class FileRepository {
       include: {
         reportPhoto: { select: { report: { select: {
           supervisorId: true,
-          area: { select: { assignments: { select: { supervisorId: true } }, project: { select: { siteManagerId: true } } } },
+          area: { select: {
+            assignments: { select: { supervisorId: true } },
+            project: { select: { id: true } },
+          } },
         } } } },
         paymentRecord: { select: { id: true } },
         drawing: { select: { projectId: true } },

@@ -2,6 +2,7 @@ import { ProjectStatus, ReportStatus, Role, WeatherType } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { ReportRepository } from "../src/features/report/report.repository.js";
+import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import {
@@ -126,9 +127,11 @@ describe("TASK-09 Report Detail & Owner Revision Snapshot JSON", () => {
   });
 
   it("menolak SUPERVISOR membaca detail laporan area lain & mengizinkan OWNER/ADMIN (AC-07.1, BR-03)", async () => {
-    vi.spyOn(ReportRepository, "findReportDetailById").mockResolvedValue(
-      makeReportRecord({ status: ReportStatus.SUBMITTED }),
-    );
+    const report = makeReportRecord({ status: ReportStatus.SUBMITTED });
+    vi.spyOn(ReportRepository, "findReportDetailById").mockResolvedValue(report);
+    vi.spyOn(ProjectRepository, "findById")
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: report.area.project.id } as never);
     const forbiddenRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
       path: `/api/v1/reports/${TEST_REPORT_ID}`,

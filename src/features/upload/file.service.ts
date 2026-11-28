@@ -93,7 +93,13 @@ export class FileService {
     file: NonNullable<Awaited<ReturnType<typeof FileRepository.findById>>>,
     user: AuthenticatedUser,
   ): Promise<void> {
-    if (file.reportPhoto) return FileService.assertReportRead(file.reportPhoto.report, user);
+    if (file.reportPhoto) {
+      if ((user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) &&
+          file.reportPhoto.report.supervisorId !== user.id) {
+        await ProjectService.assertCanAccessProject(user, file.reportPhoto.report.area.project.id);
+      }
+      return FileService.assertReportRead(file.reportPhoto.report, user);
+    }
     if (file.paymentRecord || file.projectDocument) return FileService.assertOwner(user.role);
     if (file.drawing) {
       await ProjectService.assertCanAccessProject(user, file.drawing.projectId);
@@ -110,16 +116,13 @@ export class FileService {
   private static assertReportRead(
     report: {
       supervisorId: string;
-      area: { assignments: { supervisorId: string }[]; project: { siteManagerId: string | null } };
+      area: { assignments: { supervisorId: string }[] };
     },
     user: AuthenticatedUser,
   ): void {
     if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
     const assigned = report.area.assignments.some((item) => item.supervisorId === user.id);
-    const allowed =
-      report.supervisorId === user.id ||
-      assigned ||
-      (user.role === Role.SITE_MANAGER && report.area.project.siteManagerId === user.id);
+    const allowed = report.supervisorId === user.id || assigned;
     if (!allowed) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
   }
 

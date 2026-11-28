@@ -54,6 +54,7 @@ export interface FindProjectsParams {
 export class ProjectRepository {
   /** Mengambil daftar project aktif (non-arsip & non-selesai) berpaginasi (US-04, BR-03, BR-39, BR-41). */
   static async findManyAndCount(params: FindProjectsParams): Promise<[ProjectListItem[], number]> {
+    const assignmentActiveAt = new Date();
     const scopeWhere: Prisma.ProjectWhereInput = params.siteManagerUserId
       ? {
           OR: [
@@ -62,7 +63,7 @@ export class ProjectRepository {
               areas: {
                 some: {
                   deletedAt: null,
-                  assignments: { some: { supervisorId: params.siteManagerUserId, endDate: null } },
+                  assignments: { some: { supervisorId: params.siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
                 },
               },
             },
@@ -73,7 +74,7 @@ export class ProjectRepository {
             areas: {
               some: {
                 deletedAt: null,
-                assignments: { some: { supervisorId: params.supervisorUserId, endDate: null } },
+                assignments: { some: { supervisorId: params.supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
               },
             },
           }
@@ -137,6 +138,7 @@ export class ProjectRepository {
     supervisorUserId?: string,
     siteManagerUserId?: string,
   ): Promise<ProjectDetail | null> {
+    const assignmentActiveAt = new Date();
     return prisma.project.findFirst({
       where: {
         id,
@@ -150,7 +152,7 @@ export class ProjectRepository {
               areas: {
                 some: {
                   deletedAt: null,
-                  assignments: { some: { supervisorId: siteManagerUserId, endDate: null } },
+                  assignments: { some: { supervisorId: siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
                 },
               },
             },
@@ -162,7 +164,7 @@ export class ProjectRepository {
           areas: {
             some: {
               deletedAt: null,
-              assignments: { some: { supervisorId: supervisorUserId, endDate: null } },
+              assignments: { some: { supervisorId: supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
             },
           },
         }),
@@ -184,12 +186,12 @@ export class ProjectRepository {
               ? {
                   OR: [
                     { project: { siteManagerId: siteManagerUserId } },
-                    { assignments: { some: { supervisorId: siteManagerUserId, endDate: null } } },
+                    { assignments: { some: { supervisorId: siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } } },
                   ],
                 }
               : supervisorUserId
                 ? {
-                    assignments: { some: { supervisorId: supervisorUserId, endDate: null } },
+                    assignments: { some: { supervisorId: supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
                   }
                 : {}),
           },

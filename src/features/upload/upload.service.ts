@@ -1,7 +1,7 @@
 import { DriveUploadSessionStatus, Role, StoragePurpose, StorageTargetType, StoredFileStatus, UploadSessionStatus } from "@prisma/client";
 import { env } from "../../configs/env.config.js";
 import { logger } from "../../configs/logger.config.js";
-import { isCommsAllowedRole } from "../../helpers/access-policy.helper.js";
+import { isCommsMutationAllowedRole } from "../../helpers/access-policy.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { cancelDriveUploadSession, createDriveUploadSession, getDriveUploadOffset, sendDriveChunk } from "../../utils/storage/drive-upload.adapter.js";
@@ -90,7 +90,7 @@ export class UploadService {
   }
 
   private static async resolveReportTarget(body: FieldUploadBody, user: AuthenticatedUser) {
-    if (user.role !== Role.SUPERVISOR) throw new ResponseError("FORBIDDEN");
+    if (user.role !== Role.SUPERVISOR && user.role !== Role.SITE_MANAGER) throw new ResponseError("FORBIDDEN");
     const area = await UploadRepository.findAreaWithAssignments(body.areaId);
     assertSupervisorScope(area, user.id, body.reportDate);
     await ReportUploadSessionService.assertCanSign({ sessionId: body.reportSessionId, areaId: body.areaId, reportDate: body.reportDate }, user);
@@ -111,7 +111,7 @@ export class UploadService {
   private static async resolveOfficeTarget(body: OfficeUploadBody, user: AuthenticatedUser) {
     const target = UploadService.officeTarget(body);
     if (body.purpose === "comms-attachment") {
-      if (!isCommsAllowedRole(user.role)) throw new ResponseError("FORBIDDEN");
+      if (!isCommsMutationAllowedRole(user.role)) throw new ResponseError("FORBIDDEN");
       await ProjectService.assertCanAccessProject(user, body.projectId);
     } else if (user.role !== Role.OWNER) throw new ResponseError("FORBIDDEN");
     await UploadService.assertOfficeTargetExists(body);

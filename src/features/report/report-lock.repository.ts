@@ -3,10 +3,11 @@ import { prisma } from "../../configs/prisma-client.config.js";
 
 export class ReportLockRepository {
   /** Mengambil daftar penugasan aktif supervisor beserta laporan dan riwayat buka kunci (BR-03, BR-08, BR-20). */
-  static async findActiveAssignmentsForSupervisor(supervisorId: string) {
+  static async findActiveAssignmentsForSupervisor(supervisorId: string, asOf = new Date()) {
     return prisma.areaAssignment.findMany({
       where: {
         supervisorId,
+        startDate: { lte: asOf },
         endDate: null,
         area: {
           deletedAt: null,
@@ -58,14 +59,30 @@ export class ReportLockRepository {
   }
 
   /** Mengambil laporan terlambat yang masih aktif untuk daftar tindak lanjut Supervisor. */
-  static async findLateReportsForSupervisor(supervisorId: string) {
+  static async findLateReportsForSupervisor(supervisorId: string, asOf = new Date()) {
     return prisma.dailyReport.findMany({
       where: {
         supervisorId,
         status: ReportStatus.SUBMITTED,
         isLate: true,
         archivedAt: null,
-        area: { deletedAt: null, project: { deletedAt: null } },
+        area: {
+          deletedAt: null,
+          project: {
+            deletedAt: null,
+            OR: [
+              { siteManagerId: supervisorId },
+              {
+                areas: {
+                  some: {
+                    deletedAt: null,
+                    assignments: { some: { supervisorId, startDate: { lte: asOf }, endDate: null } },
+                  },
+                },
+              },
+            ],
+          },
+        },
       },
       orderBy: [{ reportDate: "asc" }, { createdAt: "asc" }],
       select: {
