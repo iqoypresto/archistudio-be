@@ -16,7 +16,7 @@ export class CommsController {
     ResponseHelper.ok(res, COMMS_MESSAGES.LIST_FETCHED, entries);
   }
 
-  /** Membuat catatan Comms baru oleh OWNER (US-20, AC-20.1, BR-35). */
+  /** Membuat catatan Comms baru oleh OWNER atau ADMIN. */
   static async createEntry(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const params = validate(CommsValidation.PARAMS.projectId, req.params);
@@ -25,7 +25,7 @@ export class CommsController {
     ResponseHelper.created(res, COMMS_MESSAGES.CREATED, entry);
   }
 
-  /** Memperbarui catatan Comms oleh OWNER (US-20, BR-35). */
+  /** Memperbarui catatan Comms oleh OWNER atau ADMIN. */
   static async updateEntry(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const params = validate(CommsValidation.PARAMS.commsId, req.params);

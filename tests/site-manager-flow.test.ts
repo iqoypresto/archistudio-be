@@ -29,6 +29,7 @@ const SM_ID = "22222222-2222-4222-8222-222222222222";
 const now = new Date("2026-11-24T00:00:00.000Z");
 
 const ownerActor: AuthenticatedUser = { id: "u-owner", role: Role.OWNER, username: "owner", name: "Owner", jobTitle: "Owner" };
+const adminActor: AuthenticatedUser = { id: "u-admin", role: Role.ADMIN, username: "admin", name: "Admin", jobTitle: "Admin" };
 const smActor: AuthenticatedUser = { id: SM_ID, role: Role.SITE_MANAGER, username: "sm1", name: "Budi SM", jobTitle: "Site Manager" };
 const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup1", name: "Agus Sup", jobTitle: "Supervisor" };
 
@@ -42,7 +43,7 @@ const authHeader = (actor: AuthenticatedUser) => ({
   })}`,
 });
 
-describe("REV-01..REV-04 Site Manager Flow, Area Assignment & 4-Role Comms Upload", () => {
+describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("[BR-41 / D-01, K-03] Project validasi siteManagerId aktif berperan SITE_MANAGER", async () => {
@@ -88,31 +89,35 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & 4-Role Comms Uploa
     ).rejects.toMatchObject({ code: "FORBIDDEN", statusCode: 403 });
   });
 
-  it("[BR-03 / BR-41 / K-01] SITE_MANAGER dapat membaca laporan tim di project yang dipegang & filter scope own/team", () => {
-    const teamReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
-    teamReport.area.project.siteManagerId = SM_ID;
-    expect(() => assertCanReadReport(teamReport, smActor)).not.toThrow();
+  it("[BR-03 / BR-41 / K-01] SITE_MANAGER mengikuti scope laporan Supervisor: area penugasan dan laporan sendiri", () => {
+    const projectOnlyReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
+    projectOnlyReport.area.project.siteManagerId = SM_ID;
+    expect(() => assertCanReadReport(projectOnlyReport, smActor)).toThrowError();
 
-    const otherProjectReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
-    otherProjectReport.area.project.siteManagerId = "other-sm";
-    expect(() => assertCanReadReport(otherProjectReport, smActor)).toThrowError();
+    const assignedReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
+    assignedReport.area.assignments.push({
+      supervisorId: SM_ID,
+      startDate: new Date("2026-11-16T00:00:00.000Z"),
+      endDate: null,
+    });
+    expect(() => assertCanReadReport(assignedReport, smActor)).not.toThrow();
 
     const ownWhere = buildReportsWhere(
       { page: 1, pageSize: 10, sortBy: "reportDate", sortOrder: "desc", scope: "own" },
       smActor,
     );
-    expect(ownWhere.AND).toEqual([{ supervisorId: SM_ID }]);
-
     const teamWhere = buildReportsWhere(
       { page: 1, pageSize: 10, sortBy: "reportDate", sortOrder: "desc", scope: "team" },
       smActor,
     );
-    expect(teamWhere.AND).toEqual([
-      { area: { project: { siteManagerId: SM_ID } }, supervisorId: { not: SM_ID } },
-    ]);
+    expect(ownWhere.supervisorId).toBe(SM_ID);
+    expect(ownWhere).toMatchObject({
+      area: { assignments: { some: { supervisorId: SM_ID } } },
+    });
+    expect(teamWhere).toEqual(ownWhere);
   });
 
-  it("[BR-35 / K-02] POST /uploads/sessions purpose comms-attachment mengizinkan SITE_MANAGER & SUPERVISOR sesuai scope project", async () => {
+  it("Comms attachment dapat dibuat OWNER/ADMIN; role field hanya membaca", async () => {
     vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
       id: PROJ_ID, code: "VLA01", name: "Villa", location: "Bali", clientName: "Klien",
       startDate: now, endDate: null, status: ProjectStatus.BERJALAN, timezone: "Asia/Jakarta",
@@ -127,7 +132,27 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & 4-Role Comms Uploa
       uploadSession: { id: "us-comms-1" },
     } as never);
 
-    const [smRes, supRes] = await Promise.all([
+    const [ownerRes, adminRes, smRes, supRes] = await Promise.all([
+      invokeApp<ApiEnvelope<{ storedFileId: string; uploadSessionId: string }>>(app, {
+        method: "POST",
+        path: "/api/v1/uploads/sessions",
+        headers: authHeader(ownerActor),
+        body: {
+          purpose: "comms-attachment",
+          projectId: PROJ_ID,
+          file: { fileName: "owner.pdf", contentType: "application/pdf", fileSizeBytes: 100_000 },
+        },
+      }),
+      invokeApp<ApiEnvelope<{ storedFileId: string; uploadSessionId: string }>>(app, {
+        method: "POST",
+        path: "/api/v1/uploads/sessions",
+        headers: authHeader(adminActor),
+        body: {
+          purpose: "comms-attachment",
+          projectId: PROJ_ID,
+          file: { fileName: "admin.pdf", contentType: "application/pdf", fileSizeBytes: 100_000 },
+        },
+      }),
       invokeApp<ApiEnvelope<{ storedFileId: string; uploadSessionId: string }>>(app, {
         method: "POST",
         path: "/api/v1/uploads/sessions",
@@ -150,9 +175,9 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & 4-Role Comms Uploa
       }),
     ]);
 
-    expect(smRes.status).toBe(201);
-    expect(supRes.status).toBe(201);
-    expect(smRes.body.data?.storedFileId).toBe("sf-comms-1");
-    expect(supRes.body.data?.uploadSessionId).toBe("us-comms-1");
+    expect(ownerRes.status).toBe(201);
+    expect(adminRes.status).toBe(201);
+    expect(smRes.status).toBe(403);
+    expect(supRes.status).toBe(403);
   });
 });

@@ -1,8 +1,9 @@
-import { ReportStatus, StoragePurpose, StorageTargetType, StoredFileStatus, UploadSessionPhotoStatus } from "@prisma/client";
+import { ReportStatus, Role, StoragePurpose, StorageTargetType, StoredFileStatus, UploadSessionPhotoStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { ReportRepository } from "../src/features/report/report.repository.js";
 import { ReportUploadSessionRepository } from "../src/features/report/report-upload-session.repository.js";
+import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import {
   makeReportRecord,
@@ -41,7 +42,19 @@ function reportBody() {
   };
 }
 
-function mockValidSubmit() {
+function fieldHeader(role: Role, userId: string) {
+  return {
+    Authorization: `Bearer ${signAccessToken({
+      sub: userId,
+      role,
+      username: role.toLowerCase(),
+      name: role === Role.SITE_MANAGER ? "Budi Site Manager" : "Budi Pengawas",
+      jobTitle: role === Role.SITE_MANAGER ? "Site Manager" : "Supervisor",
+    })}`,
+  };
+}
+
+function mockValidSubmit(actorId = "sup-1") {
   vi.spyOn(ReportRepository, "findAreaContextForSubmit").mockResolvedValue({
     id: TEST_AREA_ID,
     code: "A",
@@ -50,7 +63,7 @@ function mockValidSubmit() {
       startDate: new Date("2026-11-16T00:00:00.000Z"), endDate: null,
       timezone: "Asia/Jakarta", routineHolidays: [0],
     },
-    assignments: [{ supervisorId: "sup-1", startDate: new Date("2026-11-16T00:00:00.000Z"), endDate: null }],
+    assignments: [{ supervisorId: actorId, startDate: new Date("2026-11-16T00:00:00.000Z"), endDate: null }],
     reports: [], unlocks: [],
   } as never);
   vi.spyOn(ReportUploadSessionRepository, "claimForFinalizing").mockResolvedValue(true);
@@ -61,7 +74,7 @@ function mockValidSubmit() {
       storedFileId: TEST_STORED_FILE_ID,
       storedFile: {
         status: StoredFileStatus.READY,
-        uploadedById: "sup-1",
+        uploadedById: actorId,
         purpose: StoragePurpose.REPORT_PHOTO,
         targetType: StorageTargetType.REPORT_UPLOAD_SESSION,
         targetId: SESSION_ID,
@@ -73,13 +86,13 @@ function mockValidSubmit() {
   );
 }
 
-describe("Supervisor report direct submission", () => {
+describe("Field role report direct submission", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
-  it("membuat laporan terkirim dan membubuhkan paraf setelah sesi foto dikonfirmasi server", async () => {
+  it("Supervisor mengirim laporan langsung dan membubuhkan paraf setelah sesi foto dikonfirmasi", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-16T10:00:00.000Z"));
     mockValidSubmit();
@@ -93,6 +106,22 @@ describe("Supervisor report direct submission", () => {
     });
     expect(ReportUploadSessionRepository.finalizeAndCreateReport).toHaveBeenCalledWith(
       expect.objectContaining({ report: expect.objectContaining({ signedByName: "Budi Pengawas" }) }),
+    );
+  });
+
+  it("Site Manager mengikuti alur Supervisor dan mengirim langsung tanpa approval terpisah", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-16T10:00:00.000Z"));
+    mockValidSubmit("sm-1");
+    const res = await invokeApp<ApiEnvelope<{ status: ReportStatus }>>(app, {
+      method: "POST", path: "/api/v1/reports/submit",
+      headers: fieldHeader(Role.SITE_MANAGER, "sm-1"), body: reportBody(),
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data?.status).toBe(ReportStatus.SUBMITTED);
+    expect(ReportUploadSessionRepository.finalizeAndCreateReport).toHaveBeenCalledWith(
+      expect.objectContaining({ report: expect.objectContaining({ signedByName: "Budi Site Manager" }) }),
     );
   });
 

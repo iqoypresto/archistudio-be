@@ -8,6 +8,7 @@ import { assertCanReadReport, buildReportsWhere, hydrateReportDetail } from "./r
 import { mapReportListItem } from "./report.helper.js";
 import { ReportRepository } from "./report.repository.js";
 import type { ListReportsQuery } from "./report.type.js";
+import { ProjectService } from "../project/project.service.js";
 
 export class ReportReadService {
   static async list(query: ListReportsQuery, user: AuthenticatedUser, archive = false) {
@@ -31,6 +32,9 @@ export class ReportReadService {
   static async detail(reportId: string, user: AuthenticatedUser, now = new Date()) {
     const record = await ReportRepository.findReportDetailById(reportId);
     if (!record) throw new ResponseError("RESOURCE_NOT_FOUND");
+    if ((user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) && record.supervisorId !== user.id) {
+      await ProjectService.assertCanAccessProject(user, record.area.project.id);
+    }
     assertCanReadReport(record, user);
     if (record.status === "SUBMITTED" && !record.archivedAt &&
         archiveTimestamp(record.reportDate, record.area.project.timezone, now)) {

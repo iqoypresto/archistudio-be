@@ -6,7 +6,7 @@ import { StoredFileService } from "../upload/stored-file.service.js";
 import { StoredFileRepository } from "../upload/stored-file.repository.js";
 import { StoragePurpose, StorageTargetType } from "@prisma/client";
 import {
-  assertCanEditComms,
+  assertCommsMutationAccess,
   assertCommsProjectMutable,
   assertCommsRoleAccess,
   formatCommsEntry,
@@ -43,13 +43,13 @@ export class CommsService {
     return records.map(formatCommsEntry);
   }
 
-  /** Membuat catatan Comms baru oleh role yang diizinkan sesuai scope project (US-20, BR-35, D-05). */
+  /** Membuat catatan Comms baru oleh OWNER atau ADMIN pada project yang dapat diakses. */
   static async createEntry(
     actor: AuthenticatedUser,
     projectId: string,
     dto: CreateCommsDTO,
   ): Promise<CommsEntryItem> {
-    assertCommsRoleAccess(actor);
+    assertCommsMutationAccess(actor);
     const project = await ProjectService.assertCanAccessProject(
       actor,
       projectId,
@@ -70,13 +70,13 @@ export class CommsService {
     return formatCommsEntry(created);
   }
 
-  /** Memperbarui catatan Comms: hanya pembuat sendiri atau OWNER (US-20, BR-35, D-05). */
+  /** Memperbarui catatan Comms hanya oleh OWNER atau ADMIN. */
   static async updateEntry(
     actor: AuthenticatedUser,
     commsId: string,
     dto: UpdateCommsDTO,
   ): Promise<CommsEntryItem> {
-    assertCommsRoleAccess(actor);
+    assertCommsMutationAccess(actor);
     const existing = await CommsRepository.findByIdWithProject(commsId);
     if (!existing || existing.project.deletedAt != null) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Catatan Comms tidak ditemukan.");
@@ -86,7 +86,6 @@ export class CommsService {
       existing.projectId,
       "Anda hanya dapat mengubah Comms pada project yang ditugaskan kepada Anda.",
     );
-    assertCanEditComms(actor, existing.createdById);
     assertCommsProjectMutable(existing.project);
     if (dto.attachment?.storedFileId && dto.attachment.storedFileId !== existing.attachmentStoredFileId) {
       await CommsService.assertAttachment(existing.projectId, dto.attachment.storedFileId, actor.id);

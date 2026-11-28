@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { COMMS_ALLOWED_ROLES } from "../../helpers/access-policy.helper.js";
+import { COMMS_ALLOWED_ROLES, COMMS_MUTATION_ROLES } from "../../helpers/access-policy.helper.js";
 import { AuthMiddleware } from "../../middlewares/auth.middleware.js";
 import { CommsController } from "./comms.controller.js";
 
@@ -7,8 +7,7 @@ import { CommsController } from "./comms.controller.js";
 export const commsRouter = Router({ mergeParams: true });
 
 commsRouter.use(AuthMiddleware.authenticate);
-commsRouter.use(AuthMiddleware.authorizeRoles(...COMMS_ALLOWED_ROLES));
 
-commsRouter.get("/", CommsController.listEntries);
-commsRouter.post("/", CommsController.createEntry);
-commsRouter.patch("/:id", CommsController.updateEntry);
+commsRouter.get("/", AuthMiddleware.authorizeRoles(...COMMS_ALLOWED_ROLES), CommsController.listEntries);
+commsRouter.post("/", AuthMiddleware.authorizeRoles(...COMMS_MUTATION_ROLES), CommsController.createEntry);
+commsRouter.patch("/:id", AuthMiddleware.authorizeRoles(...COMMS_MUTATION_ROLES), CommsController.updateEntry);

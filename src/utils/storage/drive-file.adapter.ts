@@ -46,12 +46,16 @@ export function assertDriveFileMatchesStoredFile(
   metadata: DriveFileMetadata,
   file: Pick<StoredFile, "driveFolderId" | "fileName" | "mimeType" | "sizeBytes">,
 ): asserts metadata is DriveFileMetadata & { id: string } {
+  // Drive's `root` alias can differ from the canonical parent ID returned in metadata.
+  const expectedParent = file.driveFolderId === "root"
+    ? metadata.parents?.length === 1
+    : metadata.parents?.includes(file.driveFolderId);
   const valid =
     metadata.id &&
     metadata.name === file.fileName &&
     metadata.mimeType === file.mimeType &&
     Number(metadata.size) === file.sizeBytes &&
-    metadata.parents?.includes(file.driveFolderId);
+    expectedParent;
   if (!valid) throw new ResponseError("INVALID_FILE_REFERENCE");
 }
 

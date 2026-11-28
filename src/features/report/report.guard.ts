@@ -111,30 +111,17 @@ export function buildReportsWhere(
     project: { deletedAt: null },
   };
 
-  if (user.role === Role.SUPERVISOR) {
+  if (user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) {
     baseAreaFilter.assignments = { some: { supervisorId: user.id } };
-  } else if (user.role === Role.SITE_MANAGER) {
-    if (query.scope === "own") {
-      andConditions.push({ supervisorId: user.id });
-    } else if (query.scope === "team") {
-      andConditions.push({
-        area: { project: { siteManagerId: user.id } },
-        supervisorId: { not: user.id },
-      });
-    } else {
-      andConditions.push({
-        OR: [
-          { supervisorId: user.id },
-          { area: { project: { siteManagerId: user.id } } },
-        ],
-      });
-    }
   }
 
   const where: Prisma.DailyReportWhereInput = {
     area: baseAreaFilter,
     areaId: query.areaId,
-    supervisorId: user.role === Role.SUPERVISOR ? user.id : query.supervisorId,
+    supervisorId:
+      user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER
+        ? user.id
+        : query.supervisorId,
     status: ReportStatus.SUBMITTED,
     reportType: query.reportType,
     isLate: query.isLate,
@@ -182,13 +169,6 @@ export function assertCanReadReport(
   const isOwnOrAssignedArea =
     record.supervisorId === user.id ||
     record.area.assignments.some((a) => a.supervisorId === user.id);
-  if (user.role === Role.SITE_MANAGER) {
-    const isManagedProject = record.area.project.siteManagerId === user.id;
-    if (!isOwnOrAssignedArea && !isManagedProject) {
-      throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    }
-    return;
-  }
   if (!isOwnOrAssignedArea) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
 }
 

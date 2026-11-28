@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReportArchiveRepository } from "../src/features/report/report-archive.repository.js";
 import { ReportRepository } from "../src/features/report/report.repository.js";
 import { ReportReadService } from "../src/features/report/report-read.service.js";
+import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { makeReportRecord, TEST_REPORT_ID, TEST_STORED_FILE_ID } from "./helpers/report-fixture.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
@@ -14,6 +15,7 @@ describe("BR-25 — detail dan arsip laporan terkirim", () => {
   it("detail arsip mempertahankan foto, paraf, dan timestamp", async () => {
     const now = new Date("2026-11-17T01:00:00Z");
     const record = makeReportRecord({ status: ReportStatus.SUBMITTED });
+    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({ id: record.area.project.id } as never);
     const find = vi.spyOn(ReportRepository, "findReportDetailById")
       .mockResolvedValueOnce(record).mockResolvedValueOnce({ ...record, archivedAt: now });
     vi.spyOn(ReportArchiveRepository, "findTimezones").mockResolvedValue(["Asia/Jakarta"]);
@@ -32,6 +34,9 @@ describe("BR-25 — detail dan arsip laporan terkirim", () => {
     vi.spyOn(ReportRepository, "findReportDetailById").mockResolvedValue(
       makeReportRecord({ status: ReportStatus.SUBMITTED }),
     );
+    vi.spyOn(ProjectRepository, "findById")
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "22222222-2222-4222-8222-222222222222" } as never);
     const update = vi.spyOn(ReportArchiveRepository, "findTimezones");
     await expect(ReportReadService.detail(TEST_REPORT_ID, { ...supervisor, id: "outsider" }))
       .rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
