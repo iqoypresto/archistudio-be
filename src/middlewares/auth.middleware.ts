@@ -1,5 +1,6 @@
 import type { Role } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
+import { AuthService } from "../features/auth/auth.service.js";
 import { verifyAccessToken } from "../utils/auth/jwt.util.js";
 import { ResponseError } from "../utils/errors/response-error.util.js";
 
@@ -18,16 +19,18 @@ function extractBearerToken(req: Request): string {
 
 export class AuthMiddleware {
   /** Memverifikasi JWT access token pada header Authorization dan mengisi req.user. */
-  static authenticate(req: Request, _res: Response, next: NextFunction): void {
+  static async authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
     const token = extractBearerToken(req);
     const payload = verifyAccessToken(token);
+    const sessionUser = await AuthService.getAccessSession(payload.sid);
     req.user = {
-      id: payload.sub,
-      role: payload.role,
-      username: payload.username,
-      name: payload.name,
-      jobTitle: payload.jobTitle,
+      id: sessionUser.id,
+      role: sessionUser.role,
+      username: sessionUser.username,
+      name: sessionUser.name,
+      jobTitle: sessionUser.jobTitle,
     };
+    req.authSessionHash = payload.sid;
     next();
   }
 

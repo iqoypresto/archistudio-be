@@ -16,6 +16,7 @@ import type {
   GetArchiveQuery,
   GetProjectsQuery,
   ProjectDetail,
+  ProjectAccessMeta,
   ProjectListItem,
   RestoreProjectDTO,
   UpdateProjectDTO,
@@ -44,19 +45,19 @@ export class ProjectService {
     actor: AuthenticatedUser,
     id: string,
     forbiddenMessage = "Anda hanya dapat mengakses project aktif yang ditugaskan kepada Anda.",
-  ): Promise<ProjectDetail> {
+  ): Promise<ProjectAccessMeta> {
     if (actor.role === "SUPERVISOR" || actor.role === "SITE_MANAGER") {
       const allowed =
         actor.role === "SITE_MANAGER"
-          ? await ProjectRepository.findById(id, undefined, actor.id)
-          : await ProjectRepository.findById(id, actor.id);
+          ? await ProjectRepository.findAccessMeta(id, undefined, actor.id)
+          : await ProjectRepository.findAccessMeta(id, actor.id);
       if (allowed) return allowed;
-      const anyProject = await ProjectRepository.findById(id);
+      const anyProject = await ProjectRepository.findAccessMeta(id);
       if (!anyProject) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
       throw new ResponseError("AREA_SCOPE_FORBIDDEN", forbiddenMessage);
     }
 
-    const project = await ProjectRepository.findById(id);
+    const project = await ProjectRepository.findAccessMeta(id);
     if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     return project;
   }
@@ -104,7 +105,17 @@ export class ProjectService {
 
   /** Mengambil detail project dengan verifikasi hak akses role (US-04, BR-03, BR-39, BR-41). */
   static async getProjectById(actor: AuthenticatedUser, id: string): Promise<ProjectDetail> {
-    return ProjectService.assertCanAccessProject(actor, id);
+    const project = actor.role === "SITE_MANAGER"
+      ? await ProjectRepository.findById(id, undefined, actor.id)
+      : actor.role === "SUPERVISOR"
+        ? await ProjectRepository.findById(id, actor.id)
+        : await ProjectRepository.findById(id);
+    if (project) return project;
+    if (actor.role === "SITE_MANAGER" || actor.role === "SUPERVISOR") {
+      const anyProject = await ProjectRepository.findAccessMeta(id);
+      if (anyProject) throw new ResponseError("AREA_SCOPE_FORBIDDEN", "Anda hanya dapat mengakses project aktif yang ditugaskan kepada Anda.");
+    }
+    throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
   }
 
   /** Membuat master project baru (US-04, AC-04.1, BR-07, BR-11, BR-13, BR-41). */
@@ -140,7 +151,7 @@ export class ProjectService {
     dto: UpdateProjectDTO,
   ): Promise<ProjectListItem> {
     assertManagerRole(actor, "Hanya Owner atau Admin yang dapat mengubah project.");
-    const existing = await ProjectRepository.findById(id);
+    const existing = await ProjectRepository.findAccessMeta(id);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     assertProjectNotArchived(existing);
 
@@ -181,7 +192,7 @@ export class ProjectService {
     now = new Date(),
   ): Promise<ProjectListItem> {
     assertOwnerProjectAction(actor, "Hanya Owner yang dapat menandai project selesai.");
-    const existing = await ProjectRepository.findById(id);
+    const existing = await ProjectRepository.findAccessMeta(id);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     assertProjectNotArchived(existing);
     return ProjectRepository.markCompleted(id, now);
@@ -194,7 +205,7 @@ export class ProjectService {
     now = new Date(),
   ): Promise<ProjectListItem> {
     assertOwnerProjectAction(actor, "Hanya Owner yang dapat mengarsipkan project.");
-    const existing = await ProjectRepository.findById(id);
+    const existing = await ProjectRepository.findAccessMeta(id);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     assertProjectNotArchived(existing);
     return ProjectRepository.markArchived(id, now);
@@ -207,7 +218,7 @@ export class ProjectService {
     dto: RestoreProjectDTO,
   ): Promise<ProjectListItem> {
     assertOwnerProjectAction(actor, "Hanya Owner yang dapat memulihkan project dari Archive.");
-    const existing = await ProjectRepository.findById(id);
+    const existing = await ProjectRepository.findAccessMeta(id);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     if (!isProjectInArchive(existing)) {
       throw new ResponseError("CONFLICT", "Project tidak sedang berada di Archive.");

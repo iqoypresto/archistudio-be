@@ -1,7 +1,24 @@
 import { IncomingMessage, ServerResponse } from "node:http";
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Socket } from "node:net";
 import { Duplex } from "node:stream";
 import type { Express } from "express";
+import { vi } from "vitest";
+import { AuthService } from "../../src/features/auth/auth.service.js";
+import { verifyAccessToken, type AccessTokenPayload } from "../../src/utils/auth/jwt.util.js";
+import { ResponseError } from "../../src/utils/errors/response-error.util.js";
+
+const authContext = new AsyncLocalStorage<AccessTokenPayload | null>();
+
+function testAccessPayload(headers?: Record<string, string>): AccessTokenPayload | null {
+  const authorization = Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === "authorization")?.[1];
+  if (!authorization?.startsWith("Bearer ")) return null;
+  try {
+    return verifyAccessToken(authorization.slice(7));
+  } catch {
+    return null;
+  }
+}
 
 class MemorySocket extends Duplex {
   remoteAddress = "127.0.0.1";
@@ -59,7 +76,19 @@ export function invokeApp<T = Record<string, unknown>>(
   app: Express,
   options: InvokeAppOptions,
 ): Promise<{ status: number; body: T }> {
-  return new Promise((resolve, reject) => {
+  vi.spyOn(AuthService, "getAccessSession").mockImplementation(async (sessionHash) => {
+    const payload = authContext.getStore();
+    if (!payload || payload.sid !== sessionHash) throw new ResponseError("AUTHENTICATION_REQUIRED");
+    return {
+      id: payload.sub,
+      role: payload.role,
+      username: payload.username,
+      name: payload.name,
+      jobTitle: payload.jobTitle,
+      phone: "",
+    };
+  });
+  return authContext.run(testAccessPayload(options.headers), () => new Promise((resolve, reject) => {
     const resSocket = new MemorySocket();
     const { req, payload } = buildIncomingRequest(options);
     const res = new ServerResponse(req);
@@ -75,5 +104,5 @@ export function invokeApp<T = Record<string, unknown>>(
       if (payload) req.push(payload);
       req.push(null);
     });
-  });
+  }));
 }

@@ -175,6 +175,7 @@ describe("TASK-03 User Management — Unit & Integration Tests", () => {
 
   it("[API Integration] Endpoint GET /api/v1/users mengembalikan daftar berpaginasi terotentikasi", async () => {
     const ownerToken = signAccessToken({
+      sid: "a".repeat(64),
       sub: ownerActor.id,
       role: ownerActor.role,
       username: ownerActor.username,

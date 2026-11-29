@@ -12,14 +12,14 @@ export class ReportUnlockRepository {
           select: {
             startDate: true,
             endDate: true,
+            status: true,
+            archivedAt: true,
             timezone: true,
             routineHolidays: true,
           },
         },
         assignments: {
-          where: { endDate: null },
           orderBy: { startDate: "desc" },
-          take: 1,
           select: { startDate: true, endDate: true },
         },
         reports: { select: { reportDate: true, status: true } },

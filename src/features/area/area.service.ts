@@ -1,4 +1,4 @@
-import { addDaysToDateString, parseDateOnlyUtc } from "../../helpers/date.helper.js";
+import { addDaysToDateString, parseDateOnlyUtc, toBusinessDateString } from "../../helpers/date.helper.js";
 import { isFieldRole } from "../../helpers/access-policy.helper.js";
 import type { AuthenticatedUser } from "../../types/express.d.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
@@ -49,16 +49,17 @@ export class AreaService {
     actor: AuthenticatedUser,
     projectId: string,
   ): Promise<AreaListItem[]> {
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findAccessMeta(projectId);
     if (!project) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     }
+    const asOf = parseDateOnlyUtc(toBusinessDateString(new Date(), project.timezone));
 
     if (actor.role === "SITE_MANAGER") {
       if (project.siteManagerId === actor.id) {
-        return AreaRepository.findManyByProjectId(projectId);
+        return AreaRepository.findManyByProjectId(projectId, undefined, asOf);
       }
-      const ownAreas = await AreaRepository.findManyByProjectId(projectId, actor.id);
+      const ownAreas = await AreaRepository.findManyByProjectId(projectId, actor.id, asOf);
       if (ownAreas.length === 0) {
         throw new ResponseError("AREA_SCOPE_FORBIDDEN");
       }
@@ -66,7 +67,7 @@ export class AreaService {
     }
 
     const supervisorUserId = actor.role === "SUPERVISOR" ? actor.id : undefined;
-    const areas = await AreaRepository.findManyByProjectId(projectId, supervisorUserId);
+    const areas = await AreaRepository.findManyByProjectId(projectId, supervisorUserId, asOf);
 
     if (actor.role === "SUPERVISOR" && areas.length === 0) {
       throw new ResponseError("AREA_SCOPE_FORBIDDEN");
@@ -82,7 +83,7 @@ export class AreaService {
   ): Promise<AreaListItem> {
     assertCanManageArea(actor, "Hanya Owner atau Admin yang dapat menambahkan area.");
 
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findAccessMeta(projectId);
     if (!project) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     }

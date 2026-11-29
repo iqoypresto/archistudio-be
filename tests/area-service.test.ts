@@ -268,11 +268,12 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
 
     const areas = await AreaService.getAreasByProject(supervisorActor, "proj-1");
     expect(areas.length).toBe(1);
-    expect(findManySpy).toHaveBeenCalledWith("proj-1", supervisorActor.id);
+    expect(findManySpy).toHaveBeenCalledWith("proj-1", supervisorActor.id, expect.any(Date));
   });
 
   it("[API Integration] Endpoint GET /projects/:projectId/areas dan /areas/:areaId/assignments", async () => {
     const adminToken = signAccessToken({
+      sid: "a".repeat(64),
       sub: adminActor.id,
       role: adminActor.role,
       username: adminActor.username,

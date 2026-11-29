@@ -5,9 +5,7 @@ export const unlockAreaParamsSchema = z.object({
 });
 
 export const unlockAreaBodySchema = z.object({
-  unlockedThroughDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+  unlockedThroughDate: z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD."),
   reason: z.string().trim().max(500, "Alasan pembukaan kunci maksimal 500 karakter").optional(),
 });
 

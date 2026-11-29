@@ -12,7 +12,7 @@ import { makeReportRecord, TEST_AREA_ID, TEST_PROJECT_ID } from "./helpers/repor
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
 
 const user = { id: "owner", role: Role.OWNER, username: "owner", name: "Owner", jobTitle: "Owner" };
-const headers = (role: Role) => ({ Authorization: `Bearer ${signAccessToken({ ...user, sub: user.id, role })}` });
+const headers = (role: Role) => ({ Authorization: `Bearer ${signAccessToken({ sid: "a".repeat(64), ...user, sub: user.id, role })}` });
 type Envelope = { data?: { archivedAt: string; status: string }[]; error?: { code: string }; meta?: { totalItems: number } };
 
 function mockArchive() {

@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import { ProjectStatus, Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { ReportUnlockService } from "../src/features/report/report-unlock.service.js";
 import { ReportUnlockRepository } from "../src/features/report/report-unlock.repository.js";
@@ -13,10 +13,12 @@ const areaLockData: AreaLockData = {
   project: {
     startDate: new Date("2026-11-01T00:00:00.000Z"),
     endDate: null,
+    status: ProjectStatus.BERJALAN,
+    archivedAt: null,
     timezone: "Asia/Jakarta",
     routineHolidays: [0],
   },
-  assignments: [],
+  assignments: [{ startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null }],
   reports: [],
   unlocks: [],
 };

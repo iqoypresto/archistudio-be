@@ -1,4 +1,4 @@
-import { ProjectStatus, ReportStatus } from "@prisma/client";
+import { Prisma, ProjectStatus, ReportStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import { DashboardOverviewRepository } from "./dashboard-overview.repository.js";
 
@@ -16,7 +16,27 @@ export class DashboardRepository {
   }
 
   /** Mengambil seluruh area aktif pada proyek BERJALAN beserta penugasan, laporan, dan unlock. */
-  static async findActiveAreasWithDetails(projectId?: string) {
+  static async findActiveAreasWithDetails(projectId?: string, explicitDate?: string, now = new Date()) {
+    const assignmentPredicate = explicitDate
+      ? Prisma.sql`aa.start_date <= ${explicitDate}::date
+          AND (aa.end_date IS NULL OR aa.end_date >= ${explicitDate}::date)`
+      : Prisma.sql`aa.start_date <= (${now}::timestamptz AT TIME ZONE p.timezone)::date
+          AND (aa.end_date IS NULL OR aa.end_date >= (${now}::timestamptz AT TIME ZONE p.timezone)::date)`;
+    const projectPredicate = projectId ? Prisma.sql`AND p.id = ${projectId}` : Prisma.empty;
+    const assignmentRows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT aa.id
+      FROM area_assignments aa
+      JOIN areas a ON a.id = aa.area_id
+      JOIN projects p ON p.id = a.project_id
+      WHERE a.deleted_at IS NULL
+        AND p.deleted_at IS NULL
+        AND p.archived_at IS NULL
+        AND p.status = 'BERJALAN'
+        AND
+        ${assignmentPredicate}
+        ${projectPredicate}
+    `);
+    const activeAssignmentIds = assignmentRows.map((row) => row.id);
     return prisma.area.findMany({
       where: {
         deletedAt: null,
@@ -48,8 +68,7 @@ export class DashboardRepository {
           },
         },
         assignments: {
-          where: { endDate: null },
-          orderBy: { startDate: "desc" },
+          where: { id: { in: activeAssignmentIds } },
           take: 1,
           select: {
             id: true,

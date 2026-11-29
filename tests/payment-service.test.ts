@@ -29,7 +29,7 @@ const adminActor: AuthenticatedUser = { id: "u-admin", role: Role.ADMIN, usernam
 const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup", name: "Sup", jobTitle: "Supervisor" };
 
 const makeToken = (actor: AuthenticatedUser) =>
-  signAccessToken({ sub: actor.id, role: actor.role, username: actor.username, name: actor.name, jobTitle: actor.jobTitle });
+  signAccessToken({ sid: "a".repeat(64), sub: actor.id, role: actor.role, username: actor.username, name: actor.name, jobTitle: actor.jobTitle });
 
 function makeRawRecord(overrides?: Partial<{ status: PaymentStatus; proofStoredFileId: string | null }>) {
   const proofStoredFileId = overrides?.proofStoredFileId ?? null;
@@ -115,12 +115,16 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
   it("[AC-17.1 / BR-36] OWNER membuat & mengubah catatan pembayaran serta menyediakan proofContentPath", async () => {
     vi.spyOn(PaymentRepository, "findPersonById").mockResolvedValue({ id: PERSON_ID, type: PayeeType.AGENT });
     vi.spyOn(StoredFileService, "assertAttachable").mockResolvedValue();
-    vi.spyOn(PaymentRepository, "createRecord").mockResolvedValue(makeRawRecord({ proofStoredFileId: PROOF_FILE_ID }));
+    vi.spyOn(PaymentRepository, "findIdempotentRecord").mockResolvedValue(null);
+    vi.spyOn(PaymentRepository, "createRecordIdempotently").mockImplementation(async (_data, _actorId, _key, requestHash) => ({
+      requestHash,
+      record: makeRawRecord({ proofStoredFileId: PROOF_FILE_ID }),
+    }));
 
     const created = await invokeApp<ApiEnvelope<{ amount: number; proofContentPath: string }>>(app, {
       method: "POST",
       path: `/api/v1/payments/people/${PERSON_ID}/records`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Authorization: `Bearer ${makeToken(ownerActor)}`, "Idempotency-Key": "77777777-7777-4777-8777-777777777777" },
       body: {
         status: "PAID",
         amount: 1500000,
@@ -175,6 +179,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE", statusCode: 413 });
 
     vi.spyOn(PaymentRepository, "findPersonById").mockResolvedValue({ id: PERSON_ID, type: PayeeType.FREELANCE });
+    vi.spyOn(PaymentRepository, "findIdempotentRecord").mockResolvedValue(null);
     vi.spyOn(StoredFileRepository, "findById").mockResolvedValue(null);
     await expect(
       PaymentService.createRecord(ownerActor, PERSON_ID, {
@@ -182,7 +187,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
         amount: 500000,
         recordDate: "2026-11-20",
         proof: { storedFileId: PROOF_FILE_ID },
-      }),
+      }, "invalid-proof-reference-test-key"),
     ).rejects.toMatchObject({ code: "INVALID_FILE_REFERENCE", statusCode: 400 });
   });
 

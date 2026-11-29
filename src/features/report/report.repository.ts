@@ -5,9 +5,23 @@ import {
   replacePhotosInTx,
   REPORT_DETAIL_INCLUDE,
   REPORT_LIST_SELECT,
+  type ReportListRecord,
   type ReportMutationData,
 } from "./report.prisma.js";
-import type { ReportPhotoInput } from "./report.type.js";
+import type { ReportPhotoInput, ReportTabCounts } from "./report.type.js";
+
+async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
+  const [row] = await prisma.$queryRaw<{ active_count: number; archived_count: number }[]>(Prisma.sql`
+    SELECT
+      COUNT(*) FILTER (WHERE dr.archived_at IS NULL)::int AS active_count,
+      COUNT(*) FILTER (WHERE dr.archived_at IS NOT NULL)::int AS archived_count
+    FROM daily_reports dr
+    JOIN areas a ON a.id = dr.area_id
+    JOIN projects p ON p.id = a.project_id
+    WHERE dr.status = 'SUBMITTED' AND a.deleted_at IS NULL AND p.deleted_at IS NULL
+  `);
+  return { active: Number(row?.active_count ?? 0), archived: Number(row?.archived_count ?? 0) };
+}
 
 export class ReportRepository {
   static findReadyRevisionPhotoIds(reportId: string, ids: string[], uploadedById: string) {
@@ -35,6 +49,8 @@ export class ReportRepository {
             code: true,
             startDate: true,
             endDate: true,
+            status: true,
+            archivedAt: true,
             timezone: true,
             routineHolidays: true,
           },
@@ -63,14 +79,15 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil daftar laporan berpaginasi beserta total data secara atomik. */
+  /** Mengambil daftar laporan, total data, dan hitungan tab Office. */
   static async findReportsPaginated(params: {
     where: Prisma.DailyReportWhereInput;
     skip: number;
     take: number;
     orderBy: Prisma.DailyReportOrderByWithRelationInput;
-  }) {
-    return prisma.$transaction([
+    includeTabCounts?: boolean;
+  }): Promise<readonly [ReportListRecord[], number, ReportTabCounts?]> {
+    const [rows, totalItems, tabCounts] = await Promise.all([
       prisma.dailyReport.findMany({
         where: params.where,
         skip: params.skip,
@@ -79,7 +96,9 @@ export class ReportRepository {
         select: REPORT_LIST_SELECT,
       }),
       prisma.dailyReport.count({ where: params.where }),
+      params.includeTabCounts ? fetchOfficeReportTabCounts() : Promise.resolve(undefined),
     ]);
+    return tabCounts ? [rows, totalItems, tabCounts] : [rows, totalItems];
   }
 
   /** Menyimpan laporan dan foto langsung sebagai SUBMITTED dalam satu transaksi DB. */

@@ -45,6 +45,7 @@ function reportBody() {
 function fieldHeader(role: Role, userId: string) {
   return {
     Authorization: `Bearer ${signAccessToken({
+      sid: "a".repeat(64),
       sub: userId,
       role,
       username: role.toLowerCase(),
@@ -61,14 +62,17 @@ function mockValidSubmit(actorId = "sup-1") {
     project: {
       id: TEST_PROJECT_ID, code: "VLA01",
       startDate: new Date("2026-11-16T00:00:00.000Z"), endDate: null,
+      status: "BERJALAN", archivedAt: null,
       timezone: "Asia/Jakarta", routineHolidays: [0],
     },
     assignments: [{ supervisorId: actorId, startDate: new Date("2026-11-16T00:00:00.000Z"), endDate: null }],
     reports: [], unlocks: [],
   } as never);
-  vi.spyOn(ReportUploadSessionRepository, "claimForFinalizing").mockResolvedValue(true);
+  const finalizingAt = new Date("2026-11-16T10:00:00.000Z");
+  vi.spyOn(ReportUploadSessionRepository, "claimForFinalizing").mockResolvedValue(finalizingAt);
   vi.spyOn(ReportUploadSessionRepository, "findOwned").mockResolvedValue({
     id: SESSION_ID, areaId: TEST_AREA_ID, reportDate: new Date("2026-11-16T00:00:00.000Z"),
+    updatedAt: finalizingAt,
     photos: [{
       status: UploadSessionPhotoStatus.PENDING,
       storedFileId: TEST_STORED_FILE_ID,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const areaCodeRegex = /^[a-zA-Z0-9_-]+$/;
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+const assignmentDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
 
 export class AreaValidation {
   static readonly PARAMS = {
@@ -24,7 +24,7 @@ export class AreaValidation {
         .transform((val) => val.toUpperCase()),
       name: z.string().trim().min(1, "Nama area wajib diisi.").max(100),
       initialSupervisorId: z.string().min(1, "Supervisor awal wajib dipilih."),
-      startDate: z.string().regex(dateRegex, "Format tanggal mulai harus YYYY-MM-DD."),
+      startDate: assignmentDateSchema,
     }),
 
     update: z
@@ -46,7 +46,7 @@ export class AreaValidation {
 
     assignSupervisor: z.object({
       supervisorId: z.string().min(1, "Supervisor wajib dipilih."),
-      effectiveStartDate: z.string().regex(dateRegex, "Format tanggal efektif harus YYYY-MM-DD."),
+      effectiveStartDate: assignmentDateSchema,
     }),
   };
 }

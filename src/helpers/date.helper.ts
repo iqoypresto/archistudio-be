@@ -32,6 +32,23 @@ export function toBusinessDateString(date: Date, timeZone: string): string {
   }).format(date);
 }
 
+/** Memeriksa tanggal kalender YYYY-MM-DD tanpa menerima tanggal yang dinormalisasi. */
+export function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** Memeriksa nama zona waktu IANA dengan API Intl bawaan runtime. */
+export function isValidIanaTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Mengubah YYYY-MM-DD menjadi Date UTC pukul 00:00:00Z untuk kolom @db.Date. */
 export function parseDateOnlyUtc(dateStr: string): Date {
   return new Date(`${dateStr}T00:00:00.000Z`);

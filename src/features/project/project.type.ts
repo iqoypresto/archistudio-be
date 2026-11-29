@@ -57,6 +57,8 @@ export interface ProjectDetail extends ProjectListItem {
   areas: ProjectAreaSummary[];
 }
 
+export type ProjectAccessMeta = Pick<ProjectListItem, "id" | "status" | "archivedAt" | "timezone" | "startDate" | "endDate" | "code" | "siteManagerId">;
+
 export interface ArchivedProjectItem extends ProjectListItem {
   archiveType: ArchiveType;
   archiveYear: number;

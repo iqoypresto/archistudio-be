@@ -1,4 +1,5 @@
 import { Role, StoredFileStatus } from "@prisma/client";
+import { toIsoDateOnly } from "../report/report.helper.js";
 import type { Readable } from "node:stream";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { isCommsAllowedRole } from "../../helpers/access-policy.helper.js";
@@ -94,10 +95,6 @@ export class FileService {
     user: AuthenticatedUser,
   ): Promise<void> {
     if (file.reportPhoto) {
-      if ((user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) &&
-          file.reportPhoto.report.supervisorId !== user.id) {
-        await ProjectService.assertCanAccessProject(user, file.reportPhoto.report.area.project.id);
-      }
       return FileService.assertReportRead(file.reportPhoto.report, user);
     }
     if (file.paymentRecord || file.projectDocument) return FileService.assertOwner(user.role);
@@ -116,13 +113,19 @@ export class FileService {
   private static assertReportRead(
     report: {
       supervisorId: string;
-      area: { assignments: { supervisorId: string }[] };
+      reportDate: Date;
+      area: { assignments: { supervisorId: string; startDate: Date; endDate: Date | null }[] };
     },
     user: AuthenticatedUser,
   ): void {
     if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
-    const assigned = report.area.assignments.some((item) => item.supervisorId === user.id);
-    const allowed = report.supervisorId === user.id || assigned;
+    const reportDate = toIsoDateOnly(report.reportDate);
+    const allowed = report.area.assignments.some((item) => {
+      if (item.supervisorId !== user.id) return false;
+      const startDate = toIsoDateOnly(item.startDate);
+      const endDate = item.endDate ? toIsoDateOnly(item.endDate) : null;
+      return reportDate >= startDate && (!endDate || reportDate <= endDate);
+    });
     if (!allowed) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
   }
 

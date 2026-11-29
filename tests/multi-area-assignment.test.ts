@@ -110,7 +110,11 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
         where: expect.objectContaining({
           projectId: "proj-1",
           deletedAt: null,
-          assignments: { some: { supervisorId: "user-sup-1", endDate: null } },
+          assignments: { some: expect.objectContaining({
+            supervisorId: "user-sup-1",
+            startDate: expect.any(Object),
+            OR: expect.any(Array),
+          }) },
         }),
       }),
     );
@@ -128,6 +132,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
 
   it("[AC-24.2 / BR-09] SUPERVISOR ditolak 403 FORBIDDEN pada POST & GET /api/v1/areas/:areaId/assignments", async () => {
     const supToken = signAccessToken({
+      sid: "a".repeat(64),
       sub: supervisorActor.id,
       role: supervisorActor.role,
       username: supervisorActor.username,

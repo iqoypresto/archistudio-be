@@ -89,7 +89,24 @@ export class UserRepository {
       }),
       prisma.user.count({ where }),
     ]);
-    return [rows.map(mapUserRow), total];
+    const activeAreaCounts = rows.length
+      ? await prisma.$queryRaw<{ supervisorId: string; count: number }[]>(Prisma.sql`
+          SELECT aa.supervisor_id AS "supervisorId", COUNT(DISTINCT aa.area_id)::int AS count
+          FROM area_assignments aa
+          JOIN areas a ON a.id = aa.area_id
+          JOIN projects p ON p.id = a.project_id
+          WHERE aa.supervisor_id IN (${Prisma.join(rows.map((row) => Prisma.sql`${row.id}`))})
+            AND a.deleted_at IS NULL
+            AND p.deleted_at IS NULL
+            AND p.archived_at IS NULL
+            AND p.status <> 'SELESAI'
+            AND aa.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
+            AND (aa.end_date IS NULL OR aa.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date)
+          GROUP BY aa.supervisor_id
+        `)
+      : [];
+    const countBySupervisor = new Map(activeAreaCounts.map((item) => [item.supervisorId, item.count]));
+    return [rows.map((row) => ({ ...mapUserRow(row), activeAreaCount: countBySupervisor.get(row.id) ?? 0 })), total];
   }
 
   /** Mengambil ringkasan global jumlah anggota per status aktif dan peran. */
@@ -176,9 +193,21 @@ export class UserRepository {
   }
 
   /** Memperbarui data pengguna. */
-  static async update(id: string, data: Prisma.UserUpdateInput): Promise<UserListItem> {
-    const updated = await prisma.user.update({ where: { id }, data, select: userSelect });
-    return mapUserRow(updated);
+  static async update(
+    id: string,
+    data: Prisma.UserUpdateInput,
+    revokeSessions = false,
+  ): Promise<UserListItem> {
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({ where: { id }, data, select: userSelect });
+      if (revokeSessions) {
+        await tx.refreshToken.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      return mapUserRow(updated);
+    });
   }
 
   /** Me-reset kata sandi dan mencabut seluruh sesi token user terkait secara atomik. */

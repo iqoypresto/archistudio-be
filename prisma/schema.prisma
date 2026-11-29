@@ -121,6 +121,7 @@ model User {
   reportRevisions      ReportRevision[]
   reportUnlocks        ReportUnlock[]
   paymentRecords       PaymentRecord[]
+  paymentIdempotencyRecords PaymentIdempotencyRecord[]
   createdCommsEntries  CommsEntry[]          @relation("CommsCreatedBy")
   updatedCommsEntries  CommsEntry[]          @relation("CommsUpdatedBy")
   @@index([role, isActive])
@@ -136,6 +137,14 @@ model RefreshToken {
   user      User      @relation(fields: [userId], references: [id])
   @@index([userId])
   @@map("refresh_tokens")
+}
+model RateLimitBucket {
+  bucketKey      String   @id @map("bucket_key") @db.VarChar(64)
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(3)
+  hitCount       Int      @map("hit_count")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("rate_limit_buckets")
 }
 model Project {
   id              String        @id @default(uuid())
@@ -234,6 +243,8 @@ model DailyReport {
   @@unique([areaId, reportDate]) /// Lihat BR-14
   @@index([supervisorId, isLate])
   @@index([reportDate, status])
+  @@index([status, archivedAt, reportDate])
+  @@index([archivedAt, reportDate])
   @@map("daily_reports")
 }
 
@@ -384,10 +395,24 @@ model PaymentRecord {
   payee     ExternalPayee @relation(fields: [payeeId], references: [id])
   createdBy User          @relation(fields: [createdById], references: [id])
   proofFile StoredFile?   @relation(fields: [proofStoredFileId], references: [id])
+  idempotencyRecord PaymentIdempotencyRecord?
 
   @@index([payeeId, recordDate])
   @@index([status, dueDate])
   @@map("payment_records")
+}
+
+model PaymentIdempotencyRecord {
+  actorId         String   @map("actor_id")
+  idempotencyKey  String   @map("idempotency_key") @db.VarChar(128)
+  requestHash     String   @map("request_hash") @db.Char(64)
+  paymentRecordId String   @unique @map("payment_record_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  actor           User          @relation(fields: [actorId], references: [id])
+  paymentRecord   PaymentRecord @relation(fields: [paymentRecordId], references: [id])
+  @@id([actorId, idempotencyKey])
+  @@index([createdAt])
+  @@map("payment_idempotency_records")
 }
 
 model Drawing {

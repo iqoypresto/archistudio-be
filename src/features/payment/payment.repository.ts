@@ -1,4 +1,4 @@
-import type { PayeeType, PaymentStatus, Prisma } from "@prisma/client";
+import { Prisma, type PayeeType, type PaymentStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import {
   payeeWithPaymentsSelect,
@@ -87,6 +87,48 @@ export class PaymentRepository {
       data,
       select: paymentRecordSelect,
     });
+  }
+
+  static async findIdempotentRecord(actorId: string, key: string) {
+    const rows = await prisma.$queryRaw<Array<{ requestHash: string; paymentRecordId: string }>>(
+      Prisma.sql`
+        SELECT "request_hash" AS "requestHash", "payment_record_id" AS "paymentRecordId"
+        FROM "payment_idempotency_records"
+        WHERE "actor_id" = ${actorId} AND "idempotency_key" = ${key}
+      `,
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const record = await PaymentRepository.findRecordById(row.paymentRecordId);
+    return record ? { requestHash: row.requestHash.trim(), record } : null;
+  }
+
+  static async createRecordIdempotently(
+    data: Prisma.PaymentRecordUncheckedCreateInput,
+    actorId: string,
+    key: string,
+    requestHash: string,
+  ) {
+    try {
+      const record = await prisma.$transaction(async (tx) => {
+        const created = await tx.paymentRecord.create({ data, select: paymentRecordSelect });
+        await tx.$executeRaw(Prisma.sql`
+          INSERT INTO "payment_idempotency_records"
+            ("actor_id", "idempotency_key", "request_hash", "payment_record_id")
+          VALUES (${actorId}, ${key}, ${requestHash}, ${created.id})
+        `);
+        return created;
+      });
+      return { requestHash, record };
+    } catch (error) {
+      try {
+        const existing = await PaymentRepository.findIdempotentRecord(actorId, key);
+        if (existing) return existing;
+      } catch {
+        // Preserve the original transaction error if the idempotency table is unavailable.
+      }
+      throw error;
+    }
   }
 
   /** Memperbarui catatan pembayaran yang ada (US-17, BR-36). */

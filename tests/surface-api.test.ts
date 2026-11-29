@@ -16,6 +16,7 @@ interface ApiEnvelope<T = unknown> {
 
 function tokenFor(role: Role, id: string): string {
   return signAccessToken({
+    sid: "a".repeat(64),
     sub: id,
     role,
     username: id,

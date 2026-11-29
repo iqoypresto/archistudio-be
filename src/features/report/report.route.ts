@@ -3,6 +3,7 @@ import { Router } from "express";
 import { AuthMiddleware } from "../../middlewares/auth.middleware.js";
 import { ReportController } from "./report.controller.js";
 import { authorizeUploadCleanup } from "../../middlewares/upload-cleanup.middleware.js";
+import { RateLimitMiddleware } from "../../middlewares/rate-limit.middleware.js";
 
 export const reportRouter = Router();
 
@@ -12,6 +13,7 @@ reportRouter.use(AuthMiddleware.authenticate);
 reportRouter.post(
   "/upload-sessions",
   AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  RateLimitMiddleware.uploadSession,
   ReportController.createUploadSession,
 );
 
@@ -65,6 +67,6 @@ reportRouter.patch(
 
 reportRouter.post(
   "/areas/:areaId/unlock",
-  AuthMiddleware.authorizeRoles(Role.OWNER, Role.ADMIN),
+  AuthMiddleware.authorizeRoles(Role.OWNER),
   ReportController.unlockArea,
 );

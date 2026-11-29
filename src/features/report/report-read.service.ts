@@ -8,7 +8,6 @@ import { assertCanReadReport, buildReportsWhere, hydrateReportDetail } from "./r
 import { mapReportListItem } from "./report.helper.js";
 import { ReportRepository } from "./report.repository.js";
 import type { ListReportsQuery } from "./report.type.js";
-import { ProjectService } from "../project/project.service.js";
 
 export class ReportReadService {
   static async list(query: ListReportsQuery, user: AuthenticatedUser, archive = false) {
@@ -23,18 +22,20 @@ export class ReportReadService {
         ? { AND: [scope, { archivedAt: null, status: "SUBMITTED" as const }] }
         : scope;
     const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(query.page, query.pageSize);
-    const [rows, totalItems] = await ReportRepository.findReportsPaginated({
+    const [rows, totalItems, tabCounts] = await ReportRepository.findReportsPaginated({
       where, skip, take, orderBy: { [query.sortBy]: query.sortOrder },
+      includeTabCounts: user.role === Role.OWNER || user.role === Role.ADMIN,
     });
-    return { items: rows.map(mapReportListItem), meta: PaginationHelper.buildMeta(page, pageSize, totalItems) };
+    return {
+      items: rows.map(mapReportListItem),
+      meta: PaginationHelper.buildMeta(page, pageSize, totalItems),
+      ...(tabCounts ? { tabCounts } : {}),
+    };
   }
 
   static async detail(reportId: string, user: AuthenticatedUser, now = new Date()) {
     const record = await ReportRepository.findReportDetailById(reportId);
     if (!record) throw new ResponseError("RESOURCE_NOT_FOUND");
-    if ((user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) && record.supervisorId !== user.id) {
-      await ProjectService.assertCanAccessProject(user, record.area.project.id);
-    }
     assertCanReadReport(record, user);
     if (record.status === "SUBMITTED" && !record.archivedAt &&
         archiveTimestamp(record.reportDate, record.area.project.timezone, now)) {

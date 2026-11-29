@@ -3,35 +3,20 @@ import { ReportArchiveService } from "../report/report-archive.service.js";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
-import { toPdfPhotoDataUrl } from "./pdf-photo.helper.js";
+import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
-import type { PdfAreaReportData, PdfDocumentData, PdfPhotoItem } from "./pdf-export.type.js";
+import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
 
 type AreaWithReports = NonNullable<Awaited<ReturnType<typeof fetchProjectAndAreas>>>["areas"][number];
 
-
-async function mapAreaPhotos(photos: { storedFile: { id: string; driveFileId: string | null; mimeType: string; sizeBytes: number }; caption: string | null; sortOrder: number; takenAt: Date | null }[]): Promise<PdfPhotoItem[]> {
-  const items: PdfPhotoItem[] = [];
-  for (const p of photos) {
-    const dataUrl = await toPdfPhotoDataUrl(p.storedFile);
-    items.push({
-      storedFileId: p.storedFile.id,
-      caption: p.caption,
-      sortOrder: p.sortOrder,
-      takenAt: p.takenAt ? p.takenAt.toISOString() : null,
-      dataUrl,
-    });
-  }
-  return items;
-}
 
 async function mapAreaReport(area: AreaWithReports): Promise<PdfAreaReportData> {
   const report = area.reports[0];
   if (!report) {
     return { areaCode: area.code, areaName: area.name, hasReport: false, photos: [] };
   }
-  const photos = await mapAreaPhotos(report.photos);
+  const photos = await mapPdfPhotos(report.photos);
   return {
     areaCode: area.code,
     areaName: area.name,
@@ -85,8 +70,13 @@ export class PdfExportService {
       });
     }
 
+    const exportAreas = project.areas.filter((area) => requiredAreas.some((required) => required.id === area.id));
+    assertPdfPhotoBudget(exportAreas.flatMap((area) => area.reports.flatMap((report) =>
+      report.photos.map((photo) => photo.storedFile),
+    )));
+
     const areasData: PdfAreaReportData[] = [];
-    for (const a of project.areas.filter((area) => requiredAreas.some((required) => required.id === area.id))) {
+    for (const a of exportAreas) {
       areasData.push(await mapAreaReport(a));
     }
 

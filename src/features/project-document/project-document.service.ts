@@ -25,7 +25,7 @@ export class ProjectDocumentService {
     query: ListProjectDocumentsQuery,
   ): Promise<ProjectDocumentItem[]> {
     assertOwnerDocumentAccess(actor);
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findAccessMeta(projectId);
     if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
 
     const records = await ProjectDocumentRepository.findManyByProject({
@@ -42,7 +42,7 @@ export class ProjectDocumentService {
     dto: CreateProjectDocumentDTO,
   ): Promise<ProjectDocumentItem> {
     assertOwnerDocumentAccess(actor);
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findAccessMeta(projectId);
     if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     assertDocumentProjectMutable(project);
     await StoredFileService.assertAttachable({

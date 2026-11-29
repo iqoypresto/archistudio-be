@@ -1,5 +1,6 @@
-import { DriveUploadSessionStatus, StoredFileStatus, StoragePurpose, StorageTargetType, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
+import { DriveUploadSessionStatus, Prisma, StoredFileStatus, StoragePurpose, StorageTargetType, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
+import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
 import { buildPhotoCreateRows, REPORT_DETAIL_INCLUDE, type ReportMutationData } from "./report.prisma.js";
 import type { ReportPhotoInput } from "./report.type.js";
 
@@ -45,12 +46,42 @@ export class ReportUploadSessionRepository {
     });
   }
 
-  static async claimForFinalizing(id: string, supervisorId: string, now: Date): Promise<boolean> {
-    const result = await prisma.reportUploadSession.updateMany({
-      where: { id, supervisorId, status: { in: [UploadSessionStatus.UPLOADING, UploadSessionStatus.FINALIZING] }, expiresAt: { gt: now } },
-      data: { status: UploadSessionStatus.FINALIZING, expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000) },
+  static async claimForFinalizing(
+    id: string,
+    supervisorId: string,
+    now: Date,
+  ): Promise<Date | null> {
+    const staleBefore = new Date(now.getTime() - 10 * 60 * 1000);
+    const result = await prisma.reportUploadSession.updateManyAndReturn({
+      where: {
+        id,
+        supervisorId,
+        expiresAt: { gt: now },
+        OR: [
+          { status: UploadSessionStatus.UPLOADING },
+          { status: UploadSessionStatus.FINALIZING, updatedAt: { lte: staleBefore } },
+        ],
+      },
+      data: {
+        status: UploadSessionStatus.FINALIZING,
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      },
+      select: { updatedAt: true },
     });
-    return result.count === 1;
+    return result[0]?.updatedAt ?? null;
+  }
+
+  /** Releases only the finalization lease acquired by this request. */
+  static async releaseFinalizing(id: string, supervisorId: string, leaseAt: Date) {
+    return prisma.reportUploadSession.updateMany({
+      where: {
+        id,
+        supervisorId,
+        status: UploadSessionStatus.FINALIZING,
+        updatedAt: leaseAt,
+      },
+      data: { status: UploadSessionStatus.UPLOADING },
+    });
   }
 
   static findOwned(id: string, supervisorId: string) {
@@ -59,6 +90,7 @@ export class ReportUploadSessionRepository {
 
   static async finalizeAndCreateReport(input: {
     sessionId: string;
+    finalizingAt: Date;
     report: {
       reportNumber: string; areaId: string; supervisorId: string; reportDate: Date;
       data: ReportMutationData; photos: ReportPhotoInput[];
@@ -67,9 +99,38 @@ export class ReportUploadSessionRepository {
   }) {
     const storedFileIds = input.report.photos.map((photo) => photo.storedFileId);
     return prisma.$transaction(async (tx) => {
+      const area = await tx.area.findFirst({
+        where: { id: input.report.areaId, deletedAt: null, project: { deletedAt: null } },
+        select: {
+          id: true,
+          project: {
+            select: {
+              id: true, code: true, startDate: true, endDate: true, status: true,
+              archivedAt: true, timezone: true, routineHolidays: true,
+            },
+          },
+          assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
+          reports: { select: { reportDate: true, status: true } },
+          unlocks: { orderBy: { unlockedThroughDate: "desc" }, take: 1, select: { unlockedThroughDate: true } },
+        },
+      });
+      if (!area) return null;
+      assertReportSubmissionAllowed(
+        area,
+        input.report.supervisorId,
+        input.report.reportDate.toISOString().slice(0, 10),
+        new Date(),
+      );
       const session = await tx.reportUploadSession.findUniqueOrThrow({
         where: { id: input.sessionId }, include: { photos: { include: { storedFile: true } } },
       });
+      if (
+        session.status !== UploadSessionStatus.FINALIZING ||
+        session.updatedAt.getTime() !== input.finalizingAt.getTime() ||
+        session.areaId !== input.report.areaId ||
+        session.supervisorId !== input.report.supervisorId ||
+        session.reportDate.getTime() !== input.report.reportDate.getTime()
+      ) return null;
       const validPhotos = session.photos.filter((item) => item.status === UploadSessionPhotoStatus.PENDING &&
         item.storedFile.status === StoredFileStatus.READY && item.storedFile.purpose === StoragePurpose.REPORT_PHOTO &&
         item.storedFile.uploadedById === input.report.supervisorId &&
@@ -93,7 +154,7 @@ export class ReportUploadSessionRepository {
       });
       await tx.reportUploadSession.update({ where: { id: input.sessionId }, data: { status: UploadSessionStatus.COMMITTED } });
       return created;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   static async cleanupBatch(now: Date, limit: number) {

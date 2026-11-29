@@ -1,7 +1,7 @@
 import { CommsDirection } from "@prisma/client";
 import { z } from "zod";
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const commsDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
 
 const commsAttachmentSchema = z.object({
   storedFileId: z.string().uuid("Referensi lampiran tidak valid."),
@@ -20,8 +20,8 @@ export class CommsValidation {
   static readonly QUERY = {
     list: z
       .object({
-        dateFrom: z.string().regex(DATE_REGEX, "Format dateFrom harus YYYY-MM-DD.").optional(),
-        dateTo: z.string().regex(DATE_REGEX, "Format dateTo harus YYYY-MM-DD.").optional(),
+        dateFrom: commsDateSchema.optional(),
+        dateTo: commsDateSchema.optional(),
         direction: z.nativeEnum(CommsDirection).optional(),
         search: z.string().trim().optional(),
       })
@@ -33,7 +33,7 @@ export class CommsValidation {
 
   static readonly BODY = {
     create: z.object({
-      entryDate: z.string().regex(DATE_REGEX, "Format tanggal catatan harus YYYY-MM-DD."),
+      entryDate: commsDateSchema,
       direction: z.nativeEnum(CommsDirection),
       subject: z
         .string()
@@ -52,7 +52,7 @@ export class CommsValidation {
 
     update: z
       .object({
-        entryDate: z.string().regex(DATE_REGEX, "Format tanggal catatan harus YYYY-MM-DD.").optional(),
+        entryDate: commsDateSchema.optional(),
         direction: z.nativeEnum(CommsDirection).optional(),
         subject: z
           .string()

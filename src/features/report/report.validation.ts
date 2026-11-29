@@ -2,7 +2,7 @@ import { ReportType, WeatherType } from "@prisma/client";
 import { z } from "zod";
 import { paginationQuerySchema } from "../../validations/pagination.validation.js";
 
-const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
+const reportDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
 
 function containsControlCharacters(value: string): boolean {
   for (const character of value) {
@@ -72,15 +72,18 @@ export class ReportValidation {
       supervisorId: z.string().uuid().optional(),
       scope: z.enum(["own", "team"]).optional(),
       archiveState: z.enum(["active", "archived", "all"]).optional(),
-      reportDate: z.string().regex(DATE_YYYY_MM_DD).optional(),
-      dateFrom: z.string().regex(DATE_YYYY_MM_DD).optional(),
-      dateTo: z.string().regex(DATE_YYYY_MM_DD).optional(),
+      reportDate: reportDateSchema.optional(),
+      dateFrom: reportDateSchema.optional(),
+      dateTo: reportDateSchema.optional(),
       reportType: z.nativeEnum(ReportType).optional(),
       isLate: z
         .enum(["true", "false"])
         .transform((val) => val === "true")
         .optional(),
       sortBy: z.enum(["reportDate", "createdAt", "submittedAt"]).default("reportDate"),
+    }).refine((query) => !query.dateFrom || !query.dateTo || query.dateFrom <= query.dateTo, {
+      message: "Tanggal akhir harus sama atau setelah tanggal awal.",
+      path: ["dateTo"],
     }),
   };
 

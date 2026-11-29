@@ -25,6 +25,7 @@ interface ApiEnvelope<T = Record<string, unknown>> {
 function authHeaderFor(role: Role, id = "user-1", name = "Owner Utama") {
   return {
     Authorization: `Bearer ${signAccessToken({
+      sid: "a".repeat(64),
       sub: id,
       role,
       username: role.toLowerCase(),

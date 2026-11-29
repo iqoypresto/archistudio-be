@@ -53,8 +53,8 @@ function resolveAreaDailyStatus(params: {
   if (params.targetReport && params.targetReport.status === ReportStatus.SUBMITTED) {
     return params.targetReport.isLate ? "TERLAMBAT" : "TERKIRIM";
   }
-  if (!params.hasAssignment) return "BELUM_DITUGASKAN";
   if (params.outsideSchedule) return "DI_LUAR_JADWAL";
+  if (!params.hasAssignment) return "BELUM_DITUGASKAN";
   if (isRestDay(params.targetDate, params.routineHolidays)) return "LIBUR_RUTIN";
   return "BELUM_LAPOR";
 }
@@ -66,7 +66,11 @@ function evaluateAreaItem(
   now: Date,
 ): DashboardAreaStatusItem {
   const effectiveDate = explicitDate ?? toBusinessDateString(now, area.project.timezone);
-  const assignment = area.assignments[0];
+  const assignment = area.assignments.find((candidate) => {
+    const start = toDateStr(candidate.startDate);
+    const end = candidate.endDate ? toDateStr(candidate.endDate) : null;
+    return effectiveDate >= start && (!end || effectiveDate <= end);
+  });
   const latestUnlock = area.unlocks[0];
   const outsideSchedule = isOutsideSchedule(
     effectiveDate,
@@ -163,13 +167,17 @@ export class DashboardService {
     actorRole?: Role,
   ): Promise<DashboardSummaryResponse> {
     const targetDate = query.date ?? toBusinessDateString(now, "Asia/Jakarta");
-    const [totalProjects, rawAreas, systemOverview] = await Promise.all([
-      DashboardRepository.countActiveProjects(query.projectId),
-      DashboardRepository.findActiveAreasWithDetails(query.projectId),
+    const reuseOverviewProjectCount = Boolean(actorRole) && !query.projectId;
+    const [countedProjects, rawAreas, systemOverview] = await Promise.all([
+      reuseOverviewProjectCount
+        ? Promise.resolve<number | null>(null)
+        : DashboardRepository.countActiveProjects(query.projectId),
+      DashboardRepository.findActiveAreasWithDetails(query.projectId, query.date, now),
       actorRole
         ? DashboardRepository.getSystemOverview(actorRole === Role.OWNER, now)
         : Promise.resolve(undefined),
     ]);
+    const totalProjects = countedProjects ?? systemOverview?.projects.running ?? 0;
 
     const evaluatedItems = rawAreas.map((area) => evaluateAreaItem(area, query.date, now));
     const metrics = buildKpiMetrics(totalProjects, evaluatedItems);

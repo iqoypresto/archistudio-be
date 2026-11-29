@@ -35,6 +35,7 @@ const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, userna
 
 const authHeader = (actor: AuthenticatedUser) => ({
   Authorization: `Bearer ${signAccessToken({
+    sid: "a".repeat(64),
     sub: actor.id,
     role: actor.role,
     username: actor.username,

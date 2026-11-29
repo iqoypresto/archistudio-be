@@ -166,10 +166,14 @@ export function assertCanReadReport(
   user: AuthenticatedUser,
 ): void {
   if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
-  const isOwnOrAssignedArea =
-    record.supervisorId === user.id ||
-    record.area.assignments.some((a) => a.supervisorId === user.id);
-  if (!isOwnOrAssignedArea) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  const reportDate = toIsoDateOnly(record.reportDate);
+  const assignedOnReportDate = record.area.assignments.some((assignment) => {
+    if (assignment.supervisorId !== user.id) return false;
+    const start = toIsoDateOnly(assignment.startDate);
+    const end = assignment.endDate ? toIsoDateOnly(assignment.endDate) : null;
+    return reportDate >= start && (!end || reportDate <= end);
+  });
+  if (!assignedOnReportDate) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
 }
 
 export function buildMergedCompletenessInput(

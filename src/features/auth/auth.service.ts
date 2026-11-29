@@ -25,14 +25,15 @@ function buildRefreshExpiryDate(): Date {
 
 /** Membentuk pasangan accessToken dan refreshToken untuk user terverifikasi. */
 function issueTokenPair(user: AuthUserProfile) {
+  const refreshToken = signRefreshToken(user.id);
   const accessToken = signAccessToken({
     sub: user.id,
+    sid: hashTokenSha256(refreshToken),
     role: user.role,
     username: user.username,
     name: user.name,
     jobTitle: user.jobTitle,
   });
-  const refreshToken = signRefreshToken(user.id);
   return { accessToken, refreshToken };
 }
 
@@ -89,10 +90,30 @@ export class AuthService {
   }
 
   /** Mencabut refresh token saat user logout. */
-  static async logout(body: LogoutBody, userId: string) {
+  static async logout(body: LogoutBody, userId: string, sessionHash?: string) {
     const tokenHash = hashTokenSha256(body.refreshToken);
+    if (!sessionHash || tokenHash !== sessionHash) {
+      throw new ResponseError("AUTHENTICATION_REQUIRED");
+    }
     await AuthRepository.revokeRefreshToken(tokenHash, userId, new Date());
     return { loggedOut: true };
+  }
+
+  /** Memastikan sesi access aktif dan mengambil role terbaru dari database. */
+  static async getAccessSession(sessionHash: string): Promise<AuthUserProfile> {
+    const session = await AuthRepository.findActiveAccessSession(sessionHash, new Date());
+    const user = session?.user;
+    if (!user || !user.isActive || user.deletedAt !== null) {
+      throw new ResponseError("AUTHENTICATION_REQUIRED");
+    }
+    return {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      phone: user.phone,
+      role: user.role,
+      jobTitle: user.jobTitle,
+    };
   }
 
   /** Mengambil profil user aktif saat ini (BR-05). */

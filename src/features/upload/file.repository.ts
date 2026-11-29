@@ -7,8 +7,9 @@ export class FileRepository {
       include: {
         reportPhoto: { select: { report: { select: {
           supervisorId: true,
+          reportDate: true,
           area: { select: {
-            assignments: { select: { supervisorId: true } },
+            assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
             project: { select: { id: true } },
           } },
         } } } },

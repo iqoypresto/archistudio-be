@@ -1,6 +1,6 @@
 import { Prisma, ProjectStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
-import type { ProjectDetail, ProjectListItem } from "./project.type.js";
+import type { ProjectAccessMeta, ProjectDetail, ProjectListItem } from "./project.type.js";
 
 const projectSelect = Prisma.validator<Prisma.ProjectSelect>()({
   id: true,
@@ -52,31 +52,71 @@ export interface FindProjectsParams {
 }
 
 export class ProjectRepository {
+  private static async findCurrentAssignedAreaIds(userId: string): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT aa.area_id AS id
+      FROM area_assignments aa
+      JOIN areas a ON a.id = aa.area_id
+      JOIN projects p ON p.id = a.project_id
+      WHERE aa.supervisor_id = ${userId}
+        AND a.deleted_at IS NULL
+        AND p.deleted_at IS NULL
+        AND aa.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
+        AND (aa.end_date IS NULL OR aa.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date)
+    `);
+    return rows.map((row) => row.id);
+  }
+
+  private static async byIdScope(id: string, supervisorUserId?: string, siteManagerUserId?: string) {
+    const fieldUserId = siteManagerUserId ?? supervisorUserId;
+    const assignedAreaIds = fieldUserId ? await ProjectRepository.findCurrentAssignedAreaIds(fieldUserId) : [];
+    const where: Prisma.ProjectWhereInput = {
+      id,
+      deletedAt: null,
+      ...(siteManagerUserId && {
+        archivedAt: null,
+        status: { not: ProjectStatus.SELESAI },
+        OR: [
+          { siteManagerId: siteManagerUserId },
+          { areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } } },
+        ],
+      }),
+      ...(supervisorUserId && !siteManagerUserId && {
+        archivedAt: null,
+        status: { not: ProjectStatus.SELESAI },
+        areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } },
+      }),
+    };
+    return { where, assignedAreaIds };
+  }
+
+  /** Memuat hanya kolom yang diperlukan untuk guard akses dan status proyek. */
+  static async findAccessMeta(
+    id: string,
+    supervisorUserId?: string,
+    siteManagerUserId?: string,
+  ): Promise<ProjectAccessMeta | null> {
+    const { where } = await ProjectRepository.byIdScope(id, supervisorUserId, siteManagerUserId);
+    return prisma.project.findFirst({
+      where,
+      select: { id: true, code: true, status: true, archivedAt: true, timezone: true, startDate: true, endDate: true, siteManagerId: true },
+    });
+  }
+
   /** Mengambil daftar project aktif (non-arsip & non-selesai) berpaginasi (US-04, BR-03, BR-39, BR-41). */
   static async findManyAndCount(params: FindProjectsParams): Promise<[ProjectListItem[], number]> {
-    const assignmentActiveAt = new Date();
+    const fieldUserId = params.siteManagerUserId ?? params.supervisorUserId;
+    const assignedAreaIds = fieldUserId ? await ProjectRepository.findCurrentAssignedAreaIds(fieldUserId) : [];
     const scopeWhere: Prisma.ProjectWhereInput = params.siteManagerUserId
       ? {
           OR: [
             { siteManagerId: params.siteManagerUserId },
-            {
-              areas: {
-                some: {
-                  deletedAt: null,
-                  assignments: { some: { supervisorId: params.siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
-                },
-              },
-            },
+            { areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } } },
           ],
         }
       : params.supervisorUserId
         ? {
-            areas: {
-              some: {
-                deletedAt: null,
-                assignments: { some: { supervisorId: params.supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
-              },
-            },
+            areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } },
           }
         : {};
 
@@ -138,37 +178,9 @@ export class ProjectRepository {
     supervisorUserId?: string,
     siteManagerUserId?: string,
   ): Promise<ProjectDetail | null> {
-    const assignmentActiveAt = new Date();
+    const { where, assignedAreaIds } = await ProjectRepository.byIdScope(id, supervisorUserId, siteManagerUserId);
     return prisma.project.findFirst({
-      where: {
-        id,
-        deletedAt: null,
-        ...(siteManagerUserId && {
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
-          OR: [
-            { siteManagerId: siteManagerUserId },
-            {
-              areas: {
-                some: {
-                  deletedAt: null,
-                  assignments: { some: { supervisorId: siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
-                },
-              },
-            },
-          ],
-        }),
-        ...(supervisorUserId && !siteManagerUserId && {
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
-          areas: {
-            some: {
-              deletedAt: null,
-              assignments: { some: { supervisorId: supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
-            },
-          },
-        }),
-      },
+      where,
       select: {
         ...projectSelect,
         _count: {
@@ -186,13 +198,11 @@ export class ProjectRepository {
               ? {
                   OR: [
                     { project: { siteManagerId: siteManagerUserId } },
-                    { assignments: { some: { supervisorId: siteManagerUserId, startDate: { lte: assignmentActiveAt }, endDate: null } } },
+                    { id: { in: assignedAreaIds } },
                   ],
                 }
               : supervisorUserId
-                ? {
-                    assignments: { some: { supervisorId: supervisorUserId, startDate: { lte: assignmentActiveAt }, endDate: null } },
-                  }
+                ? { id: { in: assignedAreaIds } }
                 : {}),
           },
           select: { id: true, code: true, name: true },

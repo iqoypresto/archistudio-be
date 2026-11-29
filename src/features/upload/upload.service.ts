@@ -194,7 +194,18 @@ export class UploadService {
     const fileId = session.storedFile.driveFileId;
     if (!fileId) throw new ResponseError("INVALID_FILE_REFERENCE");
     const metadata = await getDriveFileMetadata(fileId);
-    assertDriveFileMatchesStoredFile(metadata, session.storedFile);
+    try {
+      assertDriveFileMatchesStoredFile(metadata, session.storedFile);
+    } catch (error) {
+      await UploadSessionRepository.markCancelled(id);
+      try {
+        await deleteDriveFile(fileId);
+        await UploadSessionRepository.markDeleted(session.storedFileId);
+      } catch (cleanupError) {
+        logger.warn("Rejected Drive upload cleanup is pending", { storedFileId: session.storedFileId, cleanupError });
+      }
+      throw error;
+    }
     if (requiresFullContentSignatureCheck(session.storedFile.mimeType)) {
       const bytes = await downloadDriveFileBuffer(fileId, session.storedFile.sizeBytes);
       if (bytes.byteLength !== session.storedFile.sizeBytes || !hasExpectedFileSignature(session.storedFile.mimeType, bytes)) {

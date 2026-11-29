@@ -134,7 +134,7 @@ export class UserService {
       ...(dto.phone && { phone: dto.phone }),
       ...(dto.role && { role: dto.role }),
       ...(dto.jobTitle !== undefined && { jobTitle: dto.jobTitle }),
-    });
+    }, dto.role !== undefined && dto.role !== target.role);
   }
 
   /** Me-reset kata sandi manual oleh Owner/Admin (BR-04). */
