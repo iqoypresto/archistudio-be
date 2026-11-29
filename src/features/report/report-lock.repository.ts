@@ -5,6 +5,7 @@ export class ReportLockRepository {
   /** Mengambil daftar penugasan aktif supervisor beserta laporan dan riwayat buka kunci (BR-03, BR-08, BR-20). */
   static async findActiveAssignmentsForSupervisor(supervisorId: string) {
     return prisma.areaAssignment.findMany({
+      relationLoadStrategy: "join",
       where: {
         supervisorId,
         endDate: null,
@@ -60,6 +61,7 @@ export class ReportLockRepository {
   /** Mengambil laporan terlambat yang masih aktif untuk daftar tindak lanjut Supervisor. */
   static async findLateReportsForSupervisor(supervisorId: string) {
     return prisma.dailyReport.findMany({
+      relationLoadStrategy: "join",
       where: {
         supervisorId,
         status: ReportStatus.SUBMITTED,

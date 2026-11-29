@@ -85,6 +85,11 @@ export interface DailyReportListItem {
   supervisor: { id: string; name: string; jobTitle: string; role?: Role };
 }
 
+export interface ReportTabCounts {
+  active: number;
+  archived: number;
+}
+
 export interface DailyReportDetail extends DailyReportListItem {
   progressText: string | null;
   obstaclesText: string | null;

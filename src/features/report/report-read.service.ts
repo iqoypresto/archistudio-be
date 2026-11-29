@@ -22,10 +22,16 @@ export class ReportReadService {
         ? { AND: [scope, { archivedAt: null, status: "SUBMITTED" as const }] }
         : scope;
     const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(query.page, query.pageSize);
-    const [rows, totalItems] = await ReportRepository.findReportsPaginated({
+    const includeTabCounts = user.role === Role.OWNER || user.role === Role.ADMIN;
+    const [rows, totalItems, tabCounts] = await ReportRepository.findReportsPaginated({
       where, skip, take, orderBy: { [query.sortBy]: query.sortOrder },
+      ...(includeTabCounts ? { includeTabCounts: true } : {}),
     });
-    return { items: rows.map(mapReportListItem), meta: PaginationHelper.buildMeta(page, pageSize, totalItems) };
+    return {
+      items: rows.map(mapReportListItem),
+      meta: PaginationHelper.buildMeta(page, pageSize, totalItems),
+      ...(tabCounts ? { tabCounts } : {}),
+    };
   }
 
   static async detail(reportId: string, user: AuthenticatedUser, now = new Date()) {

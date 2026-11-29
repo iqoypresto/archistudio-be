@@ -163,13 +163,17 @@ export class DashboardService {
     actorRole?: Role,
   ): Promise<DashboardSummaryResponse> {
     const targetDate = query.date ?? toBusinessDateString(now, "Asia/Jakarta");
-    const [totalProjects, rawAreas, systemOverview] = await Promise.all([
-      DashboardRepository.countActiveProjects(query.projectId),
+    const canReuseOverviewProjectCount = Boolean(actorRole) && !query.projectId;
+    const [countedProjects, rawAreas, systemOverview] = await Promise.all([
+      canReuseOverviewProjectCount
+        ? Promise.resolve<number | null>(null)
+        : DashboardRepository.countActiveProjects(query.projectId),
       DashboardRepository.findActiveAreasWithDetails(query.projectId),
       actorRole
         ? DashboardRepository.getSystemOverview(actorRole === Role.OWNER, now)
         : Promise.resolve(undefined),
     ]);
+    const totalProjects = countedProjects ?? systemOverview?.projects.running ?? 0;
 
     const evaluatedItems = rawAreas.map((area) => evaluateAreaItem(area, query.date, now));
     const metrics = buildKpiMetrics(totalProjects, evaluatedItems);

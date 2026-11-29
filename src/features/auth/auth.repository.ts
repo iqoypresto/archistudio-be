@@ -46,9 +46,10 @@ export class AuthRepository {
     return prisma.refreshToken.create({ data });
   }
 
-  /** Mencari refresh token beserta data user terkait. */
+  /** Mencari refresh token beserta data user terkait (1 JOIN query). */
   static async findRefreshTokenByHash(tokenHash: string) {
     return prisma.refreshToken.findUnique({
+      relationLoadStrategy: "join",
       where: { tokenHash },
       include: refreshTokenWithUserInclude,
     });

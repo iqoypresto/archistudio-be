@@ -39,7 +39,7 @@ export class DrawingService {
     dto: CreateDrawingDTO,
   ): Promise<DrawingItem> {
     assertOwnerDrawingAction(actor, "Hanya Owner yang dapat mengunggah Drawing.");
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findById(projectId, undefined, undefined, { lightweight: true });
     if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     assertDrawingProjectMutable(project);
     await StoredFileService.assertAttachable({

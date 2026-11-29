@@ -49,7 +49,7 @@ export class AreaService {
     actor: AuthenticatedUser,
     projectId: string,
   ): Promise<AreaListItem[]> {
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findById(projectId, undefined, undefined, { lightweight: true });
     if (!project) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     }
@@ -82,7 +82,7 @@ export class AreaService {
   ): Promise<AreaListItem> {
     assertCanManageArea(actor, "Hanya Owner atau Admin yang dapat menambahkan area.");
 
-    const project = await ProjectRepository.findById(projectId);
+    const project = await ProjectRepository.findById(projectId, undefined, undefined, { lightweight: true });
     if (!project) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
     }

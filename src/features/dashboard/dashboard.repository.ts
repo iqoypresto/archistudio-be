@@ -15,9 +15,10 @@ export class DashboardRepository {
     });
   }
 
-  /** Mengambil seluruh area aktif pada proyek BERJALAN beserta penugasan, laporan, dan unlock. */
+  /** Mengambil seluruh area aktif pada proyek BERJALAN beserta penugasan, laporan, dan unlock (1 JOIN query). */
   static async findActiveAreasWithDetails(projectId?: string) {
     return prisma.area.findMany({
+      relationLoadStrategy: "join",
       where: {
         deletedAt: null,
         project: {
@@ -102,6 +103,7 @@ export class DashboardRepository {
     dateTo?: Date;
   }) {
     return prisma.dailyReport.findMany({
+      relationLoadStrategy: "join",
       where: {
         status: ReportStatus.SUBMITTED,
         area: {

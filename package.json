@@ -19,6 +19,7 @@
     "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "latest",
     "cors": "latest",
@@ -29,6 +30,7 @@
     "jsonwebtoken": "latest",
     "morgan": "latest",
     "pdfmake": "latest",
+    "pg": "^8.23.1",
     "winston": "latest",
     "zod": "latest"
   },
@@ -41,6 +43,7 @@
     "@types/morgan": "latest",
     "@types/node": "latest",
     "@types/pdfmake": "latest",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "latest",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",

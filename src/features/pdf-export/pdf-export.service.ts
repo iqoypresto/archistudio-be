@@ -3,7 +3,7 @@ import { ReportArchiveService } from "../report/report-archive.service.js";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
-import { toPdfPhotoDataUrl } from "./pdf-photo.helper.js";
+import { mapWithConcurrency, toPdfPhotoDataUrl } from "./pdf-photo.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
 import type { PdfAreaReportData, PdfDocumentData, PdfPhotoItem } from "./pdf-export.type.js";
@@ -12,18 +12,13 @@ type AreaWithReports = NonNullable<Awaited<ReturnType<typeof fetchProjectAndArea
 
 
 async function mapAreaPhotos(photos: { storedFile: { id: string; driveFileId: string | null; mimeType: string; sizeBytes: number }; caption: string | null; sortOrder: number; takenAt: Date | null }[]): Promise<PdfPhotoItem[]> {
-  const items: PdfPhotoItem[] = [];
-  for (const p of photos) {
-    const dataUrl = await toPdfPhotoDataUrl(p.storedFile);
-    items.push({
-      storedFileId: p.storedFile.id,
-      caption: p.caption,
-      sortOrder: p.sortOrder,
-      takenAt: p.takenAt ? p.takenAt.toISOString() : null,
-      dataUrl,
-    });
-  }
-  return items;
+  return mapWithConcurrency(photos, 3, async (p) => ({
+    storedFileId: p.storedFile.id,
+    caption: p.caption,
+    sortOrder: p.sortOrder,
+    takenAt: p.takenAt ? p.takenAt.toISOString() : null,
+    dataUrl: await toPdfPhotoDataUrl(p.storedFile),
+  }));
 }
 
 async function mapAreaReport(area: AreaWithReports): Promise<PdfAreaReportData> {

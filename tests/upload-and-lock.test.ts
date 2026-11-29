@@ -40,6 +40,7 @@ function supHeader(sub = "sup-1") {
 function mockArea(supervisorId: string, endDate: Date | null = null) {
   return vi.spyOn(UploadRepository, "findAreaWithAssignments").mockResolvedValue({
     id: AREA_ID,
+    code: "A",
     projectId: PROJECT_ID,
     project: { id: PROJECT_ID, code: "VLA01" },
     assignments: [

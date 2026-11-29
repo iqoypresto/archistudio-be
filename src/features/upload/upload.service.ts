@@ -93,8 +93,14 @@ export class UploadService {
     if (user.role !== Role.SUPERVISOR) throw new ResponseError("FORBIDDEN");
     const area = await UploadRepository.findAreaWithAssignments(body.areaId);
     assertSupervisorScope(area, user.id, body.reportDate);
-    await ReportUploadSessionService.assertCanSign({ sessionId: body.reportSessionId, areaId: body.areaId, reportDate: body.reportDate }, user);
-    if (await UploadRepository.countReportSessionPhotos(body.reportSessionId) >= 10) throw new ResponseError("INVALID_PHOTO_COUNT");
+    const [, photoCount] = await Promise.all([
+      ReportUploadSessionService.assertCanSign(
+        { sessionId: body.reportSessionId, areaId: body.areaId, reportDate: body.reportDate },
+        user,
+      ),
+      UploadRepository.countReportSessionPhotos(body.reportSessionId),
+    ]);
+    if (photoCount >= 10) throw new ResponseError("INVALID_PHOTO_COUNT");
     return {
       purpose: StoragePurpose.REPORT_PHOTO,
       targetType: StorageTargetType.REPORT_UPLOAD_SESSION,

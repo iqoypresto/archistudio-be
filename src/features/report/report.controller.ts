@@ -22,8 +22,8 @@ export class ReportController {
   static async listArchive(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const query = validate(ReportValidation.QUERY.archive, req.query);
-    const { items, meta } = await ReportReadService.list(query, req.user, true);
-    ResponseHelper.paginated(res, COMMON_MESSAGES.FETCHED, items, meta);
+    const { items, meta, tabCounts } = await ReportReadService.list(query, req.user, true);
+    ResponseHelper.paginated(res, COMMON_MESSAGES.FETCHED, items, meta, tabCounts ? { tabCounts } : undefined);
   }
 
   /** Mengembalikan status tugas harian & kunci bertahap area milik supervisor (US-07, US-10). */
@@ -45,8 +45,8 @@ export class ReportController {
   static async listReports(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const query = validate(ReportValidation.QUERY.list, req.query);
-    const { items, meta } = await ReportService.listReports(query, req.user);
-    ResponseHelper.paginated(res, COMMON_MESSAGES.FETCHED, items, meta);
+    const { items, meta, tabCounts } = await ReportService.listReports(query, req.user);
+    ResponseHelper.paginated(res, COMMON_MESSAGES.FETCHED, items, meta, tabCounts ? { tabCounts } : undefined);
   }
 
   /** Mengembalikan detail laporan harian beserta foto dan riwayat revisi (US-13). */

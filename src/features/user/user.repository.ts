@@ -81,6 +81,7 @@ export class UserRepository {
 
     const [rows, total] = await Promise.all([
       prisma.user.findMany({
+        relationLoadStrategy: "join",
         where,
         select: userSelect,
         skip: params.skip,

@@ -5,9 +5,31 @@ import {
   replacePhotosInTx,
   REPORT_DETAIL_INCLUDE,
   REPORT_LIST_SELECT,
+  type ReportListRecord,
   type ReportMutationData,
 } from "./report.prisma.js";
-import type { ReportPhotoInput } from "./report.type.js";
+import type { ReportPhotoInput, ReportTabCounts } from "./report.type.js";
+
+interface ReportTabCountRow {
+  active_count: number;
+  archived_count: number;
+}
+
+async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
+  const [row] = await prisma.$queryRaw<ReportTabCountRow[]>(Prisma.sql`
+    SELECT
+      COUNT(*) FILTER (WHERE dr.archived_at IS NULL)::int AS active_count,
+      COUNT(*) FILTER (WHERE dr.archived_at IS NOT NULL)::int AS archived_count
+    FROM daily_reports dr
+    JOIN areas a ON a.id = dr.area_id
+    JOIN projects p ON p.id = a.project_id
+    WHERE dr.status = 'SUBMITTED' AND a.deleted_at IS NULL AND p.deleted_at IS NULL
+  `);
+  return {
+    active: Number(row?.active_count ?? 0),
+    archived: Number(row?.archived_count ?? 0),
+  };
+}
 
 export class ReportRepository {
   static findReadyRevisionPhotoIds(reportId: string, ids: string[], uploadedById: string) {
@@ -22,9 +44,10 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil konteks area, penugasan, laporan terkirim, dan buka kunci untuk submit. */
+  /** Mengambil konteks area, penugasan, laporan terkirim, dan buka kunci untuk submit (1 JOIN query). */
   static async findAreaContextForSubmit(areaId: string) {
     return prisma.area.findFirst({
+      relationLoadStrategy: "join",
       where: { id: areaId, deletedAt: null, project: { deletedAt: null } },
       select: {
         id: true,
@@ -52,9 +75,10 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil detail lengkap laporan harian beserta relasi & revisinya. */
+  /** Mengambil detail lengkap laporan harian beserta relasi & revisinya (1 JOIN query). */
   static async findReportDetailById(reportId: string) {
     return prisma.dailyReport.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: reportId,
         area: { deletedAt: null, project: { deletedAt: null } },
@@ -63,15 +87,17 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil daftar laporan berpaginasi beserta total data secara atomik. */
+  /** Mengambil daftar laporan berpaginasi, total data, dan hitungan tab secara paralel. */
   static async findReportsPaginated(params: {
     where: Prisma.DailyReportWhereInput;
     skip: number;
     take: number;
     orderBy: Prisma.DailyReportOrderByWithRelationInput;
-  }) {
-    return prisma.$transaction([
+    includeTabCounts?: boolean;
+  }): Promise<readonly [ReportListRecord[], number, ReportTabCounts?]> {
+    const [rows, totalItems, tabCounts] = await Promise.all([
       prisma.dailyReport.findMany({
+        relationLoadStrategy: "join",
         where: params.where,
         skip: params.skip,
         take: params.take,
@@ -79,7 +105,9 @@ export class ReportRepository {
         select: REPORT_LIST_SELECT,
       }),
       prisma.dailyReport.count({ where: params.where }),
+      params.includeTabCounts ? fetchOfficeReportTabCounts() : Promise.resolve(undefined),
     ]);
+    return tabCounts ? [rows, totalItems, tabCounts] : [rows, totalItems];
   }
 
   /** Menyimpan laporan dan foto langsung sebagai SUBMITTED dalam satu transaksi DB. */

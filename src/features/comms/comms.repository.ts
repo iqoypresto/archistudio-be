@@ -34,6 +34,7 @@ export class CommsRepository {
     };
 
     return prisma.commsEntry.findMany({
+      relationLoadStrategy: "join",
       where,
       select: commsSelect,
       orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
@@ -43,6 +44,7 @@ export class CommsRepository {
   /** Mengambil satu catatan Comms beserta status project induk. */
   static async findByIdWithProject(id: string): Promise<RawCommsWithProject | null> {
     return prisma.commsEntry.findUnique({
+      relationLoadStrategy: "join",
       where: { id },
       select: commsWithProjectSelect,
     });

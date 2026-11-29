@@ -11,3 +11,23 @@ export async function toPdfPhotoDataUrl(file: Pick<StoredFile, "driveFileId" | "
     return null;
   }
 }
+
+/** Menjalankan mapper async dengan batas konkurensi agar unduhan foto cepat namun hemat RAM serverless. */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        results[index] = await mapper(items[index]!);
+      }
+    }),
+  );
+  return results;
+}

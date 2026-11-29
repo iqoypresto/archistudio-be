@@ -2,11 +2,11 @@ import { addDaysToDateString, parseDateOnlyUtc } from "../../helpers/date.helper
 import { ReportArchiveService } from "../report/report-archive.service.js";
 import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
-import { fetchProjectPeriod } from "./pdf-export.repository.js";
+import { fetchProjectPeriod, fetchProjectPeriodSummary } from "./pdf-export.repository.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { calculateMonthlyAreaMetrics, type PeriodProject } from "./pdf-export-period.helper.js";
 import { monthlyReportDefinition, rangeReportDefinition, type PeriodReportItem } from "./pdf-export-period.template.js";
-import { toPdfPhotoDataUrl } from "./pdf-photo.helper.js";
+import { mapWithConcurrency, toPdfPhotoDataUrl } from "./pdf-photo.helper.js";
 
 type PeriodArea = PeriodProject["areas"][number];
 
@@ -25,8 +25,10 @@ function reportOn(area: PeriodArea, date: string) {
 async function rangeItem(area: PeriodArea, date: string): Promise<PeriodReportItem> {
   const report = reportOn(area, date);
   if (!report) return { date, areaCode: area.code, areaName: area.name };
-  const photos = [];
-  for (const photo of report.photos) photos.push({ dataUrl: await toPdfPhotoDataUrl(photo.storedFile), caption: photo.caption });
+  const photos = await mapWithConcurrency(report.photos, 3, async (photo) => ({
+    dataUrl: await toPdfPhotoDataUrl(photo.storedFile),
+    caption: photo.caption,
+  }));
   return { date, areaCode: area.code, areaName: area.name, reportNumber: report.reportNumber,
     reportType: report.reportType, isLate: report.isLate, weather: report.weather,
     workerCount: report.workerCount, progressText: report.progressText, obstaclesText: report.obstaclesText,
@@ -39,7 +41,7 @@ export class PdfExportPeriodService {
   static async monthlySummary(projectId: string, month: string) {
     const { from, to } = monthBounds(month);
     await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
-    const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
+    const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
     return {
       project: { id: project.id, code: project.code, name: project.name },
@@ -51,7 +53,7 @@ export class PdfExportPeriodService {
   static async monthly(projectId: string, month: string) {
     const { from, to } = monthBounds(month);
     await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
-    const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
+    const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
     const pdf = await loadPdfMake();
     const buffer = await pdf.createPdf(monthlyReportDefinition(project, month, calculateMonthlyAreaMetrics(project, month))).getBuffer();

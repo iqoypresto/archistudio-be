@@ -2,6 +2,24 @@ import { Prisma, ProjectStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import type { ProjectDetail, ProjectListItem } from "./project.type.js";
 
+const projectGuardSelect = Prisma.validator<Prisma.ProjectSelect>()({
+  id: true,
+  code: true,
+  name: true,
+  location: true,
+  clientName: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  timezone: true,
+  routineHolidays: true,
+  siteManagerId: true,
+  completedAt: true,
+  archivedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 const projectSelect = Prisma.validator<Prisma.ProjectSelect>()({
   id: true,
   code: true,
@@ -91,7 +109,14 @@ export class ProjectRepository {
     };
 
     return Promise.all([
-      prisma.project.findMany({ where, select: projectSelect, skip: params.skip, take: params.take, orderBy }),
+      prisma.project.findMany({
+        relationLoadStrategy: "join",
+        where,
+        select: projectSelect,
+        skip: params.skip,
+        take: params.take,
+        orderBy,
+      }),
       prisma.project.count({ where }),
     ]);
   }
@@ -119,6 +144,7 @@ export class ProjectRepository {
   /** Mengambil daftar project di Archive (status SELESAI atau arsip manual) (US-22, BR-39). */
   static async findArchived(search?: string): Promise<ProjectListItem[]> {
     return prisma.project.findMany({
+      relationLoadStrategy: "join",
       where: {
         deletedAt: null,
         AND: [
@@ -131,42 +157,51 @@ export class ProjectRepository {
     });
   }
 
-  /** Mengambil detail project beserta ringkasan area; field role dibatasi pada project aktif sesuai scope (BR-03, BR-39, BR-41). */
+  /** Mengambil detail project beserta ringkasan area; mode lightweight hanya memuat kolom guard akses. */
   static async findById(
     id: string,
     supervisorUserId?: string,
     siteManagerUserId?: string,
+    options?: { lightweight?: boolean },
   ): Promise<ProjectDetail | null> {
-    return prisma.project.findFirst({
-      where: {
-        id,
-        deletedAt: null,
-        ...(siteManagerUserId && {
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
-          OR: [
-            { siteManagerId: siteManagerUserId },
-            {
-              areas: {
-                some: {
-                  deletedAt: null,
-                  assignments: { some: { supervisorId: siteManagerUserId, endDate: null } },
-                },
+    const where: Prisma.ProjectWhereInput = {
+      id,
+      deletedAt: null,
+      ...(siteManagerUserId && {
+        archivedAt: null,
+        status: { not: ProjectStatus.SELESAI },
+        OR: [
+          { siteManagerId: siteManagerUserId },
+          {
+            areas: {
+              some: {
+                deletedAt: null,
+                assignments: { some: { supervisorId: siteManagerUserId, endDate: null } },
               },
             },
-          ],
-        }),
-        ...(supervisorUserId && !siteManagerUserId && {
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
-          areas: {
-            some: {
-              deletedAt: null,
-              assignments: { some: { supervisorId: supervisorUserId, endDate: null } },
-            },
           },
-        }),
-      },
+        ],
+      }),
+      ...(supervisorUserId && !siteManagerUserId && {
+        archivedAt: null,
+        status: { not: ProjectStatus.SELESAI },
+        areas: {
+          some: {
+            deletedAt: null,
+            assignments: { some: { supervisorId: supervisorUserId, endDate: null } },
+          },
+        },
+      }),
+    };
+
+    if (options?.lightweight) {
+      const meta = await prisma.project.findFirst({ where, select: projectGuardSelect });
+      return meta ? { ...meta, areas: [] } : null;
+    }
+
+    return prisma.project.findFirst({
+      relationLoadStrategy: "join",
+      where,
       select: {
         ...projectSelect,
         _count: {

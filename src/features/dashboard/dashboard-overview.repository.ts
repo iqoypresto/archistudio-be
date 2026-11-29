@@ -1,12 +1,82 @@
-import { PaymentStatus, ProjectStatus, Role } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import { parseDateOnlyUtc, toBusinessDateString } from "../../helpers/date.helper.js";
 import type { DashboardSystemOverview } from "./dashboard.type.js";
 
 const RECENT_ACTIVITY_DAYS = 7;
 
+interface OverviewAggregateRow {
+  running_projects: number;
+  preparing_projects: number;
+  completed_projects: number;
+  archived_manual_projects: number;
+  without_site_manager: number;
+  total_active_users: number;
+  inactive_users: number;
+  owner_count: number;
+  admin_count: number;
+  site_manager_count: number;
+  supervisor_count: number;
+  unassigned_areas: number;
+  inactive_supervisor_areas: number;
+  comms_in_count: number;
+  comms_out_count: number;
+  drawings_count: number;
+  documents_count: number | null;
+  unpaid_count: number | null;
+  total_unpaid_amount: Prisma.Decimal | number | null;
+  overdue_unpaid_count: number | null;
+  freelance_unpaid_count: number | null;
+  agent_unpaid_count: number | null;
+}
+
+function roundMoney(value: Prisma.Decimal | number | null): number {
+  return Math.round(Number(value ?? 0) * 100) / 100;
+}
+
+function mapOverviewRow(
+  row: OverviewAggregateRow,
+  includeOwnerMetrics: boolean,
+): DashboardSystemOverview {
+  return {
+    projects: {
+      running: Number(row.running_projects),
+      preparing: Number(row.preparing_projects),
+      completed: Number(row.completed_projects),
+      archivedManual: Number(row.archived_manual_projects),
+      withoutSiteManager: Number(row.without_site_manager),
+    },
+    team: {
+      totalActive: Number(row.total_active_users),
+      inactiveCount: Number(row.inactive_users),
+      ownerCount: Number(row.owner_count),
+      adminCount: Number(row.admin_count),
+      siteManagerCount: Number(row.site_manager_count),
+      supervisorCount: Number(row.supervisor_count),
+      unassignedAreasCount: Number(row.unassigned_areas),
+      areasWithInactiveSupervisorCount: Number(row.inactive_supervisor_areas),
+    },
+    recentActivity: {
+      days: RECENT_ACTIVITY_DAYS,
+      commsInCount: Number(row.comms_in_count),
+      commsOutCount: Number(row.comms_out_count),
+      drawingsCount: Number(row.drawings_count),
+      documentsCount: includeOwnerMetrics ? Number(row.documents_count ?? 0) : null,
+    },
+    payments: includeOwnerMetrics
+      ? {
+          unpaidCount: Number(row.unpaid_count ?? 0),
+          totalUnpaidAmount: roundMoney(row.total_unpaid_amount),
+          overdueUnpaidCount: Number(row.overdue_unpaid_count ?? 0),
+          freelanceUnpaidCount: Number(row.freelance_unpaid_count ?? 0),
+          agentUnpaidCount: Number(row.agent_unpaid_count ?? 0),
+        }
+      : null,
+  };
+}
+
 export class DashboardOverviewRepository {
-  /** Mengambil ringkasan lintas sistem untuk visibilitas Dashboard Office (OWNER & ADMIN). */
+  /** Mengambil seluruh ringkasan lintas sistem dalam 1 single SQL agregasi (OWNER & ADMIN). */
   static async getSystemOverview(
     includeOwnerMetrics: boolean,
     now = new Date(),
@@ -14,151 +84,112 @@ export class DashboardOverviewRepository {
     const since = new Date(now.getTime() - RECENT_ACTIVITY_DAYS * 86_400_000);
     const todayJakarta = parseDateOnlyUtc(toBusinessDateString(now, "Asia/Jakarta"));
 
-    const [
-      runningProjects,
-      preparingProjects,
-      completedProjects,
-      archivedManualProjects,
-      projectsWithoutSiteManager,
-      userGroups,
-      unassignedAreasCount,
-      areasWithInactiveSupervisorCount,
-      commsInCount,
-      commsOutCount,
-      drawingsCount,
-      documentsCount,
-      unpaidPayments,
-    ] = await Promise.all([
-      prisma.project.count({
-        where: { deletedAt: null, archivedAt: null, status: ProjectStatus.BERJALAN },
-      }),
-      prisma.project.count({
-        where: { deletedAt: null, archivedAt: null, status: ProjectStatus.PERSIAPAN },
-      }),
-      prisma.project.count({
-        where: { deletedAt: null, status: ProjectStatus.SELESAI },
-      }),
-      prisma.project.count({
-        where: { deletedAt: null, archivedAt: { not: null }, status: { not: ProjectStatus.SELESAI } },
-      }),
-      prisma.project.count({
-        where: {
-          deletedAt: null,
-          archivedAt: null,
-          status: { in: [ProjectStatus.BERJALAN, ProjectStatus.PERSIAPAN] },
-          siteManagerId: null,
-        },
-      }),
-      prisma.user.groupBy({
-        by: ["role", "isActive"],
-        where: { deletedAt: null },
-        _count: { _all: true },
-      }),
-      prisma.area.count({
-        where: {
-          deletedAt: null,
-          project: { deletedAt: null, archivedAt: null, status: ProjectStatus.BERJALAN },
-          assignments: { none: { endDate: null } },
-        },
-      }),
-      prisma.area.count({
-        where: {
-          deletedAt: null,
-          project: { deletedAt: null, archivedAt: null, status: ProjectStatus.BERJALAN },
-          assignments: { some: { endDate: null, supervisor: { isActive: false } } },
-        },
-      }),
-      prisma.commsEntry.count({
-        where: { direction: "INBOUND", createdAt: { gte: since }, project: { deletedAt: null } },
-      }),
-      prisma.commsEntry.count({
-        where: { direction: "OUTBOUND", createdAt: { gte: since }, project: { deletedAt: null } },
-      }),
-      prisma.drawing.count({
-        where: { archivedAt: null, storedFile: { uploadedAt: { gte: since } }, project: { deletedAt: null } },
-      }),
-      includeOwnerMetrics
-        ? prisma.projectDocument.count({
-            where: { storedFile: { uploadedAt: { gte: since } }, project: { deletedAt: null } },
-          })
-        : Promise.resolve(null),
-      includeOwnerMetrics
-        ? prisma.paymentRecord.findMany({
-            where: { status: PaymentStatus.UNPAID },
-            select: {
-              amount: true,
-              dueDate: true,
-              payee: { select: { type: true } },
-            },
-          })
-        : Promise.resolve(null),
-    ]);
+    const ownerFragments = includeOwnerMetrics
+      ? Prisma.sql`
+          (SELECT COUNT(*)::int FROM project_documents pd
+             JOIN projects p ON p.id = pd.project_id
+             JOIN stored_files sf ON sf.id = pd.stored_file_id
+            WHERE p.deleted_at IS NULL AND sf.uploaded_at >= ${since}) AS documents_count,
+          pay.unpaid_count,
+          pay.total_unpaid_amount,
+          pay.overdue_unpaid_count,
+          pay.freelance_unpaid_count,
+          pay.agent_unpaid_count`
+      : Prisma.sql`
+          NULL::int AS documents_count,
+          NULL::int AS unpaid_count,
+          NULL::numeric AS total_unpaid_amount,
+          NULL::int AS overdue_unpaid_count,
+          NULL::int AS freelance_unpaid_count,
+          NULL::int AS agent_unpaid_count`;
 
-    let totalActive = 0;
-    let inactiveCount = 0;
-    const activeByRole: Record<Role, number> = {
-      OWNER: 0,
-      ADMIN: 0,
-      SITE_MANAGER: 0,
-      SUPERVISOR: 0,
-    };
+    const payJoin = includeOwnerMetrics
+      ? Prisma.sql`
+          CROSS JOIN (
+            SELECT
+              COUNT(*)::int AS unpaid_count,
+              COALESCE(SUM(pr.amount), 0) AS total_unpaid_amount,
+              COUNT(*) FILTER (WHERE pr.due_date IS NOT NULL AND pr.due_date < ${todayJakarta})::int AS overdue_unpaid_count,
+              COUNT(*) FILTER (WHERE ep.type = 'FREELANCE')::int AS freelance_unpaid_count,
+              COUNT(*) FILTER (WHERE ep.type <> 'FREELANCE')::int AS agent_unpaid_count
+            FROM payment_records pr
+            JOIN external_payees ep ON ep.id = pr.payee_id
+            WHERE pr.status = 'UNPAID'
+          ) pay`
+      : Prisma.empty;
 
-    for (const row of userGroups) {
-      if (row.isActive) {
-        totalActive += row._count._all;
-        activeByRole[row.role] += row._count._all;
-      } else {
-        inactiveCount += row._count._all;
-      }
-    }
+    const [row] = await prisma.$queryRaw<OverviewAggregateRow[]>(Prisma.sql`
+      SELECT
+        proj.running_projects,
+        proj.preparing_projects,
+        proj.completed_projects,
+        proj.archived_manual_projects,
+        proj.without_site_manager,
+        usr.total_active_users,
+        usr.inactive_users,
+        usr.owner_count,
+        usr.admin_count,
+        usr.site_manager_count,
+        usr.supervisor_count,
+        ar.unassigned_areas,
+        ar.inactive_supervisor_areas,
+        cm.comms_in_count,
+        cm.comms_out_count,
+        (SELECT COUNT(*)::int FROM drawings d
+           JOIN projects p ON p.id = d.project_id
+           JOIN stored_files sf ON sf.id = d.stored_file_id
+          WHERE d.archived_at IS NULL AND p.deleted_at IS NULL AND sf.uploaded_at >= ${since}) AS drawings_count,
+        ${ownerFragments}
+      FROM (
+        SELECT
+          COUNT(*) FILTER (WHERE archived_at IS NULL AND status = 'BERJALAN')::int AS running_projects,
+          COUNT(*) FILTER (WHERE archived_at IS NULL AND status = 'PERSIAPAN')::int AS preparing_projects,
+          COUNT(*) FILTER (WHERE status = 'SELESAI')::int AS completed_projects,
+          COUNT(*) FILTER (WHERE archived_at IS NOT NULL AND status <> 'SELESAI')::int AS archived_manual_projects,
+          COUNT(*) FILTER (WHERE archived_at IS NULL AND status IN ('BERJALAN', 'PERSIAPAN') AND site_manager_id IS NULL)::int AS without_site_manager
+        FROM projects
+        WHERE deleted_at IS NULL
+      ) proj
+      CROSS JOIN (
+        SELECT
+          COUNT(*) FILTER (WHERE is_active = true)::int AS total_active_users,
+          COUNT(*) FILTER (WHERE is_active = false)::int AS inactive_users,
+          COUNT(*) FILTER (WHERE is_active = true AND role = 'OWNER')::int AS owner_count,
+          COUNT(*) FILTER (WHERE is_active = true AND role = 'ADMIN')::int AS admin_count,
+          COUNT(*) FILTER (WHERE is_active = true AND role = 'SITE_MANAGER')::int AS site_manager_count,
+          COUNT(*) FILTER (WHERE is_active = true AND role = 'SUPERVISOR')::int AS supervisor_count
+        FROM users
+        WHERE deleted_at IS NULL
+      ) usr
+      CROSS JOIN (
+        SELECT
+          COUNT(*) FILTER (
+            WHERE NOT EXISTS (
+              SELECT 1 FROM area_assignments aa WHERE aa.area_id = a.id AND aa.end_date IS NULL
+            )
+          )::int AS unassigned_areas,
+          COUNT(*) FILTER (
+            WHERE EXISTS (
+              SELECT 1 FROM area_assignments aa
+              JOIN users u ON u.id = aa.supervisor_id
+              WHERE aa.area_id = a.id AND aa.end_date IS NULL AND u.is_active = false
+            )
+          )::int AS inactive_supervisor_areas
+        FROM areas a
+        JOIN projects p ON p.id = a.project_id
+        WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status = 'BERJALAN'
+      ) ar
+      CROSS JOIN (
+        SELECT
+          COUNT(*) FILTER (WHERE ce.direction = 'INBOUND')::int AS comms_in_count,
+          COUNT(*) FILTER (WHERE ce.direction = 'OUTBOUND')::int AS comms_out_count
+        FROM comms_entries ce
+        JOIN projects p ON p.id = ce.project_id
+        WHERE p.deleted_at IS NULL AND ce.created_at >= ${since}
+      ) cm
+      ${payJoin}
+    `);
 
-    let payments: DashboardSystemOverview["payments"] = null;
-    if (unpaidPayments) {
-      let totalUnpaidAmount = 0;
-      let overdueUnpaidCount = 0;
-      let freelanceUnpaidCount = 0;
-      let agentUnpaidCount = 0;
-      for (const item of unpaidPayments) {
-        totalUnpaidAmount += Math.round(Number(item.amount) * 100) / 100;
-        if (item.dueDate && item.dueDate < todayJakarta) overdueUnpaidCount += 1;
-        if (item.payee.type === "FREELANCE") freelanceUnpaidCount += 1;
-        else agentUnpaidCount += 1;
-      }
-      payments = {
-        unpaidCount: unpaidPayments.length,
-        totalUnpaidAmount: Math.round(totalUnpaidAmount * 100) / 100,
-        overdueUnpaidCount,
-        freelanceUnpaidCount,
-        agentUnpaidCount,
-      };
-    }
-
-    return {
-      projects: {
-        running: runningProjects,
-        preparing: preparingProjects,
-        completed: completedProjects,
-        archivedManual: archivedManualProjects,
-        withoutSiteManager: projectsWithoutSiteManager,
-      },
-      team: {
-        totalActive,
-        inactiveCount,
-        ownerCount: activeByRole.OWNER,
-        adminCount: activeByRole.ADMIN,
-        siteManagerCount: activeByRole.SITE_MANAGER,
-        supervisorCount: activeByRole.SUPERVISOR,
-        unassignedAreasCount,
-        areasWithInactiveSupervisorCount,
-      },
-      recentActivity: {
-        days: RECENT_ACTIVITY_DAYS,
-        commsInCount,
-        commsOutCount,
-        drawingsCount,
-        documentsCount,
-      },
-      payments,
-    };
+    return mapOverviewRow(row!, includeOwnerMetrics);
   }
 }

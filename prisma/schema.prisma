@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -234,6 +235,8 @@ model DailyReport {
   @@unique([areaId, reportDate]) /// Lihat BR-14
   @@index([supervisorId, isLate])
   @@index([reportDate, status])
+  @@index([status, archivedAt, reportDate])
+  @@index([archivedAt, reportDate])
   @@map("daily_reports")
 }
 
