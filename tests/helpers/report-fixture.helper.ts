@@ -18,6 +18,7 @@ export const TEST_STORED_FILE_ID = "66666666-6666-4666-8666-666666666666";
 export function makeSupervisorAuthHeader(sub = "sup-1") {
   return {
     Authorization: `Bearer ${signAccessToken({
+      sid: "a".repeat(64),
       sub,
       role: Role.SUPERVISOR,
       username: "sup1",

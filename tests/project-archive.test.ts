@@ -20,7 +20,7 @@ const adminActor: AuthenticatedUser = { id: "u-admin", role: Role.ADMIN, usernam
 const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup", name: "Sup", jobTitle: "Supervisor" };
 
 const makeToken = (actor: AuthenticatedUser) =>
-  signAccessToken({ sub: actor.id, role: actor.role, username: actor.username, name: actor.name, jobTitle: actor.jobTitle });
+  signAccessToken({ sid: "a".repeat(64), sub: actor.id, role: actor.role, username: actor.username, name: actor.name, jobTitle: actor.jobTitle });
 
 function makeProject(overrides?: Partial<{
   id: string;

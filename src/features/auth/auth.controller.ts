@@ -25,7 +25,11 @@ export class AuthController {
   static async logout(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const body = validate(AuthValidation.BODY.logout, req.body);
-    const result = await AuthService.logout(body, req.user.id);
+    const result = await AuthService.logout(
+      body,
+      req.user.id,
+      req.authSessionHash,
+    );
     ResponseHelper.ok(res, AUTH_MESSAGES.LOGOUT_SUCCESS, result);
   }
 

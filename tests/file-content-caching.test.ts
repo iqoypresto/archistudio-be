@@ -4,6 +4,7 @@ import { Duplex, Readable } from "node:stream";
 import { Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
+import { AuthService } from "../src/features/auth/auth.service.js";
 import { FileRepository } from "../src/features/upload/file.repository.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import * as driveFileAdapter from "../src/utils/storage/drive-file.adapter.js";
@@ -57,7 +58,11 @@ function invokeRaw(path: string, headers: Record<string, string>) {
 }
 
 function ownerHeader() {
+  vi.spyOn(AuthService, "getAccessSession").mockResolvedValue({
+    id: "owner-1", role: Role.OWNER, username: "owner", name: "Owner Studio", jobTitle: "Owner", phone: "",
+  });
   const token = signAccessToken({
+    sid: "a".repeat(64),
     sub: "owner-1",
     role: Role.OWNER,
     username: "owner",

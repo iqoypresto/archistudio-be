@@ -54,6 +54,14 @@ export class AuthRepository {
     });
   }
 
+  /** Memastikan access token masih terikat ke refresh session yang aktif. */
+  static async findActiveAccessSession(tokenHash: string, now: Date) {
+    return prisma.refreshToken.findFirst({
+      where: { tokenHash, revokedAt: null, expiresAt: { gt: now } },
+      include: refreshTokenWithUserInclude,
+    });
+  }
+
   /** Merotasi refresh token secara atomik: mencabut token lama dan menyimpan token baru. */
   static async rotateRefreshToken(params: {
     oldTokenId: string;

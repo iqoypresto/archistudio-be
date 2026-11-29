@@ -37,7 +37,16 @@ export class PaymentController {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const params = validate(PaymentValidation.PARAMS.personId, req.params);
     const body = validate(PaymentValidation.BODY.createRecord, req.body);
-    const record = await PaymentService.createRecord(req.user, params.personId, body);
+    const idempotencyKey = validate(
+      PaymentValidation.HEADER.idempotencyKey,
+      req.header("Idempotency-Key"),
+    );
+    const record = await PaymentService.createRecord(
+      req.user,
+      params.personId,
+      body,
+      idempotencyKey,
+    );
     ResponseHelper.created(res, PAYMENT_MESSAGES.RECORD_CREATED, record);
   }
 

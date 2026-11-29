@@ -18,21 +18,26 @@ export class AreaRepository {
   static async findManyByProjectId(
     projectId: string,
     supervisorUserId?: string,
+    asOf = new Date(),
   ): Promise<AreaListItem[]> {
+    const activeAssignment = {
+      startDate: { lte: asOf },
+      OR: [{ endDate: null }, { endDate: { gte: asOf } }],
+    };
     const areas = await prisma.area.findMany({
       where: {
         projectId,
         deletedAt: null,
         ...(supervisorUserId && {
           assignments: {
-            some: {
-              supervisorId: supervisorUserId,
-              endDate: null,
-            },
+            some: { ...activeAssignment, supervisorId: supervisorUserId },
           },
         }),
       },
-      select: areaSelect,
+      select: {
+        ...areaSelect,
+        assignments: { where: activeAssignment, take: 1, select: assignmentSelect },
+      },
       orderBy: { code: "asc" },
     });
     return (areas as RawAreaItem[]).map(formatArea);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import { StoragePurpose, StorageTargetType } from "@prisma/client";
 import type { AuthenticatedUser } from "../../types/express.d.js";
@@ -74,8 +75,12 @@ export class PaymentService {
     actor: AuthenticatedUser,
     personId: string,
     dto: CreatePaymentRecordDTO,
+    idempotencyKey: string,
   ): Promise<PaymentRecordItem> {
     assertOwnerPaymentAccess(actor);
+    const requestHash = hashPaymentRequest(personId, dto);
+    const existing = await PaymentRepository.findIdempotentRecord(actor.id, idempotencyKey);
+    if (existing) return resolveIdempotentResult(existing, requestHash);
     const person = await PaymentRepository.findPersonById(personId);
     if (!person) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Data penerima pembayaran tidak ditemukan.");
@@ -85,7 +90,7 @@ export class PaymentService {
       targetType: StorageTargetType.PAYEE, targetId: personId, uploadedById: actor.id,
     });
 
-    const created = await PaymentRepository.createRecord({
+    const result = await PaymentRepository.createRecordIdempotently({
       payeeId: personId,
       status: dto.status,
       amount: dto.amount,
@@ -93,8 +98,8 @@ export class PaymentService {
       dueDate: dto.dueDate ? parseDateOnlyUtc(dto.dueDate) : null,
       proofStoredFileId: dto.proof?.storedFileId ?? null,
       createdById: actor.id,
-    });
-    return hydrateSingleRecord(created);
+    }, actor.id, idempotencyKey, requestHash);
+    return resolveIdempotentResult(result, requestHash);
   }
 
   /** Memperbarui catatan pembayaran yang ada (status, nominal, tanggal, bukti) (US-17, BR-36). */
@@ -131,4 +136,26 @@ export class PaymentService {
     }
     return hydrateSingleRecord(updated);
   }
+}
+
+function hashPaymentRequest(personId: string, dto: CreatePaymentRecordDTO): string {
+  const canonical = JSON.stringify({
+    personId,
+    status: dto.status,
+    amount: dto.amount,
+    recordDate: dto.recordDate,
+    dueDate: dto.dueDate ?? null,
+    proofStoredFileId: dto.proof?.storedFileId ?? null,
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+function resolveIdempotentResult(
+  result: { requestHash: string; record: RawPaymentRecord },
+  requestHash: string,
+): Promise<PaymentRecordItem> {
+  if (result.requestHash !== requestHash) {
+    throw new ResponseError("IDEMPOTENCY_KEY_REUSED");
+  }
+  return hydrateSingleRecord(result.record);
 }

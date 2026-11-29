@@ -1,8 +1,12 @@
 import { ProjectStatus } from "@prisma/client";
 import { z } from "zod";
+import { isValidIanaTimeZone } from "../../helpers/date.helper.js";
 
 const projectCodeRegex = /^[a-zA-Z0-9_-]+$/;
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+const projectDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
+const projectTimezoneSchema = z.string().trim().min(1).refine(isValidIanaTimeZone, {
+  message: "Zona waktu harus berupa identifier IANA yang valid.",
+});
 const activeProjectStatusSchema = z.enum([ProjectStatus.PERSIAPAN, ProjectStatus.BERJALAN]);
 
 export class ProjectValidation {
@@ -41,14 +45,10 @@ export class ProjectValidation {
         name: z.string().trim().min(1, "Nama project wajib diisi.").max(100),
         location: z.string().trim().min(1, "Lokasi project wajib diisi.").max(200),
         clientName: z.string().trim().min(1, "Nama client wajib diisi.").max(100),
-        startDate: z.string().regex(dateRegex, "Format tanggal mulai harus YYYY-MM-DD."),
-        endDate: z
-          .string()
-          .regex(dateRegex, "Format tanggal selesai harus YYYY-MM-DD.")
-          .nullable()
-          .optional(),
+        startDate: projectDateSchema,
+        endDate: projectDateSchema.nullable().optional(),
         status: activeProjectStatusSchema.default(ProjectStatus.PERSIAPAN),
-        timezone: z.string().trim().min(1, "Zona waktu wajib diisi.").default("Asia/Jakarta"),
+        timezone: projectTimezoneSchema.default("Asia/Jakarta"),
         routineHolidays: z
           .array(z.number().int().min(0, "Hari libur 0-6.").max(6, "Hari libur 0-6."))
           .default([0]),
@@ -77,14 +77,10 @@ export class ProjectValidation {
         name: z.string().trim().min(1, "Nama project tidak boleh kosong.").max(100).optional(),
         location: z.string().trim().min(1, "Lokasi tidak boleh kosong.").max(200).optional(),
         clientName: z.string().trim().min(1, "Nama client tidak boleh kosong.").max(100).optional(),
-        startDate: z.string().regex(dateRegex, "Format tanggal mulai harus YYYY-MM-DD.").optional(),
-        endDate: z
-          .string()
-          .regex(dateRegex, "Format tanggal selesai harus YYYY-MM-DD.")
-          .nullable()
-          .optional(),
+        startDate: projectDateSchema.optional(),
+        endDate: projectDateSchema.nullable().optional(),
         status: activeProjectStatusSchema.optional(),
-        timezone: z.string().trim().min(1).optional(),
+        timezone: projectTimezoneSchema.optional(),
         routineHolidays: z.array(z.number().int().min(0).max(6)).optional(),
         siteManagerId: z
           .string()

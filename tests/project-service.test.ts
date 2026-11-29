@@ -232,6 +232,7 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
 
   it("[API Integration] Endpoint GET /api/v1/projects mengembalikan daftar berpaginasi", async () => {
     const adminToken = signAccessToken({
+      sid: "a".repeat(64),
       sub: adminActor.id,
       role: adminActor.role,
       username: adminActor.username,

@@ -99,9 +99,31 @@ export async function downloadDriveFileBuffer(fileId: string, maxBytes: number):
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
   );
   if (!response.ok) throw new ResponseError("STORAGE_UNAVAILABLE");
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.byteLength > maxBytes) throw new ResponseError("FILE_TOO_LARGE");
-  return buffer;
+  const contentLength = parseContentLength(response.headers.get("content-length"));
+  if (contentLength !== null && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new ResponseError("FILE_TOO_LARGE");
+  }
+  if (!response.body) throw new ResponseError("STORAGE_UNAVAILABLE");
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      totalBytes += chunk.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new ResponseError("FILE_TOO_LARGE");
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, totalBytes);
 }
 
 export async function deleteDriveFile(fileId: string): Promise<void> {

@@ -1,7 +1,7 @@
 import { PayeeType, PaymentStatus } from "@prisma/client";
 import { z } from "zod";
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const paymentDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
 const PHONE_REGEX = /^[0-9+\-\s()]{6,25}$/;
 
 const paymentProofSchema = z.object({
@@ -9,6 +9,10 @@ const paymentProofSchema = z.object({
 });
 
 export class PaymentValidation {
+  static readonly HEADER = {
+    idempotencyKey: z.string().uuid("Idempotency-Key harus berupa UUID."),
+  };
+
   static readonly QUERY = {
     getPeople: z.object({
       type: z.nativeEnum(PayeeType).optional(),
@@ -47,10 +51,8 @@ export class PaymentValidation {
         .number()
         .finite("Nominal harus berupa angka yang valid.")
         .positive("Nominal pembayaran harus lebih dari 0."),
-      recordDate: z.string().regex(DATE_REGEX, "Format tanggal catatan harus YYYY-MM-DD."),
-      dueDate: z
-        .string()
-        .regex(DATE_REGEX, "Format jatuh tempo harus YYYY-MM-DD.")
+      recordDate: paymentDateSchema,
+      dueDate: paymentDateSchema
         .nullable()
         .optional()
         .or(z.literal("").transform(() => null)),
@@ -65,13 +67,8 @@ export class PaymentValidation {
           .finite("Nominal harus berupa angka yang valid.")
           .positive("Nominal pembayaran harus lebih dari 0.")
           .optional(),
-        recordDate: z
-          .string()
-          .regex(DATE_REGEX, "Format tanggal catatan harus YYYY-MM-DD.")
-          .optional(),
-        dueDate: z
-          .string()
-          .regex(DATE_REGEX, "Format jatuh tempo harus YYYY-MM-DD.")
+        recordDate: paymentDateSchema.optional(),
+        dueDate: paymentDateSchema
           .nullable()
           .optional()
           .or(z.literal("").transform(() => null)),

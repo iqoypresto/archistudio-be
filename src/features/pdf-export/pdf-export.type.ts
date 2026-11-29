@@ -3,7 +3,7 @@ export interface PdfPhotoItem {
   caption: string | null;
   sortOrder: number;
   takenAt: string | null;
-  dataUrl?: string | null;
+  dataUrl: string;
 }
 
 export interface PdfAreaReportData {

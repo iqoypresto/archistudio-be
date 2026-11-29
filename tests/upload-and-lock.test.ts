@@ -29,6 +29,7 @@ const SESSION_ID = "44444444-4444-4444-8444-444444444444";
 
 function fieldHeader(sub: string, role: Role, username: string, name: string, jobTitle: string) {
   const token = signAccessToken({
+    sid: "a".repeat(64),
     sub,
     role,
     username,
@@ -109,9 +110,10 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
       reportPhoto: {
         report: {
           supervisorId: "sup-lain",
+          reportDate: new Date("2026-11-16T00:00:00.000Z"),
           area: {
             project: { id: PROJECT_ID },
-            assignments: [{ supervisorId: "sup-lain" }],
+            assignments: [{ supervisorId: "sup-lain", startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null }],
           },
         },
       },

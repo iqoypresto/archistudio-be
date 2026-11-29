@@ -17,6 +17,16 @@ export const AppErrors = {
     status: StatusCodes.UNAUTHORIZED,
     message: "Sesi kedaluwarsa. Memperbarui sesi Anda.",
   },
+  RATE_LIMITED: {
+    code: "RATE_LIMITED",
+    status: StatusCodes.TOO_MANY_REQUESTS,
+    message: "Terlalu banyak permintaan. Coba lagi setelah beberapa saat.",
+  },
+  IDEMPOTENCY_KEY_REUSED: {
+    code: "IDEMPOTENCY_KEY_REUSED",
+    status: StatusCodes.CONFLICT,
+    message: "Kunci idempotensi sudah dipakai untuk isi permintaan yang berbeda.",
+  },
   INVALID_CREDENTIALS: {
     code: "INVALID_CREDENTIALS",
     status: StatusCodes.UNAUTHORIZED,
@@ -66,6 +76,21 @@ export const AppErrors = {
     code: "DAILY_REPORTS_INCOMPLETE",
     status: StatusCodes.CONFLICT,
     message: "PDF belum dapat dibuat karena masih ada area wajib lapor yang belum mengirim laporan.",
+  },
+  PDF_EXPORT_TOO_LARGE: {
+    code: "PDF_EXPORT_TOO_LARGE",
+    status: StatusCodes.REQUEST_TOO_LONG,
+    message: "Ukuran total foto terlalu besar untuk dibuat dalam satu PDF. Kurangi rentang atau jumlah foto.",
+  },
+  PDF_PHOTO_UNAVAILABLE: {
+    code: "PDF_PHOTO_UNAVAILABLE",
+    status: StatusCodes.SERVICE_UNAVAILABLE,
+    message: "Satu atau lebih foto laporan tidak dapat dimuat. PDF belum dibuat; coba lagi setelah file tersedia.",
+  },
+  INVALID_UNLOCK_DATE: {
+    code: "INVALID_UNLOCK_DATE",
+    status: StatusCodes.BAD_REQUEST,
+    message: "Tanggal pembukaan kunci harus memilih tanggal tunggakan yang telah lewat dan berada dalam masa penugasan.",
   },
   AREA_ALREADY_HAS_ACTIVE_SUPERVISOR: {
     code: "AREA_ALREADY_HAS_ACTIVE_SUPERVISOR",
@@ -137,6 +162,11 @@ export const AppErrors = {
     status: StatusCodes.CONFLICT,
     message: "Sesi upload sudah kedaluwarsa. Pilih kembali file untuk membuat sesi baru.",
   },
+  UPLOAD_SESSION_FINALIZING: {
+    code: "UPLOAD_SESSION_FINALIZING",
+    status: StatusCodes.CONFLICT,
+    message: "Laporan sedang diproses. Tunggu sebentar sebelum mencoba kembali.",
+  },
   UPLOAD_OFFSET_CONFLICT: {
     code: "UPLOAD_OFFSET_CONFLICT",
     status: StatusCodes.CONFLICT,
@@ -156,6 +186,26 @@ export const AppErrors = {
     code: "PROJECT_ALREADY_COMPLETED",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
     message: "Project sudah berstatus selesai dan tidak menerima laporan baru.",
+  },
+  PROJECT_TIMEZONE_INVALID: {
+    code: "PROJECT_TIMEZONE_INVALID",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Zona waktu project tidak valid. Periksa pengaturan zona waktu project.",
+  },
+  REPORT_DATE_INVALID: {
+    code: "REPORT_DATE_INVALID",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Tanggal laporan harus berupa tanggal kalender yang valid.",
+  },
+  REPORT_DATE_OUTSIDE_PROJECT: {
+    code: "REPORT_DATE_OUTSIDE_PROJECT",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Tanggal laporan harus berada di dalam periode project.",
+  },
+  REPORT_DATE_IN_FUTURE: {
+    code: "REPORT_DATE_IN_FUTURE",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Laporan tidak dapat dikirim untuk tanggal yang akan datang.",
   },
   PREVIOUS_DATE_REPORT_LOCKED: {
     code: "PREVIOUS_DATE_REPORT_LOCKED",

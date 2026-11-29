@@ -6,7 +6,7 @@ import { cancelAndDeleteDriveUpload } from "../../utils/storage/drive-cleanup.ad
 import { decryptDriveSessionUri } from "../../utils/storage/drive-session.crypto.js";
 import { ReportUploadSessionRepository } from "./report-upload-session.repository.js";
 import { ReportRepository } from "./report.repository.js";
-import { assertAssignmentOnDate } from "./report.guard.js";
+import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
 
 const SESSION_HOURS = 24;
 const CLEANUP_BATCH = 25;
@@ -19,7 +19,10 @@ export class ReportUploadSessionService {
   private static async createForAssignedArea(input: { areaId: string; reportDate: string }, user: AuthenticatedUser) {
     const area = await ReportRepository.findAreaContextForSubmit(input.areaId);
     if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
-    assertAssignmentOnDate(area.assignments, user.id, input.reportDate);
+    assertReportSubmissionAllowed(area, user.id, input.reportDate, new Date());
+    if (area.reports.some((report) => report.reportDate.toISOString().slice(0, 10) === input.reportDate)) {
+      throw new ResponseError("REPORT_ALREADY_EXISTS");
+    }
     return ReportUploadSessionRepository.create({
       supervisorId: user.id, areaId: input.areaId,
       reportDate: new Date(`${input.reportDate}T00:00:00.000Z`),

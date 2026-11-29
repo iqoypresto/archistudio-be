@@ -6,6 +6,7 @@ import { ResponseError } from "../errors/response-error.util.js";
 
 export interface AccessTokenPayload {
   sub: string;
+  sid: string;
   role: Role;
   username: string;
   name: string;
@@ -20,6 +21,7 @@ export interface RefreshTokenPayload {
 /** Menandatangani JWT access token berumur pendek (ADR-01). */
 export function signAccessToken(payload: AccessTokenPayload): string {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
+    algorithm: "HS256",
     expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions["expiresIn"],
   });
 }
@@ -29,6 +31,7 @@ export function signRefreshToken(userId: string): string {
   const payload: RefreshTokenPayload = { sub: userId, jti: crypto.randomUUID() };
   const expiresInDays = `${env.JWT_REFRESH_EXPIRES_DAYS}d`;
   return jwt.sign(payload, env.JWT_REFRESH_SECRET, {
+    algorithm: "HS256",
     expiresIn: expiresInDays as jwt.SignOptions["expiresIn"],
   });
 }
@@ -36,8 +39,13 @@ export function signRefreshToken(userId: string): string {
 /** Memverifikasi JWT access token dan memetakan error kedaluwarsa (ADR-01). */
 export function verifyAccessToken(token: string): AccessTokenPayload {
   try {
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET);
-    if (typeof decoded === "string" || typeof decoded.sub !== "string") {
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ["HS256"] });
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.sub !== "string" ||
+      typeof decoded.sid !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(decoded.sid)
+    ) {
       throw new ResponseError("AUTHENTICATION_REQUIRED");
     }
     return decoded as unknown as AccessTokenPayload;
@@ -53,8 +61,12 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
 /** Memverifikasi JWT refresh token. */
 export function verifyRefreshToken(token: string): RefreshTokenPayload {
   try {
-    const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
-    if (typeof decoded === "string" || typeof decoded.sub !== "string") {
+    const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET, { algorithms: ["HS256"] });
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.sub !== "string" ||
+      typeof decoded.jti !== "string"
+    ) {
       throw new ResponseError("REFRESH_TOKEN_INVALID");
     }
     return decoded as unknown as RefreshTokenPayload;

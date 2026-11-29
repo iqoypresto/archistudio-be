@@ -50,6 +50,13 @@ function getUserSeedConfigs(): SeedUserConfig[] {
   ];
 }
 
+function assertSeedEnvironment(): void {
+  const environment = process.env.NODE_ENV ?? "development";
+  if (environment !== "development" && environment !== "test") {
+    throw new Error("Seed demo hanya boleh dijalankan pada NODE_ENV development atau test.");
+  }
+}
+
 async function upsertUser(cfg: SeedUserConfig) {
   const passwordHash = await bcrypt.hash(cfg.password, 10);
   return prisma.user.upsert({
@@ -121,7 +128,7 @@ function printSeedSummary(users: SeedUserConfig[]) {
   process.stdout.write("Akun Pengguna yang Siap Digunakan untuk Pengujian:\n");
   for (const u of users) {
     process.stdout.write(
-      ` -> [${u.role.padEnd(10)}] User: ${u.username.padEnd(12)} Sandi: ${u.password.padEnd(16)} (${u.name})\n`,
+      ` -> [${u.role.padEnd(10)}] User: ${u.username.padEnd(12)} (${u.name})\n`,
     );
   }
   process.stdout.write("Sample Project: [VLA01] Pembangunan Villa Canggu (Asia/Makassar)\n");
@@ -131,6 +138,7 @@ function printSeedSummary(users: SeedUserConfig[]) {
 }
 
 async function main() {
+  assertSeedEnvironment();
   const configs = getUserSeedConfigs();
   const [ownerCfg, , spv1Cfg, spv2Cfg] = configs;
   if (!ownerCfg || !spv1Cfg || !spv2Cfg) {
