@@ -16,6 +16,7 @@ export class ReportLockRepository {
         AND (aa.end_date IS NULL OR aa.end_date >= (${asOf}::timestamptz AT TIME ZONE p.timezone)::date)
     `);
     return prisma.areaAssignment.findMany({
+      relationLoadStrategy: "join",
       where: {
         id: { in: rows.map((row) => row.id) },
         area: {
@@ -94,6 +95,7 @@ export class ReportLockRepository {
         )
     `);
     return prisma.dailyReport.findMany({
+      relationLoadStrategy: "join",
       where: {
         id: { in: rows.map((row) => row.id) },
         status: ReportStatus.SUBMITTED,

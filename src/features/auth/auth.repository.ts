@@ -46,17 +46,19 @@ export class AuthRepository {
     return prisma.refreshToken.create({ data });
   }
 
-  /** Mencari refresh token beserta data user terkait. */
+  /** Mencari refresh token beserta data user terkait (1 JOIN query). */
   static async findRefreshTokenByHash(tokenHash: string) {
     return prisma.refreshToken.findUnique({
+      relationLoadStrategy: "join",
       where: { tokenHash },
       include: refreshTokenWithUserInclude,
     });
   }
 
-  /** Memastikan access token masih terikat ke refresh session yang aktif. */
+  /** Memastikan access token masih terikat ke refresh session yang aktif (1 JOIN query). */
   static async findActiveAccessSession(tokenHash: string, now: Date) {
     return prisma.refreshToken.findFirst({
+      relationLoadStrategy: "join",
       where: { tokenHash, revokedAt: null, expiresAt: { gt: now } },
       include: refreshTokenWithUserInclude,
     });

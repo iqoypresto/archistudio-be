@@ -24,6 +24,7 @@ export class PaymentRepository {
     };
 
     return prisma.externalPayee.findMany({
+      relationLoadStrategy: "join",
       where,
       select: payeeWithPaymentsSelect,
       orderBy: [{ name: "asc" }, { createdAt: "desc" }],
@@ -56,6 +57,7 @@ export class PaymentRepository {
     status?: PaymentStatus,
   ): Promise<RawPaymentRecord[]> {
     return prisma.paymentRecord.findMany({
+      relationLoadStrategy: "join",
       where: {
         payeeId,
         ...(status && { status }),
@@ -68,6 +70,7 @@ export class PaymentRepository {
   /** Mengambil satu catatan pembayaran berdasarkan ID. */
   static async findRecordById(id: string): Promise<RawPaymentRecord | null> {
     return prisma.paymentRecord.findUnique({
+      relationLoadStrategy: "join",
       where: { id },
       select: paymentRecordSelect,
     });

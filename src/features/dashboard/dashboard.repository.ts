@@ -38,6 +38,7 @@ export class DashboardRepository {
     `);
     const activeAssignmentIds = assignmentRows.map((row) => row.id);
     return prisma.area.findMany({
+      relationLoadStrategy: "join",
       where: {
         deletedAt: null,
         project: {
@@ -121,6 +122,7 @@ export class DashboardRepository {
     dateTo?: Date;
   }) {
     return prisma.dailyReport.findMany({
+      relationLoadStrategy: "join",
       where: {
         status: ReportStatus.SUBMITTED,
         area: {

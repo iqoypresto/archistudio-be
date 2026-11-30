@@ -14,6 +14,7 @@ export class ProjectDocumentRepository {
     type?: ProjectDocumentType;
   }): Promise<RawProjectDocument[]> {
     return prisma.projectDocument.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId: params.projectId,
         ...(params.type && { type: params.type }),
@@ -26,6 +27,7 @@ export class ProjectDocumentRepository {
   /** Mengambil satu dokumen keluar beserta status project induk. */
   static async findByIdWithProject(id: string): Promise<RawProjectDocumentWithProject | null> {
     return prisma.projectDocument.findUnique({
+      relationLoadStrategy: "join",
       where: { id },
       select: projectDocumentWithProjectSelect,
     });

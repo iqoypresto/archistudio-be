@@ -8,10 +8,15 @@ export interface AuthenticatedUser {
   jobTitle: string;
 }
 
+export interface AuthenticatedProfile extends AuthenticatedUser {
+  phone: string;
+}
+
 declare global {
   namespace Express {
     interface Request {
       user?: AuthenticatedUser;
+      authProfile?: AuthenticatedProfile;
       authSessionHash?: string;
     }
   }

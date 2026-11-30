@@ -3,6 +3,7 @@ import { prisma } from "../../configs/prisma-client.config.js";
 
 export async function fetchProjectPeriodSummary(projectId: string, from: Date, to: Date) {
   return prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, deletedAt: null },
     select: {
       id: true, code: true, name: true, location: true, clientName: true,
@@ -25,6 +26,7 @@ export async function fetchProjectPeriodSummary(projectId: string, from: Date, t
 
 export async function fetchProjectPeriod(projectId: string, from: Date, to: Date) {
   return prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, deletedAt: null },
     select: {
       id: true, code: true, name: true, location: true, clientName: true,
@@ -47,6 +49,7 @@ export async function fetchProjectPeriod(projectId: string, from: Date, to: Date
 
 export async function fetchProjectAndAreas(projectId: string, reportDateUtc: Date) {
   return prisma.project.findFirst({
+    relationLoadStrategy: "join",
     where: { id: projectId, deletedAt: null },
     select: {
       id: true, code: true, name: true, location: true, clientName: true,

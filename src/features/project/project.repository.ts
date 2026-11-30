@@ -132,7 +132,14 @@ export class ProjectRepository {
     };
 
     return Promise.all([
-      prisma.project.findMany({ where, select: projectSelect, skip: params.skip, take: params.take, orderBy }),
+      prisma.project.findMany({
+        relationLoadStrategy: "join",
+        where,
+        select: projectSelect,
+        skip: params.skip,
+        take: params.take,
+        orderBy,
+      }),
       prisma.project.count({ where }),
     ]);
   }
@@ -160,6 +167,7 @@ export class ProjectRepository {
   /** Mengambil daftar project di Archive (status SELESAI atau arsip manual) (US-22, BR-39). */
   static async findArchived(search?: string): Promise<ProjectListItem[]> {
     return prisma.project.findMany({
+      relationLoadStrategy: "join",
       where: {
         deletedAt: null,
         AND: [
@@ -180,6 +188,7 @@ export class ProjectRepository {
   ): Promise<ProjectDetail | null> {
     const { where, assignedAreaIds } = await ProjectRepository.byIdScope(id, supervisorUserId, siteManagerUserId);
     return prisma.project.findFirst({
+      relationLoadStrategy: "join",
       where,
       select: {
         ...projectSelect,

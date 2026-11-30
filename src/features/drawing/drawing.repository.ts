@@ -13,6 +13,7 @@ export class DrawingRepository {
     includeArchived?: boolean;
   }): Promise<RawDrawingRecord[]> {
     return prisma.drawing.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId: params.projectId,
         ...(!params.includeArchived && { archivedAt: null }),
@@ -25,6 +26,7 @@ export class DrawingRepository {
   /** Mengambil satu Drawing beserta status project induk. */
   static async findByIdWithProject(id: string): Promise<RawDrawingWithProject | null> {
     return prisma.drawing.findUnique({
+      relationLoadStrategy: "join",
       where: { id },
       select: drawingWithProjectSelect,
     });

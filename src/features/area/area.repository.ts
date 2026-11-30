@@ -25,6 +25,7 @@ export class AreaRepository {
       OR: [{ endDate: null }, { endDate: { gte: asOf } }],
     };
     const areas = await prisma.area.findMany({
+      relationLoadStrategy: "join",
       where: {
         projectId,
         deletedAt: null,
@@ -46,6 +47,7 @@ export class AreaRepository {
   /** Mengambil satu area berdasarkan ID beserta penugasan aktif & status project induk. */
   static async findById(areaId: string): Promise<AreaListItem | null> {
     const area = await prisma.area.findFirst({
+      relationLoadStrategy: "join",
       where: { id: areaId, deletedAt: null },
       select: areaWithProjectSelect,
     });
@@ -154,6 +156,7 @@ export class AreaRepository {
   /** Mengambil riwayat kronologis penugasan supervisor pada suatu area (US-06, BR-10). */
   static async findAssignmentHistory(areaId: string): Promise<AssignmentHistoryItem[]> {
     const list = await prisma.areaAssignment.findMany({
+      relationLoadStrategy: "join",
       where: { areaId },
       select: {
         id: true,

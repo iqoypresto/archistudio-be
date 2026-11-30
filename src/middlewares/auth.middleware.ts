@@ -30,6 +30,7 @@ export class AuthMiddleware {
       name: sessionUser.name,
       jobTitle: sessionUser.jobTitle,
     };
+    req.authProfile = sessionUser;
     req.authSessionHash = payload.sid;
     next();
   }

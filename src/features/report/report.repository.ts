@@ -39,6 +39,7 @@ export class ReportRepository {
   /** Mengambil konteks area, penugasan, laporan terkirim, dan buka kunci untuk submit. */
   static async findAreaContextForSubmit(areaId: string) {
     return prisma.area.findFirst({
+      relationLoadStrategy: "join",
       where: { id: areaId, deletedAt: null, project: { deletedAt: null } },
       select: {
         id: true,
@@ -71,6 +72,7 @@ export class ReportRepository {
   /** Mengambil detail lengkap laporan harian beserta relasi & revisinya. */
   static async findReportDetailById(reportId: string) {
     return prisma.dailyReport.findFirst({
+      relationLoadStrategy: "join",
       where: {
         id: reportId,
         area: { deletedAt: null, project: { deletedAt: null } },
@@ -89,6 +91,7 @@ export class ReportRepository {
   }): Promise<readonly [ReportListRecord[], number, ReportTabCounts?]> {
     const [rows, totalItems, tabCounts] = await Promise.all([
       prisma.dailyReport.findMany({
+        relationLoadStrategy: "join",
         where: params.where,
         skip: params.skip,
         take: params.take,

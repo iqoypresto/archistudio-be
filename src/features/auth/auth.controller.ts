@@ -33,10 +33,12 @@ export class AuthController {
     ResponseHelper.ok(res, AUTH_MESSAGES.LOGOUT_SUCCESS, result);
   }
 
-  /** Mengembalikan profil akun pengguna yang sedang login. */
+  /** Mengembalikan profil akun pengguna yang sedang login tanpa double-query DB. */
   static async getMe(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const profile = await AuthService.getMe(req.user.id);
+    const profile = req.authProfile?.phone
+      ? { ...req.authProfile, isActive: true }
+      : await AuthService.getMe(req.user.id);
     ResponseHelper.ok(res, AUTH_MESSAGES.PROFILE_FETCHED, profile);
   }
 }

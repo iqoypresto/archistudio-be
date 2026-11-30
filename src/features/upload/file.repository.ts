@@ -3,6 +3,7 @@ import { prisma } from "../../configs/prisma-client.config.js";
 export class FileRepository {
   static findById(id: string) {
     return prisma.storedFile.findUnique({
+      relationLoadStrategy: "join",
       where: { id },
       include: {
         reportPhoto: { select: { report: { select: {
