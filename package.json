@@ -26,9 +26,7 @@
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
     "drive:setup-folder": "tsx scripts/create-drive-folder.ts",
-    "prisma:seed": "tsx prisma/seed.ts",
-    "prisma:seed:client": "tsx prisma/seed-client-demo.ts",
-    "prisma:seed:client:rotate-password": "tsx prisma/seed-client-demo.ts --rotate-password"
+    "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

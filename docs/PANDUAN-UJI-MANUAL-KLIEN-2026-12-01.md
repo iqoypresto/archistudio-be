@@ -4,6 +4,8 @@ Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berh
 
 ## Persiapan fasilitator
 
+- [ ] Isi `CLIENT_DEMO_PASSWORD` di `.env` BE (8–100 karakter). Untuk mulai dari data awal, jalankan `npm run prisma:seed` di folder BE **sekali sebelum sesi pertama**. Perintah ini menghapus seluruh data uji aplikasi dan file uji Drive yang tercatat, lalu mengisi fixture demo lagi. Jangan jalankan di antara sesi Owner dan Supervisor: laporan dan unggahan dari sesi Owner akan ikut terhapus.
+- [ ] Seed menggunakan tanggal uji 1 Desember 2026 secara default. Bila sesi dipindah ke hari lain, isi `CLIENT_DEMO_REPORT_DATE=YYYY-MM-DD` pada `.env`, jalankan seed, lalu gunakan tanggal baru itu pada langkah-langkah di bawah.
 - [ ] Buka aplikasi dari alamat yang diberikan fasilitator. Gunakan browser/HP yang tersambung internet.
 - [ ] Siapkan satu foto JPG/PNG dari HP, satu gambar JPG/PNG/WebP untuk Drawing, satu PDF, satu dokumen Word/Excel, dan satu file `.txt` untuk mencoba penolakan tipe file. Siapkan juga file yang melebihi batas ukuran bila ingin menguji batas upload.
 - [ ] Berikan kata sandi akun demo secara pribadi; kata sandi sengaja tidak ditulis di panduan ini. Tiap role sebaiknya memakai browser/profil terpisah, atau keluar sebelum berganti akun.
@@ -32,7 +34,7 @@ Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berh
 - [ ] **Dokumen Keluar.** Unggah satu PDF/Word/Excel pada kategori Quotation, BAST, atau Invoice di proyek sementara. Nama file dan tanggal unggah tampil; file dapat dibuka lalu dihapus melalui aksi Owner.
 - [ ] **Comms.** Pada `CLIENT26`, lihat contoh pesan masuk dan keluar. Buat catatan baru dengan subjek dan tanggal; tambahkan lampiran PDF/Word/Excel bila tersedia. Ubah catatan itu dan pastikan perubahan tampil.
 - [ ] **Pembayaran.** Buka HR → Freelance/Agent → Payment. Lihat dua contoh penerima dan catatan berstatus sudah/belum dibayar. Tambah penerima `UJI-...`, buat catatan nominal dan tanggal, ubah status/nominal, lalu tambahkan bukti JPG/PNG bila tersedia.
-- [ ] **Laporan.** Lihat daftar laporan aktif, arsip harian, pencarian, filter proyek/area, dan detail laporan beserta foto. Setelah Area A/B/C dikirim, buka salah satu laporan `CLIENT26` dan ubah isinya sebagai Owner; tanda “direvisi” dan riwayat perubahan tampil.
+- [ ] **Laporan.** Pada awal sesi daftar laporan masih kosong. Setelah Area A/B/C dikirim, uji daftar aktif, pencarian, filter proyek/area, dan detail beserta foto. Buka salah satu laporan `CLIENT26` dan ubah isinya sebagai Owner; tanda “direvisi” dan riwayat perubahan tampil.
 - [ ] **PDF.** Setelah ketiga area `CLIENT26` mengirim untuk 1 Desember, ekspor PDF harian proyek tersebut. Buka juga PDF bulanan Desember (ringkasan per area tanpa foto) dan PDF rentang tanggal maksimal 7 hari (laporan lengkap beserta foto); periksa nama proyek/area dan tanggal.
 - [ ] **Arsip proyek.** Buka `CLIENT26-ARSIP` dan pastikan bersifat baca saja. Pada proyek sementara `UJI-...`, coba tandai selesai atau arsipkan manual, lihat di Arsip, lalu pulihkan ke Persiapan/Berjalan. Proyek kembali muncul di daftar aktif.
 - [ ] **Keluar.** Logout. Halaman yang memerlukan login tidak lagi dapat dibuka dengan sesi lama.
@@ -57,7 +59,7 @@ Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berh
 - [ ] **Dashboard dan buka kunci.** Pada `CLIENT26-LATE`, lihat area yang tertunggak lebih dari 3 hari kerja. Gunakan Buka Kunci Manual dan isi alasan; Supervisor B kemudian dapat melanjutkan pelaporan dari tanggal yang dibuka.
 - [ ] **Laporan dan Comms.** Cari dan filter laporan, buka detail, lihat arsip harian. Baca contoh Comms `CLIENT26`, tambah catatan baru, lalu ubah catatan tersebut.
 - [ ] **PDF.** Setelah Area A/B/C selesai, ekspor PDF harian, bulanan, dan rentang tanggal untuk `CLIENT26`.
-- [ ] **Arsip.** Lihat proyek selesai `CLIENT26-ARSIP` dan laporan historis dalam mode baca.
+- [ ] **Arsip.** Lihat proyek selesai `CLIENT26-ARSIP` dalam mode baca. Arsip Harian mula-mula kosong; setelah Supervisor B mengirim laporan tanggal lampau di `CLIENT26-LATE`, laporan itu muncul di Arsip Harian.
 
 ### Admin — alur gagal yang diharapkan
 
@@ -102,7 +104,7 @@ Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berh
 
 - [ ] Login sebagai `client_supervisor2`; Home dan Tugas menampilkan `CLIENT26` Area C dan area pada `CLIENT26-LATE`.
 - [ ] Pada Area C tanggal 1 Desember, pilih **Hari Tanpa Pekerjaan**, isi alasan, unggah minimal satu foto bukti, lalu kirim. Laporan langsung Terkirim dan kewajiban tanggal itu selesai.
-- [ ] Pada `CLIENT26-LATE`, perhatikan tanggal tertunggak yang paling awal. Setelah Admin membuka kunci sesuai ambang, coba lanjutkan pelaporan pada tanggal yang diizinkan.
+- [ ] Pada `CLIENT26-LATE`, perhatikan tanggal tertunggak yang paling awal. Isi satu laporan untuk tanggal lampau yang diizinkan dengan foto nyata; laporan itu langsung masuk Arsip Harian. Setelah Admin membuka kunci sesuai ambang, coba lanjutkan pelaporan pada tanggal yang dibuka.
 - [ ] Buka Riwayat dan pastikan hanya laporan yang dibuat akun ini yang tampil.
 
 ### Supervisor B — alur gagal yang diharapkan
@@ -119,4 +121,4 @@ Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berh
 |  |  |  |  |  |
 |  |  |  |  |  |
 
-**Catatan:** Laporan tanggal 1 Desember baru masuk Arsip Harian setelah tanggal lokal proyek tersebut berlalu. Untuk melihat contoh arsip selama sesi, gunakan laporan historis yang sudah tersedia. File di Google Drive hanya akan muncul setelah diunggah melalui aplikasi; seed tidak membuat file tiruan.
+**Catatan:** Laporan tanggal 1 Desember baru masuk Arsip Harian setelah tanggal lokal proyek tersebut berlalu. Untuk menguji arsip pada hari yang sama, kirim satu laporan tanggal lampau di `CLIENT26-LATE`. File di Google Drive hanya akan muncul setelah diunggah melalui aplikasi; seed tidak membuat file tiruan.
