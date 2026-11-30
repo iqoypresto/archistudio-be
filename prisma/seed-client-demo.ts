@@ -21,26 +21,49 @@ const accounts = [
   { username: "client_supervisor2", name: "Demo Klien - Supervisor B", phone: "081199900005", role: Role.SUPERVISOR, jobTitle: "Supervisor" },
 ] as const;
 
-function requireDemoPassword(): string {
+function requireDemoPassword(rotatePassword: boolean): string {
   if (!["development", "test"].includes(process.env.NODE_ENV ?? "development")) {
     throw new Error("Seed demo klien hanya boleh berjalan pada NODE_ENV development atau test.");
   }
+  if (rotatePassword && !process.env.CLIENT_DEMO_PASSWORD) {
+    throw new Error("Rotasi password membutuhkan CLIENT_DEMO_PASSWORD di .env.");
+  }
   const password = process.env.CLIENT_DEMO_PASSWORD || process.env.SEED_DEFAULT_PASSWORD;
-  if (!password || password.length < 8) {
-    throw new Error("Set CLIENT_DEMO_PASSWORD atau SEED_DEFAULT_PASSWORD minimal 8 karakter.");
+  if (!password || password.length < 8 || password.length > 100) {
+    throw new Error("Set CLIENT_DEMO_PASSWORD atau SEED_DEFAULT_PASSWORD sepanjang 8–100 karakter.");
   }
   return password;
 }
 
-async function ensureAccounts(password: string) {
+async function ensureAccounts(password: string, rotatePassword: boolean) {
   const passwordHash = await bcrypt.hash(password, 10);
   const users = new Map<string, string>();
+  const existingAccounts = await prisma.user.findMany({
+    where: { username: { in: accounts.map((account) => account.username) } },
+  });
+  const existingByUsername = new Map(existingAccounts.map((user) => [user.username, user]));
   for (const account of accounts) {
-    const existing = await prisma.user.findUnique({ where: { username: account.username } });
+    const existing = existingByUsername.get(account.username);
+    if (existing && (existing.role !== account.role || !existing.isActive || existing.deletedAt)) {
+      throw new Error(`Akun ${account.username} sudah ada dengan role atau status berbeda.`);
+    }
+  }
+
+  for (const account of accounts) {
+    const existing = existingByUsername.get(account.username);
     if (existing) {
-      if (existing.role !== account.role || !existing.isActive || existing.deletedAt ||
-          !(await bcrypt.compare(password, existing.passwordHash))) {
-        throw new Error(`Akun ${account.username} sudah ada dengan role, status, atau password berbeda.`);
+      const passwordMatches = await bcrypt.compare(password, existing.passwordHash);
+      if (!passwordMatches && !rotatePassword) {
+        throw new Error(`Password ${account.username} berbeda. Jalankan prisma:seed:client:rotate-password untuk menggantinya.`);
+      }
+      if (!passwordMatches) {
+        await prisma.$transaction(async (tx) => {
+          await tx.user.update({ where: { id: existing.id }, data: { passwordHash } });
+          await tx.refreshToken.updateMany({
+            where: { userId: existing.id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        });
       }
       users.set(account.username, existing.id);
       continue;
@@ -163,14 +186,16 @@ async function ensureCommsExamples(projectId: string, ownerId: string, adminId: 
 }
 
 async function main() {
-  const password = requireDemoPassword();
-  const users = await ensureAccounts(password);
+  const rotatePassword = process.argv.includes("--rotate-password");
+  const password = requireDemoPassword(rotatePassword);
+  const users = await ensureAccounts(password, rotatePassword);
   const projectId = await ensureProjects(users);
   await ensurePaymentExamples(idOf(users, "client_owner"));
   await ensureCommsExamples(projectId, idOf(users, "client_owner"), idOf(users, "client_admin"));
   process.stdout.write(`Seed demo siap: ${accounts.length} akun, 3 proyek, 5 area, 2 penerima pembayaran, 2 pembayaran, 2 Comms.\n`);
   process.stdout.write(`Akun: ${accounts.map((account) => account.username).join(", ")}\n`);
   process.stdout.write("Password diambil dari CLIENT_DEMO_PASSWORD atau SEED_DEFAULT_PASSWORD; tidak dicetak.\n");
+  if (rotatePassword) process.stdout.write("Password akun demo telah diselaraskan; sesi lama dengan password berbeda dicabut.\n");
 }
 
 main().catch((error: unknown) => {
