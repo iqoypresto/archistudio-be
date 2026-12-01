@@ -24,6 +24,9 @@ async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
 }
 
 export class ReportRepository {
+  static createRevisionRequest(reportId: string, requestedById: string, reason: string) {
+    return prisma.dailyReportRevisionRequest.create({ data: { reportId, requestedById, reason }, select: { id: true, reportId: true, reason: true, createdAt: true } });
+  }
   static findReadyRevisionPhotoIds(reportId: string, ids: string[], uploadedById: string) {
     return prisma.storedFile.findMany({
       where: {
@@ -36,7 +39,7 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil konteks area, penugasan, laporan terkirim, dan buka kunci untuk submit. */
+  /** Mengambil konteks area, penugasan, dan laporan terkirim untuk submit. */
   static async findAreaContextForSubmit(areaId: string) {
     return prisma.area.findFirst({
       where: { id: areaId, deletedAt: null, project: { deletedAt: null } },
@@ -58,11 +61,6 @@ export class ReportRepository {
         assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
         reports: {
           select: { id: true, reportDate: true, status: true, supervisorId: true },
-        },
-        unlocks: {
-          orderBy: { unlockedThroughDate: "desc" },
-          take: 1,
-          select: { unlockedThroughDate: true },
         },
       },
     });
@@ -143,6 +141,7 @@ export class ReportRepository {
         },
       });
       await replacePhotosInTx(tx, input.reportId, input.photos);
+      await tx.dailyReportRevisionRequest.updateMany({ where: { reportId: input.reportId, status: "OPEN" }, data: { status: "COMPLETED", resolvedAt: input.revisedAt } });
       return tx.dailyReport.update({
         where: { id: input.reportId },
         data: {

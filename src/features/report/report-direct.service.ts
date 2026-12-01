@@ -112,7 +112,7 @@ function buildReportInput(
     photos,
     submittedAt,
     archivedAt: archiveTimestamp(reportDate, area.project.timezone, submittedAt),
-    isLate: isPastCutoff(submittedAt, body.reportDate, area.project.timezone, 17),
+    isLate: isPastCutoff(submittedAt, body.reportDate, "Asia/Jakarta", 17),
     signedByName: user.name,
     signedByTitle: user.jobTitle,
   };

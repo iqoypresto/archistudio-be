@@ -10,11 +10,6 @@ import { ReportReadService } from "./report-read.service.js";
 import { ReportUploadSessionService } from "./report-upload-session.service.js";
 import { DriveStorageCleanupService } from "../upload/drive-storage-cleanup.service.js";
 import { createReportUploadSessionSchema, reportUploadSessionParamsSchema } from "./report-upload-session.validation.js";
-import { ReportUnlockService } from "./report-unlock.service.js";
-import {
-  unlockAreaBodySchema,
-  unlockAreaParamsSchema,
-} from "./report-unlock.validation.js";
 import { ReportValidation } from "./report.validation.js";
 
 export class ReportController {
@@ -99,15 +94,15 @@ export class ReportController {
     const { id } = validate(ReportValidation.PARAMS.id, req.params);
     const body = validate(ReportValidation.BODY.revise, req.body);
     const result = await ReportService.reviseReport(id, body, req.user);
-    ResponseHelper.ok(res, "Laporan harian berhasil direvisi oleh Owner.", result);
+    ResponseHelper.ok(res, "Laporan harian berhasil direvisi.", result);
   }
 
-  /** Membuka kunci manual untuk area yang tertunggak > 3 hari kerja (US-11, BR-22). */
-  static async unlockArea(req: Request, res: Response): Promise<void> {
+  static async requestRevision(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const { areaId } = validate(unlockAreaParamsSchema, req.params);
-    const body = validate(unlockAreaBodySchema, req.body);
-    const result = await ReportUnlockService.unlockArea(areaId, req.user.id, body);
-    ResponseHelper.created(res, "Kunci laporan area berhasil dibuka secara manual.", result);
+    const { id } = validate(ReportValidation.PARAMS.id, req.params);
+    const { reason } = validate(ReportValidation.BODY.revisionRequest, req.body);
+    const result = await ReportService.requestRevision(id, reason, req.user);
+    ResponseHelper.created(res, "Permintaan revisi berhasil diajukan.", result);
   }
+
 }

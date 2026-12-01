@@ -36,6 +36,8 @@ export class UploadSessionRepository {
         drawing: null,
         projectDocument: null,
         commsEntry: null,
+        siteManagerReportPhoto: null,
+        expenseProof: null,
       },
       take: limit,
       orderBy: { updatedAt: "asc" },

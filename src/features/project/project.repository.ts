@@ -13,10 +13,6 @@ const projectSelect = Prisma.validator<Prisma.ProjectSelect>()({
   status: true,
   timezone: true,
   routineHolidays: true,
-  siteManagerId: true,
-  siteManager: {
-    select: { id: true, name: true, phone: true },
-  },
   completedAt: true,
   archivedAt: true,
   createdAt: true,
@@ -67,19 +63,32 @@ export class ProjectRepository {
     return rows.map((row) => row.id);
   }
 
+  private static async findCurrentManagedAreaIds(userId: string): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT sma.area_id AS id
+      FROM site_manager_assignments sma
+      JOIN areas a ON a.id = sma.area_id
+      JOIN projects p ON p.id = a.project_id
+      WHERE sma.site_manager_id = ${userId}
+        AND a.deleted_at IS NULL
+        AND p.deleted_at IS NULL
+        AND sma.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+        AND (sma.end_date IS NULL OR sma.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
+    `);
+    return rows.map((row) => row.id);
+  }
+
   private static async byIdScope(id: string, supervisorUserId?: string, siteManagerUserId?: string) {
-    const fieldUserId = siteManagerUserId ?? supervisorUserId;
-    const assignedAreaIds = fieldUserId ? await ProjectRepository.findCurrentAssignedAreaIds(fieldUserId) : [];
+    const assignedAreaIds = siteManagerUserId
+      ? await ProjectRepository.findCurrentManagedAreaIds(siteManagerUserId)
+      : supervisorUserId ? await ProjectRepository.findCurrentAssignedAreaIds(supervisorUserId) : [];
     const where: Prisma.ProjectWhereInput = {
       id,
       deletedAt: null,
       ...(siteManagerUserId && {
         archivedAt: null,
         status: { not: ProjectStatus.SELESAI },
-        OR: [
-          { siteManagerId: siteManagerUserId },
-          { areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } } },
-        ],
+        areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } },
       }),
       ...(supervisorUserId && !siteManagerUserId && {
         archivedAt: null,
@@ -99,20 +108,18 @@ export class ProjectRepository {
     const { where } = await ProjectRepository.byIdScope(id, supervisorUserId, siteManagerUserId);
     return prisma.project.findFirst({
       where,
-      select: { id: true, code: true, status: true, archivedAt: true, timezone: true, startDate: true, endDate: true, siteManagerId: true },
+      select: { id: true, code: true, status: true, archivedAt: true, timezone: true, startDate: true, endDate: true },
     });
   }
 
   /** Mengambil daftar project aktif (non-arsip & non-selesai) berpaginasi (US-04, BR-03, BR-39, BR-41). */
   static async findManyAndCount(params: FindProjectsParams): Promise<[ProjectListItem[], number]> {
-    const fieldUserId = params.siteManagerUserId ?? params.supervisorUserId;
-    const assignedAreaIds = fieldUserId ? await ProjectRepository.findCurrentAssignedAreaIds(fieldUserId) : [];
+    const assignedAreaIds = params.siteManagerUserId
+      ? await ProjectRepository.findCurrentManagedAreaIds(params.siteManagerUserId)
+      : params.supervisorUserId ? await ProjectRepository.findCurrentAssignedAreaIds(params.supervisorUserId) : [];
     const scopeWhere: Prisma.ProjectWhereInput = params.siteManagerUserId
       ? {
-          OR: [
-            { siteManagerId: params.siteManagerUserId },
-            { areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } } },
-          ],
+          areas: { some: { deletedAt: null, id: { in: assignedAreaIds } } },
         }
       : params.supervisorUserId
         ? {
@@ -195,12 +202,7 @@ export class ProjectRepository {
           where: {
             deletedAt: null,
             ...(siteManagerUserId
-              ? {
-                  OR: [
-                    { project: { siteManagerId: siteManagerUserId } },
-                    { id: { in: assignedAreaIds } },
-                  ],
-                }
+              ? { id: { in: assignedAreaIds } }
               : supervisorUserId
                 ? { id: { in: assignedAreaIds } }
                 : {}),
@@ -231,10 +233,9 @@ export class ProjectRepository {
     status: ProjectStatus;
     timezone: string;
     routineHolidays: number[];
-    siteManagerId?: string | null;
   }): Promise<ProjectListItem> {
     return prisma.project.create({
-      data: { ...data, endDate: data.endDate ?? null, siteManagerId: data.siteManagerId ?? null },
+      data: { ...data, endDate: data.endDate ?? null },
       select: projectSelect,
     });
   }

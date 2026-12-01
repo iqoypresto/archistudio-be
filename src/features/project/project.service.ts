@@ -2,7 +2,6 @@ import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import { PaginationHelper } from "../../helpers/pagination.helper.js";
 import type { AuthenticatedUser } from "../../types/express.d.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
-import { UserRepository } from "../user/user.repository.js";
 import {
   assertOwnerProjectAction,
   assertProjectNotArchived,
@@ -25,17 +24,6 @@ import type {
 function assertManagerRole(actor: AuthenticatedUser, message: string): void {
   if (actor.role !== "OWNER" && actor.role !== "ADMIN") {
     throw new ResponseError("FORBIDDEN", message);
-  }
-}
-
-async function assertValidSiteManager(siteManagerId?: string | null): Promise<void> {
-  if (!siteManagerId) return;
-  const candidate = await UserRepository.findById(siteManagerId);
-  if (!candidate || !candidate.isActive || candidate.role !== "SITE_MANAGER") {
-    throw new ResponseError(
-      "VALIDATION_ERROR",
-      "Site Manager yang dipilih tidak aktif atau bukan peran Site Manager.",
-    );
   }
 }
 
@@ -128,8 +116,6 @@ export class ProjectService {
     if (await ProjectRepository.findByCode(dto.code)) {
       throw new ResponseError("CONFLICT", "Kode project sudah digunakan.");
     }
-    await assertValidSiteManager(dto.siteManagerId);
-
     return ProjectRepository.create({
       code: dto.code,
       name: dto.name,
@@ -140,7 +126,6 @@ export class ProjectService {
       status: dto.status,
       timezone: dto.timezone,
       routineHolidays: dto.routineHolidays,
-      siteManagerId: dto.siteManagerId ?? null,
     });
   }
 
@@ -163,9 +148,6 @@ export class ProjectService {
     const currentEnd = existing.endDate ? existing.endDate.toISOString().slice(0, 10) : null;
     const effectiveEnd = dto.endDate !== undefined ? dto.endDate : currentEnd;
     if (effectiveEnd && effectiveEnd < effectiveStart) throw new ResponseError("INVALID_PROJECT_DATES");
-    if (dto.siteManagerId !== undefined) {
-      await assertValidSiteManager(dto.siteManagerId);
-    }
 
     return ProjectRepository.update(id, {
       ...(dto.code && { code: dto.code }),
@@ -177,11 +159,6 @@ export class ProjectService {
       ...(dto.status && { status: dto.status }),
       ...(dto.timezone && { timezone: dto.timezone }),
       ...(dto.routineHolidays && { routineHolidays: dto.routineHolidays }),
-      ...(dto.siteManagerId !== undefined && {
-        siteManager: dto.siteManagerId
-          ? { connect: { id: dto.siteManagerId } }
-          : { disconnect: true },
-      }),
     });
   }
 

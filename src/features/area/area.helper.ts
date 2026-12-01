@@ -37,6 +37,11 @@ export const areaSelect = Prisma.validator<Prisma.AreaSelect>()({
     take: 1,
     select: assignmentSelect,
   },
+  siteManagerAssignments: {
+    where: { endDate: null },
+    take: 1,
+    select: { id: true, siteManagerId: true, startDate: true, endDate: true, siteManager: { select: { id: true, name: true } } },
+  },
 });
 
 export const areaWithProjectSelect = Prisma.validator<Prisma.AreaSelect>()({
@@ -49,13 +54,14 @@ export const areaWithProjectSelect = Prisma.validator<Prisma.AreaSelect>()({
   },
 });
 
-export type RawAreaItem = Omit<AreaListItem, "activeAssignment"> & {
+export type RawAreaItem = Omit<AreaListItem, "activeAssignment" | "activeSiteManagerAssignment"> & {
   assignments: ActiveAssignmentItem[];
+  siteManagerAssignments: NonNullable<AreaListItem["activeSiteManagerAssignment"]>[];
 };
 
 export function formatArea(raw: RawAreaItem): AreaListItem {
-  const { assignments, ...rest } = raw;
-  return { ...rest, activeAssignment: assignments[0] ?? null };
+  const { assignments, siteManagerAssignments, ...rest } = raw;
+  return { ...rest, activeAssignment: assignments[0] ?? null, activeSiteManagerAssignment: siteManagerAssignments[0] ?? null };
 }
 
 /** Memastikan hanya OWNER atau ADMIN yang boleh mengelola area & penugasan (BR-09). */

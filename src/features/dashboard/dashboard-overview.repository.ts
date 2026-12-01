@@ -10,7 +10,7 @@ interface OverviewAggregateRow {
   preparing_projects: number;
   completed_projects: number;
   archived_manual_projects: number;
-  without_site_manager: number;
+  areas_without_site_manager: number;
   total_active_users: number;
   inactive_users: number;
   owner_count: number;
@@ -44,7 +44,7 @@ function mapOverviewRow(
       preparing: Number(row.preparing_projects),
       completed: Number(row.completed_projects),
       archivedManual: Number(row.archived_manual_projects),
-      withoutSiteManager: Number(row.without_site_manager),
+      areasWithoutSiteManager: Number(row.areas_without_site_manager),
     },
     team: {
       totalActive: Number(row.total_active_users),
@@ -146,7 +146,7 @@ export class DashboardOverviewRepository {
           COUNT(*) FILTER (WHERE archived_at IS NULL AND status = 'PERSIAPAN')::int AS preparing_projects,
           COUNT(*) FILTER (WHERE status = 'SELESAI')::int AS completed_projects,
           COUNT(*) FILTER (WHERE archived_at IS NOT NULL AND status <> 'SELESAI')::int AS archived_manual_projects,
-          COUNT(*) FILTER (WHERE archived_at IS NULL AND status IN ('BERJALAN', 'PERSIAPAN') AND site_manager_id IS NULL)::int AS without_site_manager
+          (SELECT COUNT(*)::int FROM areas a JOIN projects p ON p.id = a.project_id WHERE a.deleted_at IS NULL AND p.archived_at IS NULL AND p.status = 'BERJALAN' AND NOT EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = a.id AND sma.start_date <= ${todayJakarta} AND (sma.end_date IS NULL OR sma.end_date >= ${todayJakarta}))) AS areas_without_site_manager
         FROM projects
         WHERE deleted_at IS NULL
       ) proj

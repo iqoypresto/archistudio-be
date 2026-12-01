@@ -12,14 +12,14 @@ reportRouter.use(AuthMiddleware.authenticate);
 
 reportRouter.post(
   "/upload-sessions",
-  AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  AuthMiddleware.authorizeRoles(Role.SUPERVISOR),
   RateLimitMiddleware.uploadSession,
   ReportController.createUploadSession,
 );
 
 reportRouter.delete(
   "/upload-sessions/:sessionId",
-  AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  AuthMiddleware.authorizeRoles(Role.SUPERVISOR),
   ReportController.cancelUploadSession,
 );
 
@@ -31,13 +31,13 @@ reportRouter.get(
 
 reportRouter.get(
   "/my-obligations",
-  AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  AuthMiddleware.authorizeRoles(Role.SUPERVISOR),
   ReportController.listMyReportWorkItems,
 );
 
 reportRouter.get(
   "/my-areas-status",
-  AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  AuthMiddleware.authorizeRoles(Role.SUPERVISOR),
   ReportController.getMyAreasStatus,
 );
 
@@ -55,18 +55,19 @@ reportRouter.get(
 
 reportRouter.post(
   "/submit",
-  AuthMiddleware.authorizeRoles(Role.SUPERVISOR, Role.SITE_MANAGER),
+  AuthMiddleware.authorizeRoles(Role.SUPERVISOR),
   ReportController.submitNew,
 );
 
 reportRouter.patch(
   "/:id/revise",
-  AuthMiddleware.authorizeRoles(Role.OWNER, Role.ADMIN, Role.SITE_MANAGER, Role.SUPERVISOR),
+  AuthMiddleware.authorizeRoles(Role.OWNER, Role.SUPERVISOR),
   ReportController.reviseReport,
 );
 
 reportRouter.post(
-  "/areas/:areaId/unlock",
-  AuthMiddleware.authorizeRoles(Role.OWNER),
-  ReportController.unlockArea,
+  "/:id/revision-requests",
+  AuthMiddleware.authorizeRoles(Role.SITE_MANAGER, Role.SUPERVISOR),
+  ReportController.requestRevision,
 );
+

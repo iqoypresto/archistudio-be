@@ -1,12 +1,6 @@
 import { Prisma, ReportStatus, Role } from "@prisma/client";
-import {
-  computeAreaLockState,
-  parseDateOnlyUtc,
-  toBusinessDateString,
-} from "../../helpers/date.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
-import { ReportLockService } from "./report-lock.service.js";
 import { mapReportDetail, toIsoDateOnly } from "./report.helper.js";
 import type { ReportMutationData, ReportDetailRecord } from "./report.prisma.js";
 import type {
@@ -37,56 +31,6 @@ export function assertAssignmentOnDate(
   return matched;
 }
 
-/** Memvalidasi tidak ada tanggal tertunggak yang mengunci tanggal target (BR-20). */
-export function assertProgressiveUnlock(params: {
-  projectStartDate: Date;
-  projectEndDate: Date | null;
-  assignmentStartDate: Date;
-  assignmentEndDate: Date | null;
-  timezone: string;
-  routineHolidays: number[];
-  submittedDates: string[];
-  unlockedThroughDate?: Date | null;
-  targetReportDate: string;
-  now: Date;
-}): void {
-  const lockState = computeAreaLockState({
-    projectStartDate: toIsoDateOnly(params.projectStartDate),
-    projectEndDate: params.projectEndDate ? toIsoDateOnly(params.projectEndDate) : null,
-    assignmentStartDate: toIsoDateOnly(params.assignmentStartDate),
-    assignmentEndDate: params.assignmentEndDate ? toIsoDateOnly(params.assignmentEndDate) : null,
-    todayDate: toBusinessDateString(params.now, params.timezone),
-    routineHolidays: params.routineHolidays,
-    submittedDates: params.submittedDates,
-    unlockedThroughDate: params.unlockedThroughDate
-      ? toIsoDateOnly(params.unlockedThroughDate)
-      : null,
-  });
-  ReportLockService.assertDateUnlocked(lockState.pendingDates, params.targetReportDate);
-}
-
-export function assertAreaDateUnlocked(params: {
-  project: { startDate: Date; endDate: Date | null; timezone: string; routineHolidays: number[] };
-  assignment: { startDate: Date; endDate: Date | null };
-  submittedDates: string[];
-  unlocks: { unlockedThroughDate: Date }[];
-  targetReportDate: string;
-  now: Date;
-}): void {
-  assertProgressiveUnlock({
-    projectStartDate: params.project.startDate,
-    projectEndDate: params.project.endDate,
-    assignmentStartDate: params.assignment.startDate,
-    assignmentEndDate: params.assignment.endDate,
-    timezone: params.project.timezone,
-    routineHolidays: params.project.routineHolidays,
-    submittedDates: params.submittedDates,
-    unlockedThroughDate: params.unlocks[0]?.unlockedThroughDate ?? null,
-    targetReportDate: params.targetReportDate,
-    now: params.now,
-  });
-}
-
 export function extractMutationFields(body: SubmitNewBody | ReviseReportBody): ReportMutationData {
   return {
     reportType: body.reportType,
@@ -111,17 +55,16 @@ export function buildReportsWhere(
     project: { deletedAt: null },
   };
 
-  if (user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER) {
+  if (user.role === Role.SUPERVISOR) {
     baseAreaFilter.assignments = { some: { supervisorId: user.id } };
+  } else if (user.role === Role.SITE_MANAGER) {
+    baseAreaFilter.siteManagerAssignments = { some: { siteManagerId: user.id } };
   }
 
   const where: Prisma.DailyReportWhereInput = {
     area: baseAreaFilter,
     areaId: query.areaId,
-    supervisorId:
-      user.role === Role.SUPERVISOR || user.role === Role.SITE_MANAGER
-        ? user.id
-        : query.supervisorId,
+    supervisorId: user.role === Role.SUPERVISOR ? user.id : query.supervisorId,
     status: ReportStatus.SUBMITTED,
     reportType: query.reportType,
     isLate: query.isLate,
@@ -167,8 +110,10 @@ export function assertCanReadReport(
 ): void {
   if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
   const reportDate = toIsoDateOnly(record.reportDate);
-  const assignedOnReportDate = record.area.assignments.some((assignment) => {
-    if (assignment.supervisorId !== user.id) return false;
+  const history = user.role === Role.SITE_MANAGER ? record.area.siteManagerAssignments : record.area.assignments;
+  const assignedOnReportDate = history.some((assignment) => {
+    const assigneeId = "siteManagerId" in assignment ? assignment.siteManagerId : assignment.supervisorId;
+    if (assigneeId !== user.id) return false;
     const start = toIsoDateOnly(assignment.startDate);
     const end = assignment.endDate ? toIsoDateOnly(assignment.endDate) : null;
     return reportDate >= start && (!end || reportDate <= end);

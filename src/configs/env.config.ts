@@ -15,6 +15,9 @@ const envSchema = z.object({
     .string()
     .min(1)
     .default(DEFAULT_DATABASE_URL),
+  PG_POOL_MAX: z.coerce.number().int().min(1).max(20).default(1),
+  PG_POOL_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(10000),
+  PG_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(250).max(30000).default(5000),
   DIRECT_URL: z
     .string()
     .min(1)

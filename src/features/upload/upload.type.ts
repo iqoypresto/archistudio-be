@@ -2,8 +2,9 @@ import type { z } from "zod";
 import type { UploadValidation } from "./upload.validation.js";
 
 export type FieldUploadBody = z.infer<typeof UploadValidation.BODY.fieldSession>;
+export type FieldAttachmentUploadBody = z.infer<typeof UploadValidation.BODY.fieldAttachmentSession>;
 export type OfficeUploadBody = z.infer<typeof UploadValidation.BODY.officeSession>;
-export type UploadInitBody = FieldUploadBody | OfficeUploadBody;
+export type UploadInitBody = FieldUploadBody | FieldAttachmentUploadBody | OfficeUploadBody;
 export type UploadPurpose = OfficeUploadBody["purpose"] | "report-photo";
 
 export interface UploadSessionReceipt {

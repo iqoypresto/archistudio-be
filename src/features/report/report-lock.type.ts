@@ -13,20 +13,14 @@ export interface SupervisorAreaTaskStatus {
   assignmentStartDate: string;
   assignmentEndDate: string | null;
   pendingDates: string[];
-  overdueDates: string[];
-  nextRequiredDate: string | null;
   todayDate: string;
-  isTodayLocked: boolean;
   isTodayRestDay: boolean;
   isTodaySubmitted: boolean;
-  overdueBusinessDaysCount: number;
-  isOverdueMoreThan3Days: boolean;
-  oldestOverdueDate: string | null;
 }
 
-export type SupervisorReportWorkFilter = "ALL" | "LATE" | "OVERDUE";
-export type SupervisorReportWorkStatus = "LATE" | "OVERDUE" | "READY" | "WAITING";
-export type SupervisorReportWorkAction = "VIEW_REPORT" | "CREATE_REPORT" | "WAIT";
+export type SupervisorReportWorkFilter = "ALL" | "LATE" | "MISSING";
+export type SupervisorReportWorkStatus = "LATE" | "MISSING" | "READY";
+export type SupervisorReportWorkAction = "VIEW_REPORT" | "CREATE_REPORT";
 
 export interface SupervisorReportWorkItem {
   id: string;

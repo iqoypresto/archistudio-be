@@ -5,7 +5,6 @@ import {
   toBusinessDateString,
 } from "../../helpers/date.helper.js";
 import { DashboardRepository } from "./dashboard.repository.js";
-import { evaluateAreaLock } from "../report/report-lock.helper.js";
 import type {
   AreaDailyStatusType,
   DashboardAreaStatusItem,
@@ -65,13 +64,12 @@ function evaluateAreaItem(
   explicitDate: string | undefined,
   now: Date,
 ): DashboardAreaStatusItem {
-  const effectiveDate = explicitDate ?? toBusinessDateString(now, area.project.timezone);
+  const effectiveDate = explicitDate ?? toBusinessDateString(now, "Asia/Jakarta");
   const assignment = area.assignments.find((candidate) => {
     const start = toDateStr(candidate.startDate);
     const end = candidate.endDate ? toDateStr(candidate.endDate) : null;
     return effectiveDate >= start && (!end || effectiveDate <= end);
   });
-  const latestUnlock = area.unlocks[0];
   const outsideSchedule = isOutsideSchedule(
     effectiveDate,
     area.project.startDate,
@@ -79,22 +77,6 @@ function evaluateAreaItem(
     assignment?.startDate,
   );
 
-  const lockEvaluation = assignment
-    ? evaluateAreaLock({
-        projectStartDate: area.project.startDate,
-        projectEndDate: area.project.endDate,
-        assignmentStartDate: assignment.startDate,
-        assignmentEndDate: assignment.endDate,
-        todayDate: effectiveDate,
-        routineHolidays: area.project.routineHolidays,
-        reports: area.reports,
-        unlockedThroughDate: latestUnlock?.unlockedThroughDate ?? null,
-      }).lockState
-    : {
-        overdueBusinessDaysCount: 0,
-        isOverdueMoreThan3Days: false,
-        oldestOverdueDate: null,
-      };
 
   const targetReport = area.reports.find(
     (r) => toDateStr(r.reportDate) === effectiveDate && r.status === ReportStatus.SUBMITTED,
@@ -121,15 +103,6 @@ function evaluateAreaItem(
     reportNumber: targetReport?.reportNumber ?? null,
     submittedAt: targetReport?.submittedAt ? targetReport.submittedAt.toISOString() : null,
     isLate: targetReport?.isLate ?? false,
-    overdueBusinessDaysCount: lockEvaluation.overdueBusinessDaysCount,
-    isOverdueMoreThan3Days: lockEvaluation.isOverdueMoreThan3Days,
-    oldestOverdueDate: lockEvaluation.oldestOverdueDate,
-    latestUnlock: latestUnlock
-      ? {
-          unlockedThroughDate: toDateStr(latestUnlock.unlockedThroughDate),
-          reason: latestUnlock.reason,
-        }
-      : null,
   };
 }
 
@@ -140,7 +113,6 @@ function filterAreaList(
 ): DashboardAreaStatusItem[] {
   if (filter === "UNREPORTED") return items.filter((a) => a.status === "BELUM_LAPOR");
   if (filter === "LATE") return items.filter((a) => a.status === "TERLAMBAT");
-  if (filter === "OVERDUE_GT_3_DAYS") return items.filter((a) => a.isOverdueMoreThan3Days);
   return items;
 }
 
@@ -155,7 +127,7 @@ function buildKpiMetrics(
     reportsSubmittedToday: items.filter(
       (a) => a.status === "TERKIRIM" || a.status === "TERLAMBAT",
     ).length,
-    areasOverdueMoreThan3Days: items.filter((a) => a.isOverdueMoreThan3Days).length,
+    lateReports: items.filter((a) => a.status === "TERLAMBAT").length,
   };
 }
 
@@ -172,7 +144,7 @@ export class DashboardService {
       reuseOverviewProjectCount
         ? Promise.resolve<number | null>(null)
         : DashboardRepository.countActiveProjects(query.projectId),
-      DashboardRepository.findActiveAreasWithDetails(query.projectId, query.date, now),
+      DashboardRepository.findActiveAreasWithDetails(query.projectId, targetDate, now),
       actorRole
         ? DashboardRepository.getSystemOverview(actorRole === Role.OWNER, now)
         : Promise.resolve(undefined),

@@ -5,6 +5,7 @@ import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { validate } from "../../validations/validate.js";
 import { AreaService } from "./area.service.js";
 import { AreaValidation } from "./area.validation.js";
+import { AreaSiteManagerService } from "./area-site-manager.service.js";
 
 export class AreaController {
   /** Mengambil daftar area dalam project (US-05). */
@@ -44,6 +45,15 @@ export class AreaController {
       body,
     );
     ResponseHelper.ok(res, AREA_MESSAGES.ASSIGNMENT_CREATED, assignment);
+  }
+
+  /** Menugaskan atau mengganti Site Manager untuk satu area (US-32, BR-43). */
+  static async assignSiteManager(req: Request, res: Response): Promise<void> {
+    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
+    const params = validate(AreaValidation.PARAMS.areaId, req.params);
+    const body = validate(AreaValidation.BODY.assignSiteManager, req.body);
+    const assignment = await AreaSiteManagerService.assign(req.user, params.areaId, body);
+    ResponseHelper.ok(res, "Site Manager area berhasil diperbarui.", assignment);
   }
 
   /** Mengambil riwayat kronologis penugasan supervisor (US-06). */

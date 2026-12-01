@@ -2,7 +2,7 @@ import { Prisma, ReportStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 
 export class ReportLockRepository {
-  /** Mengambil daftar penugasan aktif supervisor beserta laporan dan riwayat buka kunci (BR-03, BR-08, BR-20). */
+  /** Mengambil penugasan aktif Supervisor beserta tanggal laporan untuk menghitung kewajiban. */
   static async findActiveAssignmentsForSupervisor(supervisorId: string, asOf = new Date()) {
     const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT aa.id
@@ -12,8 +12,8 @@ export class ReportLockRepository {
       WHERE aa.supervisor_id = ${supervisorId}
         AND a.deleted_at IS NULL
         AND p.deleted_at IS NULL
-        AND aa.start_date <= (${asOf}::timestamptz AT TIME ZONE p.timezone)::date
-        AND (aa.end_date IS NULL OR aa.end_date >= (${asOf}::timestamptz AT TIME ZONE p.timezone)::date)
+        AND aa.start_date <= (${asOf}::timestamptz AT TIME ZONE 'Asia/Jakarta')::date
+        AND (aa.end_date IS NULL OR aa.end_date >= (${asOf}::timestamptz AT TIME ZONE 'Asia/Jakarta')::date)
     `);
     return prisma.areaAssignment.findMany({
       where: {
@@ -56,11 +56,6 @@ export class ReportLockRepository {
                 supervisorId: true,
               },
             },
-            unlocks: {
-              orderBy: { unlockedThroughDate: "desc" },
-              take: 1,
-              select: { unlockedThroughDate: true },
-            },
           },
         },
       },
@@ -80,10 +75,8 @@ export class ReportLockRepository {
         AND r.archived_at IS NULL
         AND a.deleted_at IS NULL
         AND p.deleted_at IS NULL
-        AND r.report_date <= (${asOf}::timestamptz AT TIME ZONE p.timezone)::date
-        AND (
-          p.site_manager_id = ${supervisorId}
-          OR EXISTS (
+        AND r.report_date <= (${asOf}::timestamptz AT TIME ZONE 'Asia/Jakarta')::date
+        AND EXISTS (
             SELECT 1
             FROM area_assignments aa
             WHERE aa.area_id = r.area_id
@@ -91,7 +84,6 @@ export class ReportLockRepository {
               AND aa.start_date <= r.report_date
               AND (aa.end_date IS NULL OR aa.end_date >= r.report_date)
           )
-        )
     `);
     return prisma.dailyReport.findMany({
       where: {

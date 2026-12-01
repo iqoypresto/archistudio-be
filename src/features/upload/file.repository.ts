@@ -17,6 +17,17 @@ export class FileRepository {
         drawing: { select: { projectId: true } },
         projectDocument: { select: { id: true } },
         commsEntry: { select: { projectId: true } },
+        siteManagerReportPhoto: { select: { report: { select: {
+          authorId: true,
+          type: true,
+          routineWeekStart: true,
+          submittedAt: true,
+          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+        } } } },
+        expenseProof: { select: {
+          supervisorId: true, expenseDate: true,
+          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+        } },
       },
     });
   }

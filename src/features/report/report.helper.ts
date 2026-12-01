@@ -120,6 +120,12 @@ export function mapReportDetail(record: ReportDetailRecord): DailyReportDetail {
       revisedByName: rev.revisedBy.name,
       createdAt: rev.createdAt.toISOString(),
     })),
+    revisionRequests: record.revisionRequests.map((request) => ({
+      id: request.id,
+      reason: request.reason,
+      createdAt: request.createdAt.toISOString(),
+      requestedBy: request.requestedBy,
+    })),
   };
 }
 

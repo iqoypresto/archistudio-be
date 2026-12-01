@@ -48,5 +48,9 @@ export class AreaValidation {
       supervisorId: z.string().min(1, "Supervisor wajib dipilih."),
       effectiveStartDate: assignmentDateSchema,
     }),
+    assignSiteManager: z.object({
+      siteManagerId: z.string().min(1, "Site Manager wajib dipilih."),
+      effectiveStartDate: assignmentDateSchema,
+    }),
   };
 }

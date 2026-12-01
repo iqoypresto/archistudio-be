@@ -111,7 +111,6 @@ export class ReportUploadSessionRepository {
           },
           assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
           reports: { select: { reportDate: true, status: true } },
-          unlocks: { orderBy: { unlockedThroughDate: "desc" }, take: 1, select: { unlockedThroughDate: true } },
         },
       });
       if (!area) return null;

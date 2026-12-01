@@ -48,7 +48,7 @@ export class ReportValidation {
   static readonly QUERY = {
     myObligations: paginationQuerySchema.extend({
       search: reportSearchSchema,
-      status: z.enum(["ALL", "LATE", "OVERDUE"]).default("ALL"),
+      status: z.enum(["ALL", "LATE", "MISSING"]).default("ALL"),
     }),
     archive: paginationQuerySchema.extend({
       search: reportSearchSchema,
@@ -102,5 +102,6 @@ export class ReportValidation {
         .min(3, "Ringkasan perubahan revisi minimal 3 karakter.")
         .max(500, "Ringkasan perubahan revisi maksimal 500 karakter."),
     }),
+    revisionRequest: z.object({ reason: z.string().trim().min(1).max(1000) }),
   };
 }

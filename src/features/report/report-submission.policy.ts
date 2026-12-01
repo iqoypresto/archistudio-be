@@ -5,7 +5,7 @@ import {
   toBusinessDateString,
 } from "../../helpers/date.helper.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
-import { assertAreaDateUnlocked, assertAssignmentOnDate } from "./report.guard.js";
+import { assertAssignmentOnDate } from "./report.guard.js";
 import { toIsoDateOnly } from "./report.helper.js";
 
 export interface ReportSubmissionArea {
@@ -21,10 +21,9 @@ export interface ReportSubmissionArea {
   };
   assignments: { supervisorId: string; startDate: Date; endDate: Date | null }[];
   reports: { reportDate: Date; status: ReportStatus }[];
-  unlocks: { unlockedThroughDate: Date }[];
 }
 
-/** Applies the same project, date, assignment, and progressive-lock rules at both write gates. */
+/** Validates date/project/assignment rules. Previous missing dates never block submission. */
 export function assertReportSubmissionAllowed(
   area: ReportSubmissionArea,
   supervisorId: string,
@@ -33,16 +32,6 @@ export function assertReportSubmissionAllowed(
 ) {
   assertProjectAcceptsDate(area.project, reportDate, now);
   const assignment = assertAssignmentOnDate(area.assignments, supervisorId, reportDate);
-  assertAreaDateUnlocked({
-    project: area.project,
-    assignment,
-    submittedDates: area.reports
-      .filter((report) => report.status === ReportStatus.SUBMITTED)
-      .map((report) => toIsoDateOnly(report.reportDate)),
-    unlocks: area.unlocks,
-    targetReportDate: reportDate,
-    now,
-  });
   return assignment;
 }
 
@@ -63,7 +52,7 @@ function assertProjectAcceptsDate(
   if (reportDate < startDate || (endDate !== null && reportDate > endDate)) {
     throw new ResponseError("REPORT_DATE_OUTSIDE_PROJECT");
   }
-  if (reportDate > toBusinessDateString(now, project.timezone)) {
+  if (reportDate > toBusinessDateString(now, "Asia/Jakarta")) {
     throw new ResponseError("REPORT_DATE_IN_FUTURE");
   }
 }

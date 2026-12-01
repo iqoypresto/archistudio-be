@@ -11,6 +11,8 @@ import { reportRouter } from "../features/report/report.route.js";
 import { uploadRouter } from "../features/upload/upload.route.js";
 import { projectRouter } from "../features/project/project.route.js";
 import { userRouter } from "../features/user/user.route.js";
+import { siteManagerReportRouter } from "../features/site-manager-report/site-manager-report.route.js";
+import { expenseRouter } from "../features/expense/expense.route.js";
 import { AuthMiddleware } from "../middlewares/auth.middleware.js";
 
 export const officeApiRouter = Router();
@@ -27,6 +29,8 @@ officeApiRouter.use("/projects/:projectId/areas", projectAreaRouter);
 officeApiRouter.use("/projects", projectRouter);
 officeApiRouter.use("/areas", areaRouter);
 officeApiRouter.use("/reports", reportRouter);
+officeApiRouter.use("/site-manager/reports", siteManagerReportRouter);
+officeApiRouter.use("/expenses", expenseRouter);
 officeApiRouter.use("/dashboard", dashboardRouter);
 officeApiRouter.use("/exports", pdfExportRouter);
 officeApiRouter.use("/uploads", uploadRouter);

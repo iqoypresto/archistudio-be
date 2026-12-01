@@ -14,7 +14,8 @@ import { ReportUploadSessionService } from "../report/report-upload-session.serv
 import { UploadRepository } from "./upload.repository.js";
 import { UploadSessionRepository } from "./upload-session.repository.js";
 import { buildReportPhotoFileName } from "./report-photo-file-name.js";
-import type { FieldUploadBody, OfficeUploadBody, UploadChunkRange, UploadInitBody, UploadSessionReceipt } from "./upload.type.js";
+import { FieldAttachmentUploadService } from "./upload-field-attachment.service.js";
+import type { FieldAttachmentUploadBody, FieldUploadBody, OfficeUploadBody, UploadChunkRange, UploadInitBody, UploadSessionReceipt } from "./upload.type.js";
 
 const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
 const APP_SESSION_HOURS = 24;
@@ -24,6 +25,8 @@ const ALLOWED_MIME: Record<StoragePurpose, string[]> = {
   DRAWING: ["image/jpeg", "image/png", "image/webp"],
   PROJECT_DOCUMENT: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   COMMS_ATTACHMENT: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  SITE_MANAGER_REPORT_PHOTO: ["image/jpeg", "image/png", "image/webp"],
+  EXPENSE_PROOF: ["image/jpeg", "image/png"],
 };
 
 function maximumFileSize(purpose: StoragePurpose): number {
@@ -86,6 +89,7 @@ export class UploadService {
 
   private static async resolveTarget(body: UploadInitBody, user: AuthenticatedUser) {
     if ("reportSessionId" in body) return UploadService.resolveReportTarget(body, user);
+    if ("areaId" in body) return FieldAttachmentUploadService.resolve(body as FieldAttachmentUploadBody, user);
     return UploadService.resolveOfficeTarget(body, user);
   }
 

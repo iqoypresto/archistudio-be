@@ -43,16 +43,11 @@ export const REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportInclude>
           startDate: true,
           endDate: true,
           routineHolidays: true,
-          siteManagerId: true,
           deletedAt: true,
         },
       },
       assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
-      unlocks: {
-        orderBy: { unlockedThroughDate: "desc" },
-        take: 1,
-        select: { unlockedThroughDate: true },
-      },
+      siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } },
       reports: {
         where: { status: ReportStatus.SUBMITTED },
         select: { reportDate: true },
@@ -64,6 +59,12 @@ export const REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportInclude>
   revisions: {
     orderBy: { revisionNo: "desc" },
     include: { revisedBy: { select: { name: true } } },
+  },
+  revisionRequests: {
+    where: { status: "OPEN" },
+    take: 1,
+    orderBy: { createdAt: "desc" },
+    select: { id: true, reason: true, createdAt: true, requestedBy: { select: { id: true, name: true, role: true } } },
   },
 });
 

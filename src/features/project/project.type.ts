@@ -10,12 +10,6 @@ export type RestoreProjectDTO = z.infer<typeof ProjectValidation.BODY.restore>;
 
 export type ArchiveType = "COMPLETED" | "MANUAL";
 
-export interface ProjectSiteManagerSummary {
-  id: string;
-  name: string;
-  phone: string;
-}
-
 export interface ProjectListItem {
   id: string;
   code: string;
@@ -27,8 +21,6 @@ export interface ProjectListItem {
   status: ProjectStatus;
   timezone: string;
   routineHolidays: number[];
-  siteManagerId?: string | null;
-  siteManager?: ProjectSiteManagerSummary | null;
   completedAt?: Date | null;
   archivedAt?: Date | null;
   createdAt: Date;
@@ -57,7 +49,7 @@ export interface ProjectDetail extends ProjectListItem {
   areas: ProjectAreaSummary[];
 }
 
-export type ProjectAccessMeta = Pick<ProjectListItem, "id" | "status" | "archivedAt" | "timezone" | "startDate" | "endDate" | "code" | "siteManagerId">;
+export type ProjectAccessMeta = Pick<ProjectListItem, "id" | "status" | "archivedAt" | "timezone" | "startDate" | "endDate" | "code">;
 
 export interface ArchivedProjectItem extends ProjectListItem {
   archiveType: ArchiveType;

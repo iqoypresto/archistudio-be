@@ -28,11 +28,14 @@ export class ReportService {
 
   /** Merevisi laporan terkirim khusus OWNER dan menyimpan snapshot sebelum perubahan. */
   static async reviseReport(reportId: string, body: ReviseReportBody, user: AuthenticatedUser, now = new Date()) {
-    if (user.role !== Role.OWNER) throw new ResponseError("REPORT_LOCKED_AFTER_SUBMIT");
+    if (user.role !== Role.OWNER && user.role !== Role.SUPERVISOR) throw new ResponseError("REPORT_LOCKED_AFTER_SUBMIT");
     const existing = await ReportRepository.findReportDetailById(reportId);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND");
     if (existing.status !== ReportStatus.SUBMITTED) {
       throw new ResponseError("VALIDATION_ERROR", "Hanya laporan terkirim yang dapat direvisi oleh Owner.");
+    }
+    if (user.role === Role.SUPERVISOR && (existing.supervisorId !== user.id || existing.revisionRequests.length === 0)) {
+      throw new ResponseError("REPORT_REVISION_REQUIRED");
     }
     if (
       existing.area.project.status === ProjectStatus.SELESAI ||
@@ -59,6 +62,22 @@ export class ReportService {
       revisedAt: now,
     });
     return hydrateReportDetail(revised);
+  }
+
+  static async requestRevision(reportId: string, reason: string, user: AuthenticatedUser) {
+    if (user.role !== Role.SUPERVISOR && user.role !== Role.SITE_MANAGER) throw new ResponseError("FORBIDDEN");
+    const report = await ReportRepository.findReportDetailById(reportId);
+    if (!report) throw new ResponseError("RESOURCE_NOT_FOUND");
+    if (report.status !== ReportStatus.SUBMITTED) throw new ResponseError("VALIDATION_ERROR");
+    const reportDate = report.reportDate.toISOString().slice(0, 10);
+    if (user.role === Role.SUPERVISOR && report.supervisorId !== user.id) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+    if (user.role === Role.SITE_MANAGER && !report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id && reportDate >= item.startDate.toISOString().slice(0, 10) && (!item.endDate || reportDate <= item.endDate.toISOString().slice(0, 10)))) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+    try {
+      return await ReportRepository.createRevisionRequest(reportId, user.id, reason);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ResponseError("REPORT_REVISION_REQUEST_EXISTS");
+      throw error;
+    }
   }
 
   private static async assertRevisionPhotos(

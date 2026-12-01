@@ -15,10 +15,10 @@ import type {
   UpdateAreaDTO,
 } from "./area.type.js";
 
-/** Memastikan target user berstatus aktif dengan peran SUPERVISOR atau SITE_MANAGER (BR-05, BR-08, K-01). */
+/** Memastikan target user berstatus aktif dengan peran Supervisor (BR-05, BR-43). */
 async function assertActiveSupervisor(supervisorId: string): Promise<void> {
   const supervisor = await UserRepository.findById(supervisorId);
-  if (!supervisor || !supervisor.isActive || !isFieldRole(supervisor.role)) {
+  if (!supervisor || !supervisor.isActive || supervisor.role !== "SUPERVISOR") {
     throw new ResponseError("SUPERVISOR_NOT_ACTIVE");
   }
 }
@@ -56,10 +56,7 @@ export class AreaService {
     const asOf = parseDateOnlyUtc(toBusinessDateString(new Date(), project.timezone));
 
     if (actor.role === "SITE_MANAGER") {
-      if (project.siteManagerId === actor.id) {
-        return AreaRepository.findManyByProjectId(projectId, undefined, asOf);
-      }
-      const ownAreas = await AreaRepository.findManyByProjectId(projectId, actor.id, asOf);
+      const ownAreas = await AreaRepository.findManyManagedBySiteManager(projectId, actor.id, asOf);
       if (ownAreas.length === 0) {
         throw new ResponseError("AREA_SCOPE_FORBIDDEN");
       }
@@ -94,6 +91,11 @@ export class AreaService {
       throw new ResponseError("CONFLICT", "Kode area sudah digunakan pada project ini.");
     }
     await assertActiveSupervisor(dto.initialSupervisorId);
+    const assignedElsewhere = await AreaRepository.findSupervisorAssignmentAt(
+      dto.initialSupervisorId,
+      parseDateOnlyUtc(dto.startDate),
+    );
+    if (assignedElsewhere) throw new ResponseError("CONFLICT", "Supervisor hanya dapat memegang satu area aktif.");
 
     return AreaRepository.createWithInitialAssignment({
       projectId,
@@ -150,6 +152,13 @@ export class AreaService {
     }
     assertProjectMutable(existing.project);
     await assertActiveSupervisor(dto.supervisorId);
+
+    const assignedElsewhere = await AreaRepository.findSupervisorAssignmentAt(
+      dto.supervisorId,
+      parseDateOnlyUtc(dto.effectiveStartDate),
+      areaId,
+    );
+    if (assignedElsewhere) throw new ResponseError("CONFLICT", "Supervisor hanya dapat memegang satu area aktif.");
 
     const active = existing.activeAssignment;
     const previousEndDate = resolvePreviousAssignmentEndDate(active, dto);
