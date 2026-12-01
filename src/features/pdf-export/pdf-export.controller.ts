@@ -10,6 +10,7 @@ import { ResponseError } from "../../utils/errors/response-error.util.js";
 function sendPdf(res: Response, file: { filename: string; buffer: Buffer } | null) {
   if (!file) throw new ResponseError("RESOURCE_NOT_FOUND");
   res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
   res.setHeader("Content-Length", file.buffer.length);
   res.end(file.buffer);
@@ -19,15 +20,8 @@ export class PdfExportController {
   /** Handler untuk export PDF Laporan Harian Opsi A on-demand (US-15, BR-29). */
   static async exportDailyReportPdf(req: Request, res: Response) {
     const query = validate(exportDailyReportPdfQuerySchema, req.query);
-    const { filename, buffer } = await PdfExportService.generateDailyReportPdf(
-      query.projectId,
-      query.date,
-    );
-
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.setHeader("Content-Length", buffer.length);
-    res.end(buffer);
+    const file = await PdfExportService.generateDailyReportPdf(query.projectId, query.date);
+    sendPdf(res, file);
   }
 
   static async exportMonthlyReportPdf(req: Request, res: Response) {

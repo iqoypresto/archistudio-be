@@ -1,0 +1,95 @@
+import type { Prisma } from "@prisma/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "../src/configs/prisma-client.config.js";
+import { ReportUploadSessionRepository } from "../src/features/report/report-upload-session.repository.js";
+import { makeReportRecord } from "./helpers/report-fixture.helper.js";
+
+vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {
+  $transaction: vi.fn(), dailyReport: { findUniqueOrThrow: vi.fn() },
+} }));
+
+const record = makeReportRecord();
+const leaseAt = new Date("2026-11-30T07:00:00Z");
+const sessionId = record.photos[0]!.storedFile.targetId;
+const input = {
+  sessionId, finalizingAt: leaseAt,
+  report: {
+    reportNumber: record.reportNumber, areaId: record.areaId,
+    supervisorId: record.supervisorId, reportDate: record.reportDate,
+    data: { reportType: record.reportType },
+    photos: [{ storedFileId: record.photos[0]!.storedFileId, sortOrder: 0 }],
+    submittedAt: leaseAt, archivedAt: null, isLate: true,
+    signedByName: "Supervisor", signedByTitle: "Supervisor Lapangan",
+  },
+};
+
+function transactionFixture() {
+  return {
+    area: { findFirst: vi.fn().mockResolvedValue({ ...record.area, reports: [] }) },
+    reportUploadSession: {
+      findUniqueOrThrow: vi.fn().mockResolvedValue({
+        status: "FINALIZING", updatedAt: leaseAt, areaId: record.areaId,
+        supervisorId: record.supervisorId, reportDate: record.reportDate,
+        photos: record.photos.map((photo) => ({ ...photo, status: "PENDING" })),
+      }),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    dailyReport: { create: vi.fn().mockResolvedValue({ id: record.id }) },
+    reportUploadSessionPhoto: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+  };
+}
+
+describe("Report finalization transaction", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("commits report and attachments before loading response relations", async () => {
+    const tx = transactionFixture();
+    let committed = false;
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => {
+      const result = await (callback as (tx: Prisma.TransactionClient) => Promise<unknown>)(
+        tx as unknown as Prisma.TransactionClient,
+      );
+      expect(prisma.dailyReport.findUniqueOrThrow).not.toHaveBeenCalled();
+      expect(tx.reportUploadSessionPhoto.updateMany).toHaveBeenCalledWith({
+        where: { sessionId, storedFileId: { in: [input.report.photos[0]!.storedFileId] } },
+        data: { status: "ATTACHED" },
+      });
+      expect(tx.reportUploadSession.update).toHaveBeenCalledWith({
+        where: { id: sessionId }, data: { status: "COMMITTED" },
+      });
+      committed = true;
+      return result;
+    });
+    vi.mocked(prisma.dailyReport.findUniqueOrThrow).mockImplementation(() => {
+      expect(committed).toBe(true);
+      return Promise.resolve(record) as unknown as ReturnType<typeof prisma.dailyReport.findUniqueOrThrow>;
+    });
+    expect(await ReportUploadSessionRepository.finalizeAndCreateReport(input)).toEqual(record);
+    expect(tx.dailyReport.create.mock.calls[0]?.[0]).toMatchObject({ select: { id: true } });
+    expect(tx.dailyReport.create.mock.calls[0]?.[0]).not.toHaveProperty("include");
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: "Serializable", maxWait: 5_000, timeout: 30_000,
+    });
+  });
+
+  it("does not return a report when attachment fails before commit", async () => {
+    const tx = transactionFixture();
+    const failure = new Error("attachment write failed");
+    tx.reportUploadSessionPhoto.updateMany.mockRejectedValue(failure);
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+      (callback as (tx: Prisma.TransactionClient) => Promise<unknown>)(tx as unknown as Prisma.TransactionClient));
+    await expect(ReportUploadSessionRepository.finalizeAndCreateReport(input)).rejects.toThrow(failure);
+    expect(tx.reportUploadSession.update).not.toHaveBeenCalled();
+    expect(prisma.dailyReport.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("does not read detail when the transaction rejects an invalid area", async () => {
+    const tx = transactionFixture();
+    tx.area.findFirst.mockResolvedValue(null);
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+      (callback as (tx: Prisma.TransactionClient) => Promise<unknown>)(tx as unknown as Prisma.TransactionClient));
+    expect(await ReportUploadSessionRepository.finalizeAndCreateReport(input)).toBeNull();
+    expect(tx.dailyReport.create).not.toHaveBeenCalled();
+    expect(prisma.dailyReport.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+});
