@@ -1,6 +1,6 @@
 const MS_PER_DAY = 86_400_000;
 
-export interface ComputeAreaLockParams {
+export interface ComputeAreaReportScheduleParams {
   projectStartDate: string;
   projectEndDate?: string | null;
   assignmentStartDate: string;
@@ -8,18 +8,11 @@ export interface ComputeAreaLockParams {
   todayDate: string;
   routineHolidays: number[];
   submittedDates: string[];
-  unlockedThroughDate?: string | null;
-  overdueThresholdDays?: number;
 }
 
-export interface AreaLockState {
+export interface AreaReportScheduleState {
   pendingDates: string[];
-  nextRequiredDate: string | null;
   todayDate: string;
-  isTodayLocked: boolean;
-  overdueBusinessDaysCount: number;
-  isOverdueMoreThan3Days: boolean;
-  oldestOverdueDate: string | null;
 }
 
 /** Mengubah Date UTC menjadi string YYYY-MM-DD pada zona waktu IANA project. */
@@ -120,12 +113,9 @@ function collectPendingDates(
 }
 
 /** Menentukan batas tanggal awal dan akhir evaluasi status wajib lapor. */
-function resolveEvaluationWindow(params: ComputeAreaLockParams) {
-  const unlockNext = params.unlockedThroughDate
-    ? addDaysToDateString(params.unlockedThroughDate, 1)
-    : null;
+function resolveEvaluationWindow(params: ComputeAreaReportScheduleParams) {
   const start = pickBoundaryDate(
-    [params.projectStartDate, params.assignmentStartDate, unlockNext],
+    [params.projectStartDate, params.assignmentStartDate],
     "max",
   );
   const end = pickBoundaryDate(
@@ -135,21 +125,14 @@ function resolveEvaluationWindow(params: ComputeAreaLockParams) {
   return { start, end };
 }
 
-/** Menghitung state kunci bertahap & tunggakan > 3 hari kerja per area (ADR-04). */
-export function computeAreaLockState(params: ComputeAreaLockParams): AreaLockState {
+/** Menghitung tanggal wajib lapor yang belum terkirim tanpa mengunci urutan laporan. */
+export function computeAreaReportSchedule(params: ComputeAreaReportScheduleParams): AreaReportScheduleState {
   const { start, end } = resolveEvaluationWindow(params);
   const submitted = new Set(params.submittedDates);
   const pendingDates =
     start <= end ? collectPendingDates(start, end, params.routineHolidays, submitted) : [];
-  const overdueDates = pendingDates.filter((d) => d < params.todayDate);
-  const threshold = params.overdueThresholdDays ?? 3;
   return {
     pendingDates,
-    nextRequiredDate: pendingDates[0] ?? null,
     todayDate: params.todayDate,
-    isTodayLocked: overdueDates.length > 0,
-    overdueBusinessDaysCount: overdueDates.length,
-    isOverdueMoreThan3Days: overdueDates.length > threshold,
-    oldestOverdueDate: overdueDates[0] ?? null,
   };
 }

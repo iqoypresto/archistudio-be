@@ -26,6 +26,7 @@ export class UploadRepository {
         projectId: true,
         project: { select: { id: true, code: true } },
         assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
+        siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } },
       },
     });
   }

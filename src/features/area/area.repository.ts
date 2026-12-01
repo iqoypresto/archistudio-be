@@ -14,6 +14,34 @@ import type {
 } from "./area.type.js";
 
 export class AreaRepository {
+  static async findManyManagedBySiteManager(projectId: string, siteManagerId: string, asOf = new Date()): Promise<AreaListItem[]> {
+    const areas = await prisma.area.findMany({
+      where: {
+        projectId,
+        deletedAt: null,
+        siteManagerAssignments: { some: { siteManagerId, startDate: { lte: asOf }, OR: [{ endDate: null }, { endDate: { gte: asOf } }] } },
+      },
+      select: {
+        ...areaSelect,
+        assignments: { where: { startDate: { lte: asOf }, OR: [{ endDate: null }, { endDate: { gte: asOf } }] }, take: 1, select: assignmentSelect },
+      },
+      orderBy: { code: "asc" },
+    });
+    return (areas as RawAreaItem[]).map(formatArea);
+  }
+
+  static findSupervisorAssignmentAt(supervisorId: string, asOf: Date, excludeAreaId?: string) {
+    return prisma.areaAssignment.findFirst({
+      where: {
+        supervisorId,
+        startDate: { lte: asOf },
+        OR: [{ endDate: null }, { endDate: { gte: asOf } }],
+        ...(excludeAreaId && { areaId: { not: excludeAreaId } }),
+      },
+      select: { id: true, areaId: true },
+    });
+  }
+
   /** Mengambil daftar area dalam project beserta penugasan aktif (BR-03, BR-09, US-05, US-24). */
   static async findManyByProjectId(
     projectId: string,

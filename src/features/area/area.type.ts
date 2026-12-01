@@ -5,6 +5,7 @@ import type { AreaValidation } from "./area.validation.js";
 export type CreateAreaDTO = z.infer<typeof AreaValidation.BODY.create>;
 export type UpdateAreaDTO = z.infer<typeof AreaValidation.BODY.update>;
 export type AssignSupervisorDTO = z.infer<typeof AreaValidation.BODY.assignSupervisor>;
+export type AssignSiteManagerDTO = z.infer<typeof AreaValidation.BODY.assignSiteManager>;
 
 export interface ProjectLifecycleState {
   status: ProjectStatus;
@@ -29,6 +30,14 @@ export interface ActiveAssignmentItem {
   supervisor: SupervisorSummary;
 }
 
+export interface SiteManagerAssignmentItem {
+  id: string;
+  siteManagerId: string;
+  startDate: Date;
+  endDate: Date | null;
+  siteManager: { id: string; name: string };
+}
+
 export interface AreaListItem {
   id: string;
   projectId: string;
@@ -37,6 +46,7 @@ export interface AreaListItem {
   createdAt: Date;
   updatedAt: Date;
   activeAssignment?: ActiveAssignmentItem | null;
+  activeSiteManagerAssignment?: SiteManagerAssignmentItem | null;
   project?: ProjectLifecycleState;
 }
 

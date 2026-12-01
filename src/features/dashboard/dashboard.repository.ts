@@ -15,7 +15,7 @@ export class DashboardRepository {
     });
   }
 
-  /** Mengambil seluruh area aktif pada proyek BERJALAN beserta penugasan, laporan, dan unlock. */
+  /** Mengambil area aktif pada proyek berjalan beserta penugasan dan laporan. */
   static async findActiveAreasWithDetails(projectId?: string, explicitDate?: string, now = new Date()) {
     const assignmentPredicate = explicitDate
       ? Prisma.sql`aa.start_date <= ${explicitDate}::date
@@ -95,14 +95,6 @@ export class DashboardRepository {
             submittedAt: true,
             isLate: true,
             supervisorId: true,
-          },
-        },
-        unlocks: {
-          orderBy: { unlockedThroughDate: "desc" },
-          take: 1,
-          select: {
-            unlockedThroughDate: true,
-            reason: true,
           },
         },
       },

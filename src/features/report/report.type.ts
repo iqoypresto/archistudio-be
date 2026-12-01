@@ -59,6 +59,13 @@ export interface DailyReportRevisionDto {
   createdAt: string;
 }
 
+export interface DailyReportRevisionRequestDto {
+  id: string;
+  reason: string;
+  createdAt: string;
+  requestedBy: { id: string; name: string; role: Role };
+}
+
 export interface DailyReportListItem {
   archivedAt: string | null;
   id: string;
@@ -102,4 +109,5 @@ export interface DailyReportDetail extends DailyReportListItem {
   revisedAt: string | null;
   photos: DailyReportPhotoDto[];
   revisions: DailyReportRevisionDto[];
+  revisionRequests: DailyReportRevisionRequestDto[];
 }

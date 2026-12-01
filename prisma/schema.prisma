@@ -31,6 +31,22 @@ enum ReportType {
 enum ReportStatus {
   SUBMITTED
 }
+enum SiteManagerReportType {
+  WEEKLY
+  URGENT
+}
+enum RevisionRequestStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+enum ExpenseCategory {
+  MEAL
+  TRANSPORT_FUEL
+  LODGING
+  MATERIAL_SUPPLIES
+  OTHER
+}
 
 enum UploadSessionStatus {
   UPLOADING
@@ -52,6 +68,8 @@ enum StoragePurpose {
   DRAWING
   PROJECT_DOCUMENT
   COMMS_ATTACHMENT
+  SITE_MANAGER_REPORT_PHOTO
+  EXPENSE_PROOF
 }
 
 enum StoredFileStatus {
@@ -75,6 +93,8 @@ enum StorageTargetType {
   REPORT
   PAYEE
   PROJECT
+  SITE_MANAGER_REPORT
+  EXPENSE
 }
 
 enum PayeeType {
@@ -111,15 +131,21 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   refreshTokens        RefreshToken[]
-  managedProjects      Project[]             @relation("ProjectSiteManager")
   supervisorAssigns    AreaAssignment[]      @relation("SupervisorAssignments")
   assignedByRecords    AreaAssignment[]      @relation("AssignedByUser")
+  siteManagerAssigns   SiteManagerAssignment[] @relation("SiteManagerAssignments")
+  assignedSiteManagerRecords SiteManagerAssignment[] @relation("SiteManagerAssignedBy")
   submittedReports     DailyReport[]         @relation("SupervisorReports")
   revisedReports       DailyReport[]         @relation("RevisedByOwner")
   uploadedStoredFiles  StoredFile[]
   reportUploadSessions ReportUploadSession[]
   reportRevisions      ReportRevision[]
+  dailyReportRevisionRequests DailyReportRevisionRequest[] @relation("DailyReportRevisionRequester")
   reportUnlocks        ReportUnlock[]
+  authoredSiteManagerReports SiteManagerReport[] @relation("SiteManagerReportAuthor")
+  expenses Expense[] @relation("SupervisorExpenses")
+  expenseRevisions ExpenseRevision[] @relation("ExpenseRevisionEditor")
+  expenseRevisionRequests ExpenseRevisionRequest[] @relation("ExpenseRevisionRequester")
   paymentRecords       PaymentRecord[]
   paymentIdempotencyRecords PaymentIdempotencyRecord[]
   createdCommsEntries  CommsEntry[]          @relation("CommsCreatedBy")
@@ -159,17 +185,15 @@ model Project {
   routineHolidays Int[]         @default([0]) @map("routine_holidays") /// 0=Minggu..6=Sabtu, Lihat BR-11
   completedAt     DateTime?     @map("completed_at") /// Diisi Owner saat status SELESAI, tahun arsip BR-39
   archivedAt      DateTime?     @map("archived_at") /// Waktu arsip manual, tahun arsip BR-39
-  siteManagerId   String?       @map("site_manager_id") /// 1 Site Manager per Project (nullable, BR-41, K-03)
   deletedAt       DateTime?     @map("deleted_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
-  siteManager     User?             @relation("ProjectSiteManager", fields: [siteManagerId], references: [id])
   areas           Area[]
   drawings        Drawing[]
   documents       ProjectDocument[]
   commsEntries    CommsEntry[]
+  expenses Expense[]
   @@index([status, deletedAt])
-  @@index([siteManagerId])
   @@map("projects")
 }
 
@@ -183,6 +207,9 @@ model Area {
   updatedAt   DateTime         @updatedAt @map("updated_at")
   project     Project          @relation(fields: [projectId], references: [id])
   assignments AreaAssignment[]
+  siteManagerAssignments SiteManagerAssignment[]
+  siteManagerReports SiteManagerReport[]
+  expenses Expense[]
   reports     DailyReport[]
   reportUploadSessions ReportUploadSession[]
   unlocks     ReportUnlock[]
@@ -207,6 +234,104 @@ model AreaAssignment {
   @@index([supervisorId, endDate])
   @@index([areaId, startDate, endDate])
   @@map("area_assignments")
+}
+
+model SiteManagerAssignment {
+  id            String    @id @default(uuid())
+  areaId        String    @map("area_id")
+  siteManagerId String    @map("site_manager_id")
+  startDate     DateTime  @map("start_date") @db.Date
+  endDate       DateTime? @map("end_date") @db.Date
+  assignedById  String    @map("assigned_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  area          Area      @relation(fields: [areaId], references: [id])
+  siteManager   User      @relation("SiteManagerAssignments", fields: [siteManagerId], references: [id])
+  assignedBy    User      @relation("SiteManagerAssignedBy", fields: [assignedById], references: [id])
+  @@index([areaId, startDate, endDate])
+  @@index([siteManagerId, startDate, endDate])
+  @@map("site_manager_assignments")
+}
+
+model SiteManagerReport {
+  id               String                @id @default(uuid())
+  areaId           String                @map("area_id")
+  authorId         String                @map("author_id")
+  type             SiteManagerReportType
+  routineWeekStart DateTime?             @map("routine_week_start") @db.Date
+  bodyBlocks       Json                  @map("body_blocks")
+  submittedAt      DateTime              @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  area             Area                  @relation(fields: [areaId], references: [id])
+  author           User                  @relation("SiteManagerReportAuthor", fields: [authorId], references: [id])
+  photos           SiteManagerReportPhoto[]
+  @@index([areaId, submittedAt(sort: Desc), id(sort: Desc)])
+  @@map("site_manager_reports")
+}
+
+model SiteManagerReportPhoto {
+  id           String            @id @default(uuid())
+  reportId     String            @map("report_id")
+  storedFileId String            @unique @map("stored_file_id")
+  caption      String            @db.VarChar(500)
+  position     Int
+  report       SiteManagerReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  storedFile   StoredFile        @relation(fields: [storedFileId], references: [id])
+  @@unique([reportId, position])
+  @@map("site_manager_report_photos")
+}
+
+model Expense {
+  id                String          @id @default(uuid())
+  projectId         String          @map("project_id")
+  areaId            String          @map("area_id")
+  supervisorId      String          @map("supervisor_id")
+  category          ExpenseCategory
+  expenseDate       DateTime        @map("expense_date") @db.Date
+  amount            BigInt
+  description       String          @db.VarChar(2000)
+  proofStoredFileId String          @unique @map("proof_stored_file_id")
+  revisionNo        Int             @default(0) @map("revision_no")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  project           Project         @relation(fields: [projectId], references: [id])
+  area              Area            @relation(fields: [areaId], references: [id])
+  supervisor        User            @relation("SupervisorExpenses", fields: [supervisorId], references: [id])
+  proof             StoredFile      @relation(fields: [proofStoredFileId], references: [id])
+  revisions         ExpenseRevision[]
+  revisionRequests  ExpenseRevisionRequest[]
+  @@index([supervisorId, expenseDate(sort: Desc), id(sort: Desc)])
+  @@index([areaId, expenseDate, category])
+  @@index([projectId, expenseDate])
+  @@map("expenses")
+}
+
+model ExpenseRevisionRequest {
+  id            String               @id @default(uuid())
+  expenseId     String               @map("expense_id")
+  requestedById String               @map("requested_by_id")
+  reason        String               @db.VarChar(1000)
+  status        RevisionRequestStatus @default(OPEN)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt    DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  expense       Expense              @relation(fields: [expenseId], references: [id])
+  requestedBy   User                 @relation("ExpenseRevisionRequester", fields: [requestedById], references: [id])
+  @@index([expenseId, status, createdAt(sort: Desc)])
+  @@map("expense_revision_requests")
+}
+
+model ExpenseRevision {
+  id          String   @id @default(uuid())
+  expenseId   String   @map("expense_id")
+  revisionNo  Int      @map("revision_no")
+  editedById  String   @map("edited_by_id")
+  snapshotJson Json    @map("snapshot_json")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expense     Expense  @relation(fields: [expenseId], references: [id])
+  editedBy    User     @relation("ExpenseRevisionEditor", fields: [editedById], references: [id])
+  @@unique([expenseId, revisionNo])
+  @@map("expense_revisions")
 }
 
 model DailyReport {
@@ -240,6 +365,7 @@ model DailyReport {
   revisedBy        User?            @relation("RevisedByOwner", fields: [revisedById], references: [id])
   photos           ReportPhoto[]
   revisions        ReportRevision[]
+  revisionRequests  DailyReportRevisionRequest[]
   @@unique([areaId, reportDate]) /// Lihat BR-14
   @@index([supervisorId, isLate])
   @@index([reportDate, status])
@@ -304,6 +430,8 @@ model StoredFile {
   drawing                 Drawing?
   projectDocument         ProjectDocument?
   commsEntry              CommsEntry?
+  siteManagerReportPhoto  SiteManagerReportPhoto?
+  expenseProof            Expense?
 
   @@index([purpose, targetType, targetId, status])
   @@index([uploadedById, createdAt])
@@ -352,6 +480,20 @@ model ReportRevision {
   revisedBy            User        @relation(fields: [revisedById], references: [id])
   @@unique([reportId, revisionNo])
   @@map("report_revisions")
+}
+
+model DailyReportRevisionRequest {
+  id            String               @id @default(uuid())
+  reportId      String               @map("report_id")
+  requestedById String               @map("requested_by_id")
+  reason        String               @db.VarChar(1000)
+  status        RevisionRequestStatus @default(OPEN)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt    DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  report        DailyReport           @relation(fields: [reportId], references: [id])
+  requestedBy   User                 @relation("DailyReportRevisionRequester", fields: [requestedById], references: [id])
+  @@index([reportId, status, createdAt(sort: Desc)])
+  @@map("daily_report_revision_requests")
 }
 model ReportUnlock {
   id                  String   @id @default(uuid())

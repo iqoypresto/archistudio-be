@@ -18,6 +18,10 @@ export class UploadValidation {
       photoOrder: z.number().int().min(1).max(10).default(1),
       file: fileSchema,
     }),
+    fieldAttachmentSession: z.discriminatedUnion("purpose", [
+      z.object({ purpose: z.literal("site-manager-report-photo"), areaId: z.string().uuid(), reportId: z.string().uuid(), file: fileSchema }),
+      z.object({ purpose: z.literal("expense-proof"), areaId: z.string().uuid(), projectId: z.string().uuid(), expenseId: z.string().uuid(), expenseDate: z.string().regex(DATE_YYYY_MM_DD), file: fileSchema }),
+    ]),
     officeSession: z.discriminatedUnion("purpose", [
       z.object({ purpose: z.literal("report-photo"), reportId: z.string().uuid(), file: fileSchema }),
       z.object({ purpose: z.literal("payment-proof"), payeeId: z.string().uuid(), file: fileSchema }),

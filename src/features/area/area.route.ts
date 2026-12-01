@@ -34,6 +34,12 @@ areaRouter.post(
   AreaController.assignSupervisor,
 );
 
+areaRouter.post(
+  "/:areaId/site-manager-assignments",
+  AuthMiddleware.authorizeRoles("OWNER", "ADMIN"),
+  AreaController.assignSiteManager,
+);
+
 areaRouter.get(
   "/:areaId/assignments",
   AuthMiddleware.authorizeRoles("OWNER", "ADMIN"),

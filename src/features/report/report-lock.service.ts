@@ -1,7 +1,6 @@
 import { isRestDay, toBusinessDateString } from "../../helpers/date.helper.js";
 import { PaginationHelper } from "../../helpers/pagination.helper.js";
-import { ResponseError } from "../../utils/errors/response-error.util.js";
-import { evaluateAreaLock } from "./report-lock.helper.js";
+import { evaluateAreaReportSchedule } from "./report-lock.helper.js";
 import {
   ReportLockRepository,
   type ActiveAssignmentRecord,
@@ -24,9 +23,8 @@ function mapAssignmentToAreaTaskStatus(
 ): SupervisorAreaTaskStatus {
   const { area } = record;
   const { project } = area;
-  const todayDate = toBusinessDateString(now, project.timezone);
-  const latestUnlock = area.unlocks[0];
-  const { lockState, submittedDates } = evaluateAreaLock({
+  const todayDate = toBusinessDateString(now, "Asia/Jakarta");
+  const { schedule, submittedDates } = evaluateAreaReportSchedule({
     projectStartDate: area.project.startDate,
     projectEndDate: area.project.endDate,
     assignmentStartDate: record.startDate,
@@ -34,7 +32,6 @@ function mapAssignmentToAreaTaskStatus(
     todayDate,
     routineHolidays: area.project.routineHolidays,
     reports: area.reports,
-    unlockedThroughDate: latestUnlock?.unlockedThroughDate ?? null,
   });
   return {
     areaId: area.id,
@@ -48,21 +45,16 @@ function mapAssignmentToAreaTaskStatus(
     routineHolidays: project.routineHolidays,
     assignmentStartDate: toDateStr(record.startDate),
     assignmentEndDate: record.endDate ? toDateStr(record.endDate) : null,
-    pendingDates: lockState.pendingDates,
-    overdueDates: lockState.pendingDates.filter((d) => d < todayDate),
-    nextRequiredDate: lockState.nextRequiredDate,
+    pendingDates: schedule.pendingDates,
+    overdueDates: schedule.pendingDates.filter((date) => date < todayDate),
     todayDate,
-    isTodayLocked: lockState.isTodayLocked,
     isTodayRestDay: isRestDay(todayDate, project.routineHolidays),
     isTodaySubmitted: submittedDates.includes(todayDate),
-    overdueBusinessDaysCount: lockState.overdueBusinessDaysCount,
-    isOverdueMoreThan3Days: lockState.isOverdueMoreThan3Days,
-    oldestOverdueDate: lockState.oldestOverdueDate,
   };
 }
 
 export class ReportLockService {
-  /** Mengambil status kewajiban lapor dan kunci bertahap seluruh area supervisor (US-07, US-10). */
+  /** Mengambil kewajiban laporan dan tanggal yang belum dikirim per area Supervisor. */
   static async getMyAreasStatus(
     supervisorId: string,
     now = new Date(),
@@ -86,9 +78,8 @@ export class ReportLockService {
 
     const pendingItems: SupervisorReportWorkItem[] = areas.flatMap((area) =>
       area.pendingDates.map((reportDate) => {
-        const canCreate = reportDate === area.nextRequiredDate;
         const isOverdue = reportDate < area.todayDate;
-        const status = isOverdue ? "OVERDUE" : canCreate ? "READY" : "WAITING";
+        const status = isOverdue ? "MISSING" : "READY";
         return {
           id: `obligation:${area.areaId}:${reportDate}`,
           reportId: null,
@@ -99,7 +90,7 @@ export class ReportLockService {
           areaName: area.areaName,
           reportDate,
           status,
-          action: canCreate ? "CREATE_REPORT" : "WAIT",
+          action: "CREATE_REPORT",
         };
       }),
     );
@@ -121,7 +112,7 @@ export class ReportLockService {
       .filter((item) =>
         query.status === "ALL" ||
         (query.status === "LATE" && item.status === "LATE") ||
-        (query.status === "OVERDUE" && item.status === "OVERDUE"),
+          (query.status === "MISSING" && item.status === "MISSING"),
       )
       .sort((a, b) =>
         a.reportDate.localeCompare(b.reportDate) ||
@@ -136,10 +127,4 @@ export class ReportLockService {
     };
   }
 
-  /** Memastikan tidak ada tanggal wajib lapor lebih lama yang mengunci tanggal target (BR-20). */
-  static assertDateUnlocked(pendingDates: string[], targetReportDate: string): void {
-    if (pendingDates.some((d) => d < targetReportDate)) {
-      throw new ResponseError("PREVIOUS_DATE_REPORT_LOCKED");
-    }
-  }
 }

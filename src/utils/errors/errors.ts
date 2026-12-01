@@ -52,6 +52,36 @@ export const AppErrors = {
     status: StatusCodes.FORBIDDEN,
     message: "Anda hanya dapat mengakses area yang ditugaskan kepada Anda.",
   },
+  INVALID_WEEK_START: {
+    code: "INVALID_WEEK_START",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Tanggal awal laporan mingguan harus hari Senin.",
+  },
+  SITE_MANAGER_WEEKLY_REPORT_EXISTS: {
+    code: "SITE_MANAGER_WEEKLY_REPORT_EXISTS",
+    status: StatusCodes.CONFLICT,
+    message: "Laporan rutin Site Manager untuk area dan minggu ini sudah dikirim.",
+  },
+  SITE_MANAGER_REPORT_PHOTO_INVALID: {
+    code: "SITE_MANAGER_REPORT_PHOTO_INVALID",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Foto laporan tidak valid, belum selesai diunggah, atau bukan milik akun Anda.",
+  },
+  EXPENSE_REVISION_REQUIRED: {
+    code: "EXPENSE_REVISION_REQUIRED",
+    status: StatusCodes.CONFLICT,
+    message: "Supervisor hanya dapat mengubah pengeluaran setelah ada permintaan revisi.",
+  },
+  EXPENSE_REVISION_REQUEST_EXISTS: {
+    code: "EXPENSE_REVISION_REQUEST_EXISTS",
+    status: StatusCodes.CONFLICT,
+    message: "Masih ada permintaan revisi terbuka untuk pengeluaran ini.",
+  },
+  EXPENSE_EXPORT_TOO_LARGE: {
+    code: "EXPENSE_EXPORT_TOO_LARGE",
+    status: StatusCodes.REQUEST_ENTITY_TOO_LARGE,
+    message: "Ekspor melebihi 5.000 baris. Pilih periode yang lebih pendek.",
+  },
   ASSIGNMENT_ENDED: {
     code: "ASSIGNMENT_ENDED",
     status: StatusCodes.FORBIDDEN,
@@ -61,6 +91,16 @@ export const AppErrors = {
     code: "REPORT_LOCKED_AFTER_SUBMIT",
     status: StatusCodes.FORBIDDEN,
     message: "Laporan yang sudah terkirim tidak dapat diubah. Hanya Owner yang berwenang merevisi.",
+  },
+  REPORT_REVISION_REQUIRED: {
+    code: "REPORT_REVISION_REQUIRED",
+    status: StatusCodes.CONFLICT,
+    message: "Supervisor hanya dapat merevisi laporan setelah ada permintaan revisi yang terbuka.",
+  },
+  REPORT_REVISION_REQUEST_EXISTS: {
+    code: "REPORT_REVISION_REQUEST_EXISTS",
+    status: StatusCodes.CONFLICT,
+    message: "Masih ada permintaan revisi terbuka untuk laporan ini.",
   },
   RESOURCE_NOT_FOUND: {
     code: "RESOURCE_NOT_FOUND",
@@ -87,11 +127,6 @@ export const AppErrors = {
     status: StatusCodes.SERVICE_UNAVAILABLE,
     message: "Satu atau lebih foto laporan tidak dapat dimuat. PDF belum dibuat; coba lagi setelah file tersedia.",
   },
-  INVALID_UNLOCK_DATE: {
-    code: "INVALID_UNLOCK_DATE",
-    status: StatusCodes.BAD_REQUEST,
-    message: "Tanggal pembukaan kunci harus memilih tanggal tunggakan yang telah lewat dan berada dalam masa penugasan.",
-  },
   AREA_ALREADY_HAS_ACTIVE_SUPERVISOR: {
     code: "AREA_ALREADY_HAS_ACTIVE_SUPERVISOR",
     status: StatusCodes.CONFLICT,
@@ -101,11 +136,6 @@ export const AppErrors = {
     code: "REPORT_ALREADY_EXISTS",
     status: StatusCodes.CONFLICT,
     message: "Laporan untuk area dan tanggal ini sudah dikirim.",
-  },
-  UNLOCK_THRESHOLD_NOT_REACHED: {
-    code: "UNLOCK_THRESHOLD_NOT_REACHED",
-    status: StatusCodes.CONFLICT,
-    message: "Pembukaan kunci hanya tersedia setelah tunggakan melewati 3 hari kerja wajib lapor.",
   },
   DUPLICATE_REPORT_NUMBER: {
     code: "DUPLICATE_REPORT_NUMBER",
@@ -206,11 +236,6 @@ export const AppErrors = {
     code: "REPORT_DATE_IN_FUTURE",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
     message: "Laporan tidak dapat dikirim untuk tanggal yang akan datang.",
-  },
-  PREVIOUS_DATE_REPORT_LOCKED: {
-    code: "PREVIOUS_DATE_REPORT_LOCKED",
-    status: StatusCodes.LOCKED,
-    message: "Laporan tanggal ini terkunci karena masih ada tanggal sebelumnya yang belum dilaporkan.",
   },
 } as const satisfies Record<string, AppErrorDef>;
 

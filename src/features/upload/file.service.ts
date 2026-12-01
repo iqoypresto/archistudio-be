@@ -3,6 +3,7 @@ import { toIsoDateOnly } from "../report/report.helper.js";
 import type { Readable } from "node:stream";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { isCommsAllowedRole } from "../../helpers/access-policy.helper.js";
+import { addDaysToDateString } from "../../helpers/date.helper.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { streamDriveFile, streamDriveThumbnail } from "../../utils/storage/drive-file.adapter.js";
 import { ProjectService } from "../project/project.service.js";
@@ -107,7 +108,39 @@ export class FileService {
       await ProjectService.assertCanAccessProject(user, file.commsEntry.projectId);
       return;
     }
+    if (file.siteManagerReportPhoto) {
+      return FileService.assertSiteManagerReportRead(file.siteManagerReportPhoto.report, user);
+    }
+    if (file.expenseProof) {
+      return FileService.assertExpenseRead(file.expenseProof, user);
+    }
     throw new ResponseError("RESOURCE_NOT_FOUND");
+  }
+
+  private static assertSiteManagerReportRead(report: {
+    authorId: string; routineWeekStart: Date | null; submittedAt: Date;
+    area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] };
+  }, user: AuthenticatedUser): void {
+    if (user.role === Role.OWNER || user.role === Role.ADMIN || report.authorId === user.id) return;
+    const reportDate = report.routineWeekStart
+      ? addDaysToDateString(toIsoDateOnly(report.routineWeekStart), 5)
+      : toIsoDateOnly(report.submittedAt);
+    const assigned = report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id &&
+      reportDate >= toIsoDateOnly(item.startDate) && (!item.endDate || reportDate <= toIsoDateOnly(item.endDate)));
+    if (!assigned) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  }
+
+  private static assertExpenseRead(expense: {
+    supervisorId: string; expenseDate: Date;
+    area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] };
+  }, user: AuthenticatedUser): void {
+    if (user.role === Role.OWNER || user.role === Role.ADMIN ||
+      (user.role === Role.SUPERVISOR && expense.supervisorId === user.id)) return;
+    const date = toIsoDateOnly(expense.expenseDate);
+    const assigned = user.role === Role.SITE_MANAGER && expense.area.siteManagerAssignments.some((item) =>
+      item.siteManagerId === user.id && date >= toIsoDateOnly(item.startDate) &&
+      (!item.endDate || date <= toIsoDateOnly(item.endDate)));
+    if (!assigned) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
   }
 
   private static assertReportRead(

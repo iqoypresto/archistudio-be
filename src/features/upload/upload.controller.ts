@@ -16,6 +16,9 @@ function parseInitBody(raw: unknown) {
   if (typeof raw === "object" && raw !== null && "reportSessionId" in raw) {
     return validate(UploadValidation.BODY.fieldSession, raw);
   }
+  if (typeof raw === "object" && raw !== null && "areaId" in raw) {
+    return validate(UploadValidation.BODY.fieldAttachmentSession, raw);
+  }
   return validate(UploadValidation.BODY.officeSession, raw);
 }
 

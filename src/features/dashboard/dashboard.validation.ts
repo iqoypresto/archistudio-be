@@ -4,7 +4,7 @@ export const dashboardSummaryQuerySchema = z.object({
   projectId: z.string().uuid("Format projectId harus UUID").optional(),
   date: z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.").optional(),
   statusFilter: z
-    .enum(["ALL", "UNREPORTED", "LATE", "OVERDUE_GT_3_DAYS"])
+    .enum(["ALL", "UNREPORTED", "LATE"])
     .default("ALL")
     .optional(),
 });
