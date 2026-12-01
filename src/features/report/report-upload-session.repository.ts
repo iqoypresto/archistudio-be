@@ -98,7 +98,7 @@ export class ReportUploadSessionRepository {
     };
   }) {
     const storedFileIds = input.report.photos.map((photo) => photo.storedFileId);
-    return prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       const area = await tx.area.findFirst({
         where: { id: input.report.areaId, deletedAt: null, project: { deletedAt: null } },
         select: {
@@ -147,14 +147,24 @@ export class ReportUploadSessionRepository {
           submittedAt: input.report.submittedAt, archivedAt: input.report.archivedAt,
           isLate: input.report.isLate, signedByName: input.report.signedByName,
           signedByTitle: input.report.signedByTitle,
-        }, include: REPORT_DETAIL_INCLUDE,
+        }, select: { id: true },
       });
       await tx.reportUploadSessionPhoto.updateMany({
         where: { sessionId: input.sessionId, storedFileId: { in: storedFileIds } }, data: { status: UploadSessionPhotoStatus.ATTACHED },
       });
       await tx.reportUploadSession.update({ where: { id: input.sessionId }, data: { status: UploadSessionStatus.COMMITTED } });
       return created;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      // Remote database round trips can exceed Prisma's default five seconds.
+      maxWait: 5_000,
+      timeout: 30_000,
+    });
+    if (!created) return null;
+    // Read response-only relations after commit so they cannot expire the write transaction.
+    return prisma.dailyReport.findUniqueOrThrow({
+      where: { id: created.id }, include: REPORT_DETAIL_INCLUDE,
+    });
   }
 
   static async cleanupBatch(now: Date, limit: number) {

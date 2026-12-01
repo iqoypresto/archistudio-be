@@ -141,6 +141,25 @@ describe("Field role report direct submission", () => {
     }));
   });
 
+  it("retry setelah commit mengembalikan laporan yang sama tanpa membuat transaksi baru", async () => {
+    mockValidSubmit();
+    const area = await ReportRepository.findAreaContextForSubmit(TEST_AREA_ID);
+    const existing = makeReportRecord();
+    vi.mocked(ReportRepository.findAreaContextForSubmit).mockResolvedValue({
+      ...area!, reports: [{ id: existing.id, reportDate: existing.reportDate,
+        status: ReportStatus.SUBMITTED, supervisorId: "sup-1" }],
+    });
+    vi.spyOn(ReportRepository, "findReportDetailById").mockResolvedValue(existing as never);
+    const res = await invokeApp<ApiEnvelope<{ id: string }>>(app, {
+      method: "POST", path: "/api/v1/field/reports/submit",
+      headers: makeSupervisorAuthHeader(), body: reportBody(),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data?.id).toBe(existing.id);
+    expect(ReportUploadSessionRepository.claimForFinalizing).not.toHaveBeenCalled();
+    expect(ReportUploadSessionRepository.finalizeAndCreateReport).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["/api/v1/reports/draft", "POST"],
     [`/api/v1/reports/${TEST_REPORT_ID}/submit`, "POST"],

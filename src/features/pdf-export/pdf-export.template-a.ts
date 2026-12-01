@@ -1,173 +1,120 @@
-import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces.js";
+import type { Content, ContentTable, TableCell, TDocumentDefinitions } from "pdfmake/interfaces.js";
+import logo from "../../assets/archistudio-logo.json";
 import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
 
-function buildAreaHeader(area: PdfAreaReportData): Content {
-  return {
-    table: {
-      widths: ["*"],
-      body: [
-        [
-          {
-            text: `AREA ${area.areaCode}: ${area.areaName.toUpperCase()}`,
-            style: "areaHeader",
-            fillColor: "#DBEAFE",
-          },
-        ],
-      ],
-    },
-    margin: [0, 10, 0, 6] as [number, number, number, number],
-  };
+const grid = {
+  hLineWidth: () => 0.6, vLineWidth: () => 0.6,
+  hLineColor: () => "#52525B", vLineColor: () => "#52525B",
+  paddingLeft: () => 8, paddingRight: () => 8,
+  paddingTop: () => 5, paddingBottom: () => 5,
+};
+
+function box(body: TableCell[][], widths: (string | number)[] = ["*"]): ContentTable {
+  return { table: { widths, body }, layout: grid, margin: [0, 0, 0, 8] };
 }
 
-function buildWorkDetails(area: PdfAreaReportData): Content[] {
+function field(label: string, value: string): Content {
+  return { stack: [
+    { text: label, fontSize: 7, color: "#52525B", margin: [0, 0, 0, 4] },
+    { text: value, fontSize: 9 },
+  ] };
+}
+
+function buildHeader(data: PdfDocumentData): Content[] {
   return [
     {
-      text: [
-        { text: "Cuaca: ", bold: true },
-        `${area.weather ?? "-"}   |   `,
-        { text: "Pekerja Hadir: ", bold: true },
-        `${area.workerCount ?? 0} orang   |   `,
-        { text: "Status: ", bold: true },
-        area.isLate ? "Terlambat (> 17:00)" : "Tepat Waktu",
-      ],
-      margin: [0, 0, 0, 4] as [number, number, number, number],
+      columns: [
+        { image: logo.dataUrl, width: 65, height: 65 },
+        { width: "*", stack: [
+          { text: "A R C H I S T U D I O", fontSize: 17, margin: [0, 3, 0, 3] },
+          { text: "ARCHITECTURE STUDIO & CONSTRUCTION", fontSize: 7.5 },
+          { text: "PERUM LARANGAN MEGA ASRI JL. BOLODEWO I / C-40\nCANDI - SIDOARJO", fontSize: 7, margin: [0, 12, 0, 0] },
+        ] },
+        { width: 122, table: { widths: ["*"], body: [[{
+          text: "LAPORAN\nHARIAN", bold: true, fontSize: 15,
+          alignment: "center", lineHeight: 1.3, margin: [0, 6, 0, 6],
+        }]] }, layout: grid },
+      ], columnGap: 10, margin: [0, 0, 0, 16],
     },
-    { text: "Progres Pekerjaan:", bold: true, margin: [0, 4, 0, 2] as [number, number, number, number] },
-    { text: area.progressText ?? "-", style: "bodyText" },
-    { text: "Hambatan / Kendala:", bold: true, margin: [0, 4, 0, 2] as [number, number, number, number] },
-    { text: area.obstaclesText || "Tidak ada kendala", style: "bodyText" },
-    { text: "Rencana Besok:", bold: true, margin: [0, 4, 0, 2] as [number, number, number, number] },
-    { text: area.tomorrowPlanText ?? "-", style: "bodyText" },
+    box([
+      [{ text: "Nama Proyek", color: "#52525B" }, { text: data.projectName, bold: true }],
+      ["Lokasi", data.location], ["Klien", data.clientName],
+    ], [88, "*"]),
+    box([[
+      field("KODE PROYEK", data.projectCode),
+      field("TANGGAL LAPORAN", data.reportDate),
+      field("WAKTU EXPORT (UTC)", data.generatedAt),
+    ]], ["*", "*", "*"]),
   ];
 }
 
-function buildPhotoCells(photos: PdfAreaReportData["photos"]): TableCell[][] {
-  const rows: TableCell[][] = [];
-  for (let i = 0; i < photos.length; i += 2) {
-    const p1 = photos[i];
-    const p2 = photos[i + 1];
-    const c1: Content[] = p1?.dataUrl
-      ? [{ image: p1.dataUrl, width: 235 }, { text: p1.caption ?? "Foto dokumentasi", style: "photoCaption" }]
-      : [{ text: "[Foto Dokumentasi]", style: "photoPlaceholder" }, { text: p1?.caption ?? "-", style: "photoCaption" }];
-    const c2: Content[] = p2
-      ? p2.dataUrl
-        ? [{ image: p2.dataUrl, width: 235 }, { text: p2.caption ?? "Foto dokumentasi", style: "photoCaption" }]
-        : [{ text: "[Foto Dokumentasi]", style: "photoPlaceholder" }, { text: p2.caption ?? "-", style: "photoCaption" }]
-      : [];
-    rows.push([{ stack: c1 }, { stack: c2 }]);
-  }
-  return rows;
+function buildDetails(area: PdfAreaReportData): Content[] {
+  if (!area.hasReport) return [box([[{ text: "Belum ada laporan harian pada tanggal ini.", italics: true }]])];
+  const metadata = box([[
+    field("NOMOR LAPORAN", area.reportNumber ?? "-"),
+    field("STATUS PENGIRIMAN", area.isLate ? "Terlambat (> 17:00)" : "Tepat Waktu"),
+  ]], ["*", 155]);
+  if (area.reportType === "NO_WORK") return [metadata, box([
+    [{ text: "HARI TANPA PEKERJAAN", bold: true, fillColor: "#F4F4F5" }],
+    [field("ALASAN", area.noWorkReason ?? "-")],
+  ])];
+  return [metadata, box([[
+    field("CUACA", area.weather ?? "-"), field("PEKERJA HADIR", `${area.workerCount ?? 0} orang`),
+    field("LOKASI PEKERJAAN", area.locationText ?? "-"),
+  ]], ["*", "*", "*"]), box([
+    [field("PROGRES PEKERJAAN", area.progressText ?? "-")],
+    [field("HAMBATAN / KENDALA", area.obstaclesText || "Tidak ada kendala")],
+    [field("RENCANA BESOK", area.tomorrowPlanText ?? "-")],
+  ])];
 }
 
-function buildPhotoGrid(photos: PdfAreaReportData["photos"]): Content[] {
-  if (photos.length === 0) return [];
-  const rows = buildPhotoCells(photos);
-  return [
-    { text: "Dokumentasi Foto Lapangan:", bold: true, margin: [0, 8, 0, 4] as [number, number, number, number] },
-    { table: { widths: ["50%", "50%"], body: rows }, layout: "noBorders", margin: [0, 0, 0, 6] as [number, number, number, number] },
-  ];
+function buildPhotos(photos: PdfAreaReportData["photos"]): Content[] {
+  if (!photos.length) return [];
+  const body: TableCell[][] = [[{ text: "DOKUMENTASI LAPANGAN", bold: true, fillColor: "#F4F4F5" },
+    { text: "CATATAN", bold: true, fillColor: "#F4F4F5" }]];
+  photos.forEach((photo, index) => body.push([
+    { stack: [
+      photo.dataUrl ? { image: photo.dataUrl, fit: [285, 130], alignment: "center" }
+        : { text: "Foto tidak tersedia", italics: true, margin: [0, 24, 0, 24] },
+      { text: `Foto ${index + 1}`, fontSize: 7, color: "#52525B", margin: [0, 5, 0, 0] },
+    ] },
+    { text: photo.caption || "Foto dokumentasi", fontSize: 9 },
+  ]));
+  return [{ table: { widths: [295, "*"], headerRows: 1, dontBreakRows: true, body }, layout: grid, margin: [0, 0, 0, 8] }];
 }
 
 function buildSignature(area: PdfAreaReportData): Content[] {
   if (!area.hasReport) return [];
-  return [
-    {
-      columns: [
-        { width: "*", text: "" },
-        {
-          width: 180,
-          stack: [
-            { text: "Dibuat oleh Supervisor:", alignment: "center", fontSize: 9 },
-            { text: "\n\n( Paraf Otomatis Sistem )", alignment: "center", fontSize: 8, italics: true },
-            { text: `\n${area.signedByName ?? "Supervisor Lapangan"}`, alignment: "center", bold: true },
-            { text: `${area.signedByTitle ?? "Supervisor Lapangan"}`, alignment: "center", fontSize: 8 },
-            { text: `Waktu Kirim: ${area.submittedAt?.slice(0, 16).replace("T", " ") ?? "-"}`, alignment: "center", fontSize: 7, color: "#64748B" },
-          ],
-        },
-      ],
-      margin: [0, 6, 0, 12] as [number, number, number, number],
-    },
-  ];
+  return [box([[{
+    unbreakable: true,
+    stack: [
+      { text: "Dibuat oleh Supervisor", fontSize: 8 },
+      { text: "( Paraf Otomatis Sistem )", italics: true, fontSize: 8, margin: [0, 8, 0, 6] },
+      { text: area.signedByName ?? "Supervisor Lapangan", bold: true },
+      { text: area.signedByTitle ?? "Supervisor Lapangan", fontSize: 8 },
+      { text: `Waktu Kirim (UTC): ${area.submittedAt?.slice(0, 16).replace("T", " ") ?? "-"}`, fontSize: 7, margin: [0, 4, 0, 0] },
+    ], alignment: "center",
+  }]])];
 }
 
-function buildAreaSection(area: PdfAreaReportData): Content[] {
-  if (!area.hasReport) {
-    return [
-      buildAreaHeader(area),
-      { text: "Belum ada laporan harian pada tanggal ini.", italics: true, color: "#94A3B8", margin: [0, 4, 0, 10] as [number, number, number, number] },
-    ];
-  }
-  const content = area.reportType === "WORK"
-    ? buildWorkDetails(area)
-    : [
-        { text: "Jenis: Hari Tanpa Pekerjaan", bold: true, color: "#D97706" },
-        { text: `Alasan: ${area.noWorkReason ?? "-"}`, margin: [0, 4, 0, 4] as [number, number, number, number] },
-      ];
-  return [buildAreaHeader(area), ...content, ...buildPhotoGrid(area.photos), ...buildSignature(area)];
+function buildArea(area: PdfAreaReportData, index: number): Content[] {
+  return [
+    { ...box([[{ text: `AREA ${area.areaCode}: ${area.areaName.toUpperCase()}`, bold: true, fillColor: "#E4E4E7" }]]),
+      pageBreak: index > 0 ? "before" : undefined },
+    ...buildDetails(area), ...buildPhotos(area.photos), ...buildSignature(area),
+  ];
 }
 
 export function buildTemplateADefinition(data: PdfDocumentData): TDocumentDefinitions {
-  const content: Content[] = [
-    {
-      table: {
-        widths: ["*"],
-        body: [
-          [
-            {
-              stack: [
-                { text: "ARCHISTUDIO", fontSize: 16, bold: true, color: "#FFFFFF" },
-                { text: "LAPORAN HARIAN PROYEK KONSTRUKSI (OPSI A)", fontSize: 11, color: "#E0E7FF", margin: [0, 2, 0, 0] as [number, number, number, number] },
-              ],
-              fillColor: "#1E40AF",
-              margin: [8, 8, 8, 8] as [number, number, number, number],
-            },
-          ],
-        ],
-      },
-      margin: [0, 0, 0, 10] as [number, number, number, number],
-    },
-    {
-      columns: [
-        {
-          width: "55%",
-          stack: [
-            { text: [{ text: "Proyek: ", bold: true }, `[${data.projectCode}] ${data.projectName}`] },
-            { text: [{ text: "Lokasi: ", bold: true }, data.location] },
-            { text: [{ text: "Klien: ", bold: true }, data.clientName] },
-          ],
-        },
-        {
-          width: "45%",
-          stack: [
-            { text: [{ text: "Tanggal Laporan: ", bold: true }, data.reportDate], alignment: "right" },
-            { text: [{ text: "Waktu Export: ", bold: true }, data.generatedAt], alignment: "right", fontSize: 8, color: "#64748B" },
-          ],
-        },
-      ],
-      margin: [0, 0, 0, 8] as [number, number, number, number],
-    },
-    { canvas: [{ type: "line", x1: 0, y1: 0, x2: 525, y2: 0, lineWidth: 1, lineColor: "#CBD5E1" }], margin: [0, 0, 0, 6] as [number, number, number, number] },
-    ...data.areas.flatMap((a) => buildAreaSection(a)),
-  ];
-
   return {
-    pageSize: "A4",
-    pageOrientation: "portrait",
-    pageMargins: [35, 35, 35, 35],
-    footer: (currentPage, pageCount) => ({
-      text: `Halaman ${currentPage} dari ${pageCount} — ArchiStudio Internal Office`,
-      alignment: "center",
-      fontSize: 8,
-      color: "#94A3B8",
-      margin: [0, 10, 0, 0] as [number, number, number, number],
+    pageSize: "A4", pageOrientation: "portrait", pageMargins: [35, 35, 35, 40],
+    content: [...buildHeader(data), ...data.areas.flatMap(buildArea)],
+    footer: (page, total) => ({
+      columns: [
+        { text: `${data.projectCode} | ${data.reportDate} | ArchiStudio`, width: "*" },
+        { text: `Halaman ${page} dari ${total}`, alignment: "right", width: 100 },
+      ], fontSize: 7, color: "#71717A", margin: [35, 12, 35, 0],
     }),
-    content,
-    styles: {
-      areaHeader: { fontSize: 10, bold: true, color: "#1E40AF", margin: [6, 4, 6, 4] as [number, number, number, number] },
-      bodyText: { fontSize: 9, lineHeight: 1.2, margin: [0, 0, 0, 4] as [number, number, number, number] },
-      photoCaption: { fontSize: 8, color: "#475569", margin: [0, 2, 0, 4] as [number, number, number, number] },
-      photoPlaceholder: { fontSize: 8, color: "#94A3B8", italics: true, margin: [0, 10, 0, 10] as [number, number, number, number] },
-    },
-    defaultStyle: { font: "Roboto", fontSize: 9, color: "#0F172A" },
+    defaultStyle: { font: "Roboto", fontSize: 9, color: "#18181B", lineHeight: 1.15 },
   };
 }
