@@ -25,14 +25,17 @@ export class ProjectDocumentService {
     query: ListProjectDocumentsQuery,
   ): Promise<ProjectDocumentItem[]> {
     assertOwnerDocumentAccess(actor);
-    const project = await ProjectRepository.findAccessMeta(projectId);
-    if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-
-    const records = await ProjectDocumentRepository.findManyByProject({
-      projectId,
-      type: query.type,
-    });
-    return records.map(formatProjectDocumentItem);
+    const [projectRes, recordsRes] = await Promise.allSettled([
+      ProjectRepository.findAccessMeta(projectId),
+      ProjectDocumentRepository.findManyByProject({
+        projectId,
+        type: query.type,
+      }),
+    ]);
+    if (projectRes.status === "rejected") throw projectRes.reason;
+    if (!projectRes.value) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
+    if (recordsRes.status === "rejected") throw recordsRes.reason;
+    return recordsRes.value.map(formatProjectDocumentItem);
   }
 
   /** Menyimpan file dokumen keluar (Quotation, BAST, Invoice) oleh OWNER (US-19, AC-19.1, BR-34). */

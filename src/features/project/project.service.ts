@@ -125,10 +125,13 @@ export class ProjectService {
   ): Promise<ProjectListItem> {
     assertManagerRole(actor, "Hanya Owner atau Admin yang dapat membuat project.");
     if (dto.endDate && dto.endDate < dto.startDate) throw new ResponseError("INVALID_PROJECT_DATES");
-    if (await ProjectRepository.findByCode(dto.code)) {
-      throw new ResponseError("CONFLICT", "Kode project sudah digunakan.");
-    }
-    await assertValidSiteManager(dto.siteManagerId);
+    const [codeRes, smRes] = await Promise.allSettled([
+      ProjectRepository.findByCode(dto.code),
+      assertValidSiteManager(dto.siteManagerId),
+    ]);
+    if (codeRes.status === "rejected") throw codeRes.reason;
+    if (codeRes.value) throw new ResponseError("CONFLICT", "Kode project sudah digunakan.");
+    if (smRes.status === "rejected") throw smRes.reason;
 
     return ProjectRepository.create({
       code: dto.code,

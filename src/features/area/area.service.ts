@@ -49,25 +49,34 @@ export class AreaService {
     actor: AuthenticatedUser,
     projectId: string,
   ): Promise<AreaListItem[]> {
-    const project = await ProjectRepository.findAccessMeta(projectId);
-    if (!project) {
-      throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    }
-    const asOf = parseDateOnlyUtc(toBusinessDateString(new Date(), project.timezone));
-
+    const now = new Date();
     if (actor.role === "SITE_MANAGER") {
+      const project = await ProjectRepository.findAccessMeta(projectId);
+      if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
+      const asOf = parseDateOnlyUtc(toBusinessDateString(now, project.timezone));
       if (project.siteManagerId === actor.id) {
         return AreaRepository.findManyByProjectId(projectId, undefined, asOf);
       }
       const ownAreas = await AreaRepository.findManyByProjectId(projectId, actor.id, asOf);
-      if (ownAreas.length === 0) {
-        throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-      }
+      if (ownAreas.length === 0) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
       return ownAreas;
     }
 
     const supervisorUserId = actor.role === "SUPERVISOR" ? actor.id : undefined;
-    const areas = await AreaRepository.findManyByProjectId(projectId, supervisorUserId, asOf);
+    const defaultDateStr = toBusinessDateString(now, "Asia/Jakarta");
+    const [projectRes, areasRes] = await Promise.allSettled([
+      ProjectRepository.findAccessMeta(projectId),
+      AreaRepository.findManyByProjectId(projectId, supervisorUserId, parseDateOnlyUtc(defaultDateStr)),
+    ]);
+    if (projectRes.status === "rejected") throw projectRes.reason;
+    const project = projectRes.value;
+    if (!project) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
+
+    const projectDateStr = toBusinessDateString(now, project.timezone);
+    const areas =
+      projectDateStr === defaultDateStr && areasRes.status === "fulfilled"
+        ? areasRes.value
+        : await AreaRepository.findManyByProjectId(projectId, supervisorUserId, parseDateOnlyUtc(projectDateStr));
 
     if (actor.role === "SUPERVISOR" && areas.length === 0) {
       throw new ResponseError("AREA_SCOPE_FORBIDDEN");
@@ -83,17 +92,17 @@ export class AreaService {
   ): Promise<AreaListItem> {
     assertCanManageArea(actor, "Hanya Owner atau Admin yang dapat menambahkan area.");
 
-    const project = await ProjectRepository.findAccessMeta(projectId);
-    if (!project) {
-      throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    }
-    assertProjectMutable(project);
-
-    const codeExists = await AreaRepository.findByCodeInProject(projectId, dto.code);
-    if (codeExists) {
-      throw new ResponseError("CONFLICT", "Kode area sudah digunakan pada project ini.");
-    }
-    await assertActiveSupervisor(dto.initialSupervisorId);
+    const [projectRes, codeRes, supervisorRes] = await Promise.allSettled([
+      ProjectRepository.findAccessMeta(projectId),
+      AreaRepository.findByCodeInProject(projectId, dto.code),
+      assertActiveSupervisor(dto.initialSupervisorId),
+    ]);
+    if (projectRes.status === "rejected") throw projectRes.reason;
+    if (!projectRes.value) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
+    assertProjectMutable(projectRes.value);
+    if (codeRes.status === "rejected") throw codeRes.reason;
+    if (codeRes.value) throw new ResponseError("CONFLICT", "Kode area sudah digunakan pada project ini.");
+    if (supervisorRes.status === "rejected") throw supervisorRes.reason;
 
     return AreaRepository.createWithInitialAssignment({
       projectId,

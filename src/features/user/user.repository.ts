@@ -2,7 +2,7 @@ import { Prisma, ProjectStatus, type Role } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import type { UserListItem, UserSummaryCount } from "./user.type.js";
 
-const userSelect = Prisma.validator<Prisma.UserSelect>()({
+const userListSelect = Prisma.validator<Prisma.UserSelect>()({
   id: true,
   name: true,
   username: true,
@@ -12,6 +12,21 @@ const userSelect = Prisma.validator<Prisma.UserSelect>()({
   isActive: true,
   createdAt: true,
   updatedAt: true,
+  _count: {
+    select: {
+      managedProjects: {
+        where: {
+          deletedAt: null,
+          archivedAt: null,
+          status: { not: ProjectStatus.SELESAI },
+        },
+      },
+    },
+  },
+});
+
+const userSelect = Prisma.validator<Prisma.UserSelect>()({
+  ...userListSelect,
   _count: {
     select: {
       supervisorAssigns: {
@@ -27,13 +42,7 @@ const userSelect = Prisma.validator<Prisma.UserSelect>()({
           },
         },
       },
-      managedProjects: {
-        where: {
-          deletedAt: null,
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
-        },
-      },
+      managedProjects: userListSelect._count.select.managedProjects,
     },
   },
 });
@@ -79,35 +88,39 @@ export class UserRepository {
       [params.sortBy ?? "createdAt"]: params.sortOrder ?? "desc",
     };
 
-    const [rows, total] = await Promise.all([
+    const [rows, total, activeAreaCounts] = await Promise.all([
       prisma.user.findMany({
         relationLoadStrategy: "join",
         where,
-        select: userSelect,
+        select: userListSelect,
         skip: params.skip,
         take: params.take,
         orderBy,
       }),
       prisma.user.count({ where }),
+      prisma.$queryRaw<{ supervisorId: string; count: number }[]>(Prisma.sql`
+        SELECT aa.supervisor_id AS "supervisorId", COUNT(DISTINCT aa.area_id)::int AS count
+        FROM area_assignments aa
+        JOIN areas a ON a.id = aa.area_id
+        JOIN projects p ON p.id = a.project_id
+        WHERE a.deleted_at IS NULL
+          AND p.deleted_at IS NULL
+          AND p.archived_at IS NULL
+          AND p.status <> 'SELESAI'
+          AND aa.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
+          AND (aa.end_date IS NULL OR aa.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date)
+        GROUP BY aa.supervisor_id
+      `),
     ]);
-    const activeAreaCounts = rows.length
-      ? await prisma.$queryRaw<{ supervisorId: string; count: number }[]>(Prisma.sql`
-          SELECT aa.supervisor_id AS "supervisorId", COUNT(DISTINCT aa.area_id)::int AS count
-          FROM area_assignments aa
-          JOIN areas a ON a.id = aa.area_id
-          JOIN projects p ON p.id = a.project_id
-          WHERE aa.supervisor_id IN (${Prisma.join(rows.map((row) => Prisma.sql`${row.id}`))})
-            AND a.deleted_at IS NULL
-            AND p.deleted_at IS NULL
-            AND p.archived_at IS NULL
-            AND p.status <> 'SELESAI'
-            AND aa.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date
-            AND (aa.end_date IS NULL OR aa.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE p.timezone)::date)
-          GROUP BY aa.supervisor_id
-        `)
-      : [];
     const countBySupervisor = new Map(activeAreaCounts.map((item) => [item.supervisorId, item.count]));
-    return [rows.map((row) => ({ ...mapUserRow(row), activeAreaCount: countBySupervisor.get(row.id) ?? 0 })), total];
+    return [
+      rows.map(({ _count, ...rest }) => ({
+        ...rest,
+        activeAreaCount: countBySupervisor.get(rest.id) ?? 0,
+        managedProjectCount: _count.managedProjects,
+      })),
+      total,
+    ];
   }
 
   /** Mengambil ringkasan global jumlah anggota per status aktif dan peran. */

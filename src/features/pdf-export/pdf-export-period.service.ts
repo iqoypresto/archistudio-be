@@ -7,6 +7,7 @@ import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { calculateMonthlyAreaMetrics, type PeriodProject } from "./pdf-export-period.helper.js";
 import { monthlyReportDefinition, rangeReportDefinition, type PeriodReportItem } from "./pdf-export-period.template.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
+import type { PdfPhotoItem } from "./pdf-export.type.js";
 
 type PeriodArea = PeriodProject["areas"][number];
 
@@ -22,10 +23,17 @@ function reportOn(area: PeriodArea, date: string) {
   return area.reports.find((report) => report.reportDate.toISOString().slice(0, 10) === date);
 }
 
-async function rangeItem(area: PeriodArea, date: string): Promise<PeriodReportItem> {
+function rangeItem(
+  area: PeriodArea,
+  date: string,
+  photosByFileId: Map<string, PdfPhotoItem>,
+): PeriodReportItem {
   const report = reportOn(area, date);
   if (!report) return { date, areaCode: area.code, areaName: area.name };
-  const photos = (await mapPdfPhotos(report.photos)).map(({ dataUrl, caption }) => ({ dataUrl, caption }));
+  const photos = report.photos
+    .map((photo) => photosByFileId.get(photo.storedFile.id))
+    .filter((item): item is PdfPhotoItem => item !== undefined)
+    .map(({ dataUrl, caption }) => ({ dataUrl, caption }));
   return { date, areaCode: area.code, areaName: area.name, reportNumber: report.reportNumber,
     reportType: report.reportType, isLate: report.isLate, weather: report.weather,
     workerCount: report.workerCount, progressText: report.progressText, obstaclesText: report.obstaclesText,
@@ -63,12 +71,12 @@ export class PdfExportPeriodService {
     await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
     const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
-    const reports = requiredDates(project, from, to).flatMap(({ report }) =>
-      report ? report.photos.map((photo) => photo.storedFile) : [],
-    );
-    assertPdfPhotoBudget(reports);
-    const rows: PeriodReportItem[] = [];
-    for (const { area, date } of requiredDates(project, from, to)) rows.push(await rangeItem(area, date));
+    const entries = requiredDates(project, from, to);
+    const allPhotos = entries.flatMap(({ report }) => (report ? report.photos : []));
+    assertPdfPhotoBudget(allPhotos.map((photo) => photo.storedFile));
+    const downloadedPhotos = await mapPdfPhotos(allPhotos);
+    const photosByFileId = new Map(downloadedPhotos.map((item) => [item.storedFileId, item]));
+    const rows = entries.map(({ area, date }) => rangeItem(area, date, photosByFileId));
     const pdf = await loadPdfMake();
     const buffer = await pdf.createPdf(rangeReportDefinition(project, from, to, rows)).getBuffer();
     return { filename: `LH-${project.code}-${from}-${to}.pdf`, buffer };

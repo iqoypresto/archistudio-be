@@ -39,7 +39,14 @@ export class ReportReadService {
     assertCanReadReport(record, user);
     if (record.status === "SUBMITTED" && !record.archivedAt &&
         archiveTimestamp(record.reportDate, record.area.project.timezone, now)) {
-      await ReportArchiveService.process({ id: record.id }, now);
+      const archivedNow = await ReportArchiveService.process(
+        { id: record.id },
+        now,
+        record.area.project.timezone,
+      );
+      if (archivedNow) {
+        return hydrateReportDetail({ ...record, archivedAt: now });
+      }
       const archived = await ReportRepository.findReportDetailById(reportId);
       if (!archived) throw new ResponseError("RESOURCE_NOT_FOUND");
       return hydrateReportDetail(archived);

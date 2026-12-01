@@ -20,6 +20,10 @@ function extractBearerToken(req: Request): string {
 export class AuthMiddleware {
   /** Memverifikasi JWT access token pada header Authorization dan mengisi req.user. */
   static async authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+    if (req.user && req.authProfile && req.authSessionHash) {
+      next();
+      return;
+    }
     const token = extractBearerToken(req);
     const payload = verifyAccessToken(token);
     const sessionUser = await AuthService.getAccessSession(payload.sid);

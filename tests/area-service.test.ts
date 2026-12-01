@@ -47,6 +47,8 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
     status: "BERJALAN" as const,
     timezone: "Asia/Makassar",
     routineHolidays: [0],
+    archivedAt: null,
+    siteManagerId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     areas: [],
@@ -65,7 +67,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   };
 
   it("[AC-05.1 / BR-08, BR-13] Owner/Admin berhasil membuat area baru dengan supervisor aktif awal", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(mockProject);
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
     vi.spyOn(UserRepository, "findById").mockResolvedValue(mockSupervisorUser);
 
@@ -112,7 +114,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[BR-13 / CONFLICT] Menolak jika kode area sudah digunakan dalam project yang sama (409)", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(mockProject);
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(true);
 
     await expect(
@@ -129,7 +131,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[Validation] Menolak jika supervisor awal tidak ditemukan atau tidak aktif", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(mockProject);
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
     vi.spyOn(UserRepository, "findById").mockResolvedValue(null);
 
@@ -251,7 +253,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[BR-03] Supervisor hanya mendapatkan daftar area yang ditugaskan kepadanya", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(mockProject);
     const findManySpy = vi
       .spyOn(AreaRepository, "findManyByProjectId")
       .mockResolvedValue([
@@ -281,7 +283,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
       jobTitle: adminActor.jobTitle,
     });
 
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(mockProject);
     vi.spyOn(AreaRepository, "findManyByProjectId").mockResolvedValue([]);
 
     const areasRes = await invokeApp<ApiEnvelope<unknown[]>>(app, {

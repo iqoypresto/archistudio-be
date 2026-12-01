@@ -19,17 +19,21 @@ export class DrawingService {
     projectId: string,
     query: ListDrawingsQuery,
   ): Promise<DrawingItem[]> {
-    await ProjectService.assertCanAccessProject(
-      actor,
-      projectId,
-      "Anda hanya dapat melihat Drawing pada project yang ditugaskan kepada Anda.",
-    );
     const includeArchived = actor.role === "OWNER" && Boolean(query.includeArchived);
-    const records = await DrawingRepository.findManyByProject({
-      projectId,
-      includeArchived,
-    });
-    return records.map(formatDrawingItem);
+    const [accessRes, recordsRes] = await Promise.allSettled([
+      ProjectService.assertCanAccessProject(
+        actor,
+        projectId,
+        "Anda hanya dapat melihat Drawing pada project yang ditugaskan kepada Anda.",
+      ),
+      DrawingRepository.findManyByProject({
+        projectId,
+        includeArchived,
+      }),
+    ]);
+    if (accessRes.status === "rejected") throw accessRes.reason;
+    if (recordsRes.status === "rejected") throw recordsRes.reason;
+    return recordsRes.value.map(formatDrawingItem);
   }
 
   /** Menyimpan Drawing baru oleh OWNER (US-18, AC-18.1, BR-32, BR-33). */

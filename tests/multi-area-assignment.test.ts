@@ -43,6 +43,8 @@ const baseProject = {
   status: ProjectStatus.BERJALAN,
   timezone: "Asia/Makassar",
   routineHolidays: [0],
+  archivedAt: null,
+  siteManagerId: null,
   createdAt: now,
   updatedAt: now,
   areas: [],
@@ -121,7 +123,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
   });
 
   it("[AC-24.2 / BR-03, BR-09] SUPERVISOR ditolak 403 AREA_SCOPE_FORBIDDEN pada project tanpa area aktif", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(baseProject);
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(baseProject);
     vi.spyOn(AreaRepository, "findManyByProjectId").mockResolvedValue([]);
 
     await expect(AreaService.getAreasByProject(supervisorActor, "proj-1")).rejects.toMatchObject({
@@ -173,7 +175,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
   });
 
   it("[BR-12 / BR-39] Menolak 422 PROJECT_ALREADY_COMPLETED saat mutasi area/penugasan pada project selesai atau arsip", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({ ...baseProject, status: ProjectStatus.SELESAI });
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue({ ...baseProject, status: ProjectStatus.SELESAI });
     await expect(
       AreaService.createArea(ownerActor, "proj-1", {
         code: "C",

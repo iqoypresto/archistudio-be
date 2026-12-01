@@ -27,20 +27,23 @@ export class CommsService {
     query: ListCommsQuery,
   ): Promise<CommsEntryItem[]> {
     assertCommsRoleAccess(actor);
-    await ProjectService.assertCanAccessProject(
-      actor,
-      projectId,
-      "Anda hanya dapat mengakses Comms pada project yang ditugaskan kepada Anda.",
-    );
-
-    const records = await CommsRepository.findManyByProject({
-      projectId,
-      dateFrom: query.dateFrom ? parseDateOnlyUtc(query.dateFrom) : undefined,
-      dateTo: query.dateTo ? parseDateOnlyUtc(query.dateTo) : undefined,
-      direction: query.direction,
-      search: query.search,
-    });
-    return records.map(formatCommsEntry);
+    const [accessRes, recordsRes] = await Promise.allSettled([
+      ProjectService.assertCanAccessProject(
+        actor,
+        projectId,
+        "Anda hanya dapat mengakses Comms pada project yang ditugaskan kepada Anda.",
+      ),
+      CommsRepository.findManyByProject({
+        projectId,
+        dateFrom: query.dateFrom ? parseDateOnlyUtc(query.dateFrom) : undefined,
+        dateTo: query.dateTo ? parseDateOnlyUtc(query.dateTo) : undefined,
+        direction: query.direction,
+        search: query.search,
+      }),
+    ]);
+    if (accessRes.status === "rejected") throw accessRes.reason;
+    if (recordsRes.status === "rejected") throw recordsRes.reason;
+    return recordsRes.value.map(formatCommsEntry);
   }
 
   /** Membuat catatan Comms baru oleh OWNER atau ADMIN pada project yang dapat diakses. */
@@ -81,11 +84,6 @@ export class CommsService {
     if (!existing || existing.project.deletedAt != null) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Catatan Comms tidak ditemukan.");
     }
-    await ProjectService.assertCanAccessProject(
-      actor,
-      existing.projectId,
-      "Anda hanya dapat mengubah Comms pada project yang ditugaskan kepada Anda.",
-    );
     assertCommsProjectMutable(existing.project);
     if (dto.attachment?.storedFileId && dto.attachment.storedFileId !== existing.attachmentStoredFileId) {
       await CommsService.assertAttachment(existing.projectId, dto.attachment.storedFileId, actor.id);

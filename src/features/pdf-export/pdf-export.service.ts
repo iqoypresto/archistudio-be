@@ -6,17 +6,18 @@ import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
-import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
+import type { PdfAreaReportData, PdfDocumentData, PdfPhotoItem } from "./pdf-export.type.js";
 
 type AreaWithReports = NonNullable<Awaited<ReturnType<typeof fetchProjectAndAreas>>>["areas"][number];
 
-
-async function mapAreaReport(area: AreaWithReports): Promise<PdfAreaReportData> {
+function mapAreaReport(area: AreaWithReports, photosByFileId: Map<string, PdfPhotoItem>): PdfAreaReportData {
   const report = area.reports[0];
   if (!report) {
     return { areaCode: area.code, areaName: area.name, hasReport: false, photos: [] };
   }
-  const photos = await mapPdfPhotos(report.photos);
+  const photos = report.photos
+    .map((photo) => photosByFileId.get(photo.storedFile.id))
+    .filter((item): item is PdfPhotoItem => item !== undefined);
   return {
     areaCode: area.code,
     areaName: area.name,
@@ -71,14 +72,11 @@ export class PdfExportService {
     }
 
     const exportAreas = project.areas.filter((area) => requiredAreas.some((required) => required.id === area.id));
-    assertPdfPhotoBudget(exportAreas.flatMap((area) => area.reports.flatMap((report) =>
-      report.photos.map((photo) => photo.storedFile),
-    )));
-
-    const areasData: PdfAreaReportData[] = [];
-    for (const a of exportAreas) {
-      areasData.push(await mapAreaReport(a));
-    }
+    const allPhotos = exportAreas.flatMap((area) => area.reports[0]?.photos ?? []);
+    assertPdfPhotoBudget(allPhotos.map((photo) => photo.storedFile));
+    const downloadedPhotos = await mapPdfPhotos(allPhotos);
+    const photosByFileId = new Map(downloadedPhotos.map((item) => [item.storedFileId, item]));
+    const areasData = exportAreas.map((area) => mapAreaReport(area, photosByFileId));
 
     const docData: PdfDocumentData = {
       projectCode: project.code,

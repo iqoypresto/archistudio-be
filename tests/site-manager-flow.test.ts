@@ -119,11 +119,15 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
   });
 
   it("Comms attachment dapat dibuat OWNER/ADMIN; role field hanya membaca", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
-      id: PROJ_ID, code: "VLA01", name: "Villa", location: "Bali", clientName: "Klien",
-      startDate: now, endDate: null, status: ProjectStatus.BERJALAN, timezone: "Asia/Jakarta",
-      routineHolidays: [0], siteManagerId: SM_ID, completedAt: null, archivedAt: null,
-      createdAt: now, updatedAt: now, areas: [],
+    vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue({
+      id: PROJ_ID,
+      code: "VLA01",
+      startDate: now,
+      endDate: null,
+      status: ProjectStatus.BERJALAN,
+      timezone: "Asia/Jakarta",
+      siteManagerId: SM_ID,
+      archivedAt: null,
     });
     vi.spyOn(UploadRepository, "projectAcceptsFiles").mockResolvedValue(true);
     vi.spyOn(driveUploadAdapter, "createDriveUploadSession").mockResolvedValue("https://www.googleapis.com/upload/drive/v3/files?upload_id=session-1");

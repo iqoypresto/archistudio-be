@@ -61,13 +61,16 @@ export class PaymentService {
     query: GetPaymentRecordsQuery,
   ): Promise<PaymentRecordItem[]> {
     assertOwnerPaymentAccess(actor);
-    const person = await PaymentRepository.findPersonById(personId);
-    if (!person) {
+    const [personRes, recordsRes] = await Promise.allSettled([
+      PaymentRepository.findPersonById(personId),
+      PaymentRepository.findRecordsByPersonId(personId, query.status),
+    ]);
+    if (personRes.status === "rejected") throw personRes.reason;
+    if (!personRes.value) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Data penerima pembayaran tidak ditemukan.");
     }
-
-    const records = await PaymentRepository.findRecordsByPersonId(personId, query.status);
-    return records.map(formatPaymentRecord);
+    if (recordsRes.status === "rejected") throw recordsRes.reason;
+    return recordsRes.value.map(formatPaymentRecord);
   }
 
   /** Menambahkan catatan pembayaran baru untuk penerima terpilih (US-17, AC-17.1, BR-36). */
