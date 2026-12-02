@@ -27,11 +27,17 @@ const userSelect = Prisma.validator<Prisma.UserSelect>()({
           },
         },
       },
-      managedProjects: {
+      siteManagerAssigns: {
         where: {
-          deletedAt: null,
-          archivedAt: null,
-          status: { not: ProjectStatus.SELESAI },
+          endDate: null,
+          area: {
+            deletedAt: null,
+            project: {
+              deletedAt: null,
+              archivedAt: null,
+              status: { not: ProjectStatus.SELESAI },
+            },
+          },
         },
       },
     },
@@ -45,7 +51,7 @@ function mapUserRow(row: RawUserRow): UserListItem {
   return {
     ...rest,
     activeAreaCount: _count.supervisorAssigns,
-    managedProjectCount: _count.managedProjects,
+    managedProjectCount: _count.siteManagerAssigns,
   };
 }
 

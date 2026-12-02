@@ -79,7 +79,7 @@ export const AppErrors = {
   },
   EXPENSE_EXPORT_TOO_LARGE: {
     code: "EXPENSE_EXPORT_TOO_LARGE",
-    status: StatusCodes.REQUEST_ENTITY_TOO_LARGE,
+    status: StatusCodes.REQUEST_TOO_LONG,
     message: "Ekspor melebihi 5.000 baris. Pilih periode yang lebih pendek.",
   },
   ASSIGNMENT_ENDED: {

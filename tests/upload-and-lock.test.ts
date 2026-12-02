@@ -2,14 +2,12 @@ import { ReportStatus, Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { ReportLockRepository } from "../src/features/report/report-lock.repository.js";
-import { ReportLockService } from "../src/features/report/report-lock.service.js";
 import { ReportUploadSessionService } from "../src/features/report/report-upload-session.service.js";
 import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { FileRepository } from "../src/features/upload/file.repository.js";
 import { UploadRepository } from "../src/features/upload/upload.repository.js";
 import { UploadSessionRepository } from "../src/features/upload/upload-session.repository.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import { ResponseError } from "../src/utils/errors/response-error.util.js";
 import * as driveSessionCrypto from "../src/utils/storage/drive-session.crypto.js";
 import * as driveUploadAdapter from "../src/utils/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
@@ -60,6 +58,7 @@ function mockArea(supervisorId: string, endDate: Date | null = null) {
         endDate,
       },
     ],
+    siteManagerAssignments: [],
   });
 }
 
@@ -114,6 +113,7 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
           area: {
             project: { id: PROJECT_ID },
             assignments: [{ supervisorId: "sup-lain", startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null }],
+            siteManagerAssignments: [],
           },
         },
       },
@@ -239,7 +239,7 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
     expect(siteManagerRes.status).toBe(201);
   });
 
-  it("menghitung kunci bertahap urut terlama, melewati libur rutin, dan melempar 423 (AC-10.1, BR-11, BR-20)", async () => {
+  it("menghitung pendingDates area melewati libur rutin tanpa mengunci tanggal (Paket A, BR-11)", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-16T04:00:00.000Z"));
     vi.spyOn(ReportLockRepository, "findActiveAssignmentsForSupervisor").mockResolvedValue([
@@ -264,20 +264,15 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
           reports: [
             { id: "rep-1", reportDate: new Date("2026-11-12T00:00:00.000Z"), status: ReportStatus.SUBMITTED, supervisorId: "sup-1" },
           ],
-          unlocks: [],
         },
       },
     ]);
     const res = await invokeApp<
-      ApiEnvelope<Array<{ pendingDates: string[]; nextRequiredDate: string; isTodayLocked: boolean }>>
+      ApiEnvelope<Array<{ pendingDates: string[]; todayDate: string }>>
     >(app, { method: "GET", path: "/api/v1/reports/my-areas-status", headers: supHeader("sup-1") });
     expect(res.status).toBe(200);
     const areaStatus = res.body.data?.[0];
     expect(areaStatus?.pendingDates).toEqual(["2026-11-13", "2026-11-14", "2026-11-16"]);
-    expect(areaStatus?.nextRequiredDate).toBe("2026-11-13");
-    expect(areaStatus?.isTodayLocked).toBe(true);
-    expect(() =>
-      ReportLockService.assertDateUnlocked(areaStatus?.pendingDates ?? [], "2026-11-16"),
-    ).toThrowError(ResponseError);
+    expect(areaStatus?.todayDate).toBe("2026-11-16");
   });
 });

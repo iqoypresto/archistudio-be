@@ -46,7 +46,6 @@ function mapAssignmentToAreaTaskStatus(
     assignmentStartDate: toDateStr(record.startDate),
     assignmentEndDate: record.endDate ? toDateStr(record.endDate) : null,
     pendingDates: schedule.pendingDates,
-    overdueDates: schedule.pendingDates.filter((date) => date < todayDate),
     todayDate,
     isTodayRestDay: isRestDay(todayDate, project.routineHolidays),
     isTodaySubmitted: submittedDates.includes(todayDate),

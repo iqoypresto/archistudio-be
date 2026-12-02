@@ -23,6 +23,10 @@ export class StoredFileService {
   }
 
   private static isLinked(file: Awaited<ReturnType<typeof StoredFileRepository.findById>>): boolean {
-    return Boolean(file?.reportPhoto || file?.paymentRecord || file?.drawing || file?.projectDocument || file?.commsEntry);
+    return Boolean(
+      file?.reportPhoto || file?.paymentRecord || file?.drawing ||
+      file?.projectDocument || file?.commsEntry ||
+      file?.siteManagerReportPhoto || file?.expenseProof,
+    );
   }
 }

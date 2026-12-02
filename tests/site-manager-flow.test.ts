@@ -47,23 +47,7 @@ const authHeader = (actor: AuthenticatedUser) => ({
 describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("[BR-41 / D-01, K-03] Project validasi siteManagerId aktif berperan SITE_MANAGER", async () => {
-    vi.spyOn(ProjectRepository, "findByCode").mockResolvedValue(false);
-    vi.spyOn(UserRepository, "findById").mockResolvedValue({
-      id: SM_ID, name: "Salah Role", username: "sup", phone: "08123", role: Role.SUPERVISOR,
-      jobTitle: "Supervisor", isActive: true, createdAt: now, updatedAt: now,
-    });
-
-    await expect(
-      ProjectService.createProject(ownerActor, {
-        code: "PRJ01", name: "Proyek 1", location: "Jakarta", clientName: "Klien",
-        startDate: "2026-11-24", status: ProjectStatus.PERSIAPAN, timezone: "Asia/Jakarta",
-        routineHolidays: [0], siteManagerId: SM_ID,
-      }),
-    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", statusCode: 422 });
-  });
-
-  it("[K-01] AreaAssignment menerima SITE_MANAGER aktif; SITE_MANAGER dilarang melakukan plotting", async () => {
+  it("[Paket A] AreaAssignment menolak SITE_MANAGER sebagai Supervisor & SITE_MANAGER dilarang melakukan plotting", async () => {
     vi.spyOn(AreaRepository, "findById").mockResolvedValue({
       id: "area-1", projectId: PROJ_ID, code: "A", name: "Area A", createdAt: now, updatedAt: now,
       activeAssignment: null,
@@ -73,15 +57,12 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
       id: SM_ID, name: "Budi SM", username: "sm1", phone: "081234", role: Role.SITE_MANAGER,
       jobTitle: "Site Manager", isActive: true, createdAt: now, updatedAt: now,
     });
-    vi.spyOn(AreaRepository, "replaceSupervisorAssignment").mockResolvedValue({
-      id: "asg-sm", supervisorId: SM_ID, startDate: now, endDate: null,
-      supervisor: { id: SM_ID, name: "Budi SM", username: "sm1", phone: "081234", jobTitle: "Site Manager" },
-    });
 
-    const assigned = await AreaService.assignSupervisor(ownerActor, "area-1", {
-      supervisorId: SM_ID, effectiveStartDate: "2026-11-24",
-    });
-    expect(assigned.supervisorId).toBe(SM_ID);
+    await expect(
+      AreaService.assignSupervisor(ownerActor, "area-1", {
+        supervisorId: SM_ID, effectiveStartDate: "2026-11-24",
+      }),
+    ).rejects.toMatchObject({ code: "SUPERVISOR_NOT_ACTIVE", statusCode: 400 });
 
     await expect(
       AreaService.assignSupervisor(smActor, "area-1", {
@@ -90,39 +71,32 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
     ).rejects.toMatchObject({ code: "FORBIDDEN", statusCode: 403 });
   });
 
-  it("[BR-03 / BR-41 / K-01] SITE_MANAGER mengikuti scope laporan Supervisor: area penugasan dan laporan sendiri", () => {
-    const projectOnlyReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
-    projectOnlyReport.area.project.siteManagerId = SM_ID;
-    expect(() => assertCanReadReport(projectOnlyReport, smActor)).toThrowError();
+  it("[Paket A] SITE_MANAGER mengikuti scope area via siteManagerAssignments", () => {
+    const unassignedReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
+    expect(() => assertCanReadReport(unassignedReport, smActor)).toThrowError();
 
     const assignedReport = makeReportRecord({ status: ReportStatus.SUBMITTED });
-    assignedReport.area.assignments.push({
-      supervisorId: SM_ID,
+    assignedReport.area.siteManagerAssignments.push({
+      siteManagerId: SM_ID,
       startDate: new Date("2026-11-16T00:00:00.000Z"),
       endDate: null,
     });
     expect(() => assertCanReadReport(assignedReport, smActor)).not.toThrow();
 
-    const ownWhere = buildReportsWhere(
-      { page: 1, pageSize: 10, sortBy: "reportDate", sortOrder: "desc", scope: "own" },
+    const smWhere = buildReportsWhere(
+      { page: 1, pageSize: 10, sortBy: "reportDate", sortOrder: "desc" },
       smActor,
     );
-    const teamWhere = buildReportsWhere(
-      { page: 1, pageSize: 10, sortBy: "reportDate", sortOrder: "desc", scope: "team" },
-      smActor,
-    );
-    expect(ownWhere.supervisorId).toBe(SM_ID);
-    expect(ownWhere).toMatchObject({
-      area: { assignments: { some: { supervisorId: SM_ID } } },
+    expect(smWhere).toMatchObject({
+      area: { siteManagerAssignments: { some: { siteManagerId: SM_ID } } },
     });
-    expect(teamWhere).toEqual(ownWhere);
   });
 
   it("Comms attachment dapat dibuat OWNER/ADMIN; role field hanya membaca", async () => {
     vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
       id: PROJ_ID, code: "VLA01", name: "Villa", location: "Bali", clientName: "Klien",
       startDate: now, endDate: null, status: ProjectStatus.BERJALAN, timezone: "Asia/Jakarta",
-      routineHolidays: [0], siteManagerId: SM_ID, completedAt: null, archivedAt: null,
+      routineHolidays: [0], completedAt: null, archivedAt: null,
       createdAt: now, updatedAt: now, areas: [],
     });
     vi.spyOn(UploadRepository, "projectAcceptsFiles").mockResolvedValue(true);

@@ -17,7 +17,7 @@ CREATE TABLE "site_manager_assignments" (
   CONSTRAINT "site_manager_assignments_assigned_by_id_fkey" FOREIGN KEY ("assigned_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX "site_manager_assignments_area_id_start_date_end_date_idx" ON "site_manager_assignments"("area_id", "start_date", "end_date");
-CREATE INDEX "site_manager_assignments_site_manager_id_start_date_end_date_idx" ON "site_manager_assignments"("site_manager_id", "start_date", "end_date");
+CREATE INDEX "idx_sm_assignments_manager_dates" ON "site_manager_assignments"("site_manager_id", "start_date", "end_date");
 CREATE UNIQUE INDEX "uq_active_area_site_manager_assignment" ON "site_manager_assignments"("area_id") WHERE "end_date" IS NULL;
 
 CREATE UNIQUE INDEX "uq_active_supervisor_assignment" ON "area_assignments"("supervisor_id") WHERE "end_date" IS NULL;

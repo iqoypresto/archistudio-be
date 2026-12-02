@@ -1,65 +1,29 @@
-import { ProjectStatus, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { ReportUnlockService } from "../src/features/report/report-unlock.service.js";
-import { ReportUnlockRepository } from "../src/features/report/report-unlock.repository.js";
+import { app } from "../src/app.js";
+import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-type AreaLockData = NonNullable<
-  Awaited<ReturnType<typeof ReportUnlockRepository.findAreaLockData>>
->;
-type UnlockRecord = Awaited<ReturnType<typeof ReportUnlockRepository.createUnlock>>;
+vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
 
-const areaLockData: AreaLockData = {
-  id: "area-1",
-  project: {
-    startDate: new Date("2026-11-01T00:00:00.000Z"),
-    endDate: null,
-    status: ProjectStatus.BERJALAN,
-    archivedAt: null,
-    timezone: "Asia/Jakarta",
-    routineHolidays: [0],
-  },
-  assignments: [{ startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null }],
-  reports: [],
-  unlocks: [],
-};
+describe("Penghapusan Endpoint Kunci & Unlock Laporan Harian (Paket A)", () => {
+  it("endpoint lama POST /api/v1/areas/:id/unlock tidak lagi tersedia (404)", async () => {
+    const token = signAccessToken({
+      sid: "a".repeat(64),
+      sub: "owner-1",
+      role: Role.OWNER,
+      username: "owner",
+      name: "Owner",
+      jobTitle: "Owner",
+    });
 
-const unlockRecord: UnlockRecord = {
-  id: "unlock-1",
-  areaId: "area-1",
-  unlockedThroughDate: new Date("2026-11-18T00:00:00.000Z"),
-  reason: "Dispensasi kendala cuaca ekstrem di lapangan",
-  createdAt: new Date("2026-11-19T10:00:00.000Z"),
-  unlockedBy: {
-    id: "owner-1",
-    name: "Budi Santoso",
-    role: Role.OWNER,
-  },
-};
+    const res = await invokeApp(app, {
+      method: "POST",
+      path: "/api/v1/areas/11111111-1111-4111-8111-111111111111/unlock",
+      headers: { Authorization: `Bearer ${token}` },
+      body: { unlockedThroughDate: "2026-11-18", reason: "Dispensasi" },
+    });
 
-describe("TASK-08 Backend Buka Kunci Area Tertunggak (BR-22)", () => {
-  it("[US-11 / BR-22] berhasil membuka kunci manual area dan mencatat alasan pembukaan", async () => {
-    vi.spyOn(ReportUnlockRepository, "findAreaLockData").mockResolvedValue(areaLockData);
-    vi.spyOn(ReportUnlockRepository, "createUnlock").mockResolvedValue(unlockRecord);
-
-    const result = await ReportUnlockService.unlockArea("area-1", "owner-1", {
-      unlockedThroughDate: "2026-11-18",
-      reason: "Dispensasi kendala cuaca ekstrem di lapangan",
-    }, new Date("2026-11-19T12:00:00.000Z"));
-
-    expect(result.id).toBe("unlock-1");
-    expect(result.unlockedThroughDate).toBe("2026-11-18");
-    expect(result.reason).toContain("cuaca ekstrem");
-    expect(result.unlockedBy.role).toBe(Role.OWNER);
-  });
-
-  it("[BR-22] menolak jika area tidak ditemukan", async () => {
-    vi.spyOn(ReportUnlockRepository, "findAreaLockData").mockResolvedValue(null);
-
-    await expect(
-      ReportUnlockService.unlockArea("area-none", "owner-1", {
-        unlockedThroughDate: "2026-11-05",
-        reason: "Alasan sembarang",
-      }),
-    ).rejects.toThrow("Data tidak ditemukan");
+    expect(res.status).toBe(404);
   });
 });

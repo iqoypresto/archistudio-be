@@ -106,7 +106,6 @@ export function makeReportRecord(overrides?: {
         startDate: new Date("2026-11-16T00:00:00.000Z"),
         endDate: null,
         routineHolidays: [0],
-        siteManagerId: null as string | null,
         deletedAt: null,
       },
       assignments: [
@@ -116,7 +115,11 @@ export function makeReportRecord(overrides?: {
           endDate: null,
         },
       ],
-      unlocks: [],
+      siteManagerAssignments: [] as Array<{
+        siteManagerId: string;
+        startDate: Date;
+        endDate: Date | null;
+      }>,
       reports: (overrides?.submittedDates ?? []).map((d) => ({ reportDate: d })),
     },
     supervisor: {
@@ -127,5 +130,11 @@ export function makeReportRecord(overrides?: {
     },
     photos,
     revisions: [],
+    revisionRequests: [] as Array<{
+      id: string;
+      reason: string;
+      createdAt: Date;
+      requestedBy: { id: string; name: string; role: Role };
+    }>,
   };
 }

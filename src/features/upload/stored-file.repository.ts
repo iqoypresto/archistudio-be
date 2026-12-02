@@ -16,6 +16,8 @@ export class StoredFileRepository {
         reportPhoto: { select: { id: true } }, paymentRecord: { select: { id: true } },
         drawing: { select: { id: true } }, projectDocument: { select: { id: true } },
         commsEntry: { select: { id: true } },
+        siteManagerReportPhoto: { select: { id: true } },
+        expenseProof: { select: { id: true } },
       },
     });
   }

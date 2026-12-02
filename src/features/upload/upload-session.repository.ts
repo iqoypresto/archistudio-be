@@ -132,8 +132,14 @@ export class UploadSessionRepository {
       reportPhoto: { select: { id: true } }, paymentRecord: { select: { id: true } },
       drawing: { select: { id: true } }, projectDocument: { select: { id: true } },
       commsEntry: { select: { id: true } },
+      siteManagerReportPhoto: { select: { id: true } },
+      expenseProof: { select: { id: true } },
     } });
-    return Boolean(file?.reportPhoto || file?.paymentRecord || file?.drawing || file?.projectDocument || file?.commsEntry);
+    return Boolean(
+      file?.reportPhoto || file?.paymentRecord || file?.drawing ||
+      file?.projectDocument || file?.commsEntry ||
+      file?.siteManagerReportPhoto || file?.expenseProof,
+    );
   }
 
   static markDeleted(storedFileId: string) {

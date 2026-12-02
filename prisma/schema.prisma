@@ -107,6 +107,11 @@ enum PaymentStatus {
   UNPAID
 }
 
+enum AgentPaymentEntryStatus {
+  ACTIVE
+  VOIDED
+}
+
 enum ProjectDocumentType {
   QUOTATION
   BAST
@@ -148,6 +153,11 @@ model User {
   expenseRevisionRequests ExpenseRevisionRequest[] @relation("ExpenseRevisionRequester")
   paymentRecords       PaymentRecord[]
   paymentIdempotencyRecords PaymentIdempotencyRecord[]
+  createdAgentContracts AgentContract[] @relation("AgentContractCreator")
+  createdAgentPayments  AgentPayment[]  @relation("AgentPaymentCreator")
+  voidedAgentPayments   AgentPayment[]  @relation("AgentPaymentVoider")
+  agentPaymentIdempotencyRecords AgentPaymentIdempotencyRecord[]
+  agentOwnerNotes       AgentOwnerNote[] @relation("AgentOwnerNotes")
   createdCommsEntries  CommsEntry[]          @relation("CommsCreatedBy")
   updatedCommsEntries  CommsEntry[]          @relation("CommsUpdatedBy")
   @@index([role, isActive])
@@ -243,13 +253,13 @@ model SiteManagerAssignment {
   startDate     DateTime  @map("start_date") @db.Date
   endDate       DateTime? @map("end_date") @db.Date
   assignedById  String    @map("assigned_by_id")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   area          Area      @relation(fields: [areaId], references: [id])
   siteManager   User      @relation("SiteManagerAssignments", fields: [siteManagerId], references: [id])
   assignedBy    User      @relation("SiteManagerAssignedBy", fields: [assignedById], references: [id])
   @@index([areaId, startDate, endDate])
-  @@index([siteManagerId, startDate, endDate])
+  @@index([siteManagerId, startDate, endDate], map: "idx_sm_assignments_manager_dates")
   @@map("site_manager_assignments")
 }
 
@@ -371,6 +381,9 @@ model DailyReport {
   @@index([reportDate, status])
   @@index([status, archivedAt, reportDate])
   @@index([archivedAt, reportDate])
+  @@index([reportDate(sort: Desc), id(sort: Desc)], map: "idx_daily_reports_date_id_desc")
+  @@index([areaId, reportDate(sort: Desc), id(sort: Desc)], map: "idx_daily_reports_area_date_id_desc")
+  @@index([supervisorId, reportDate(sort: Desc), id(sort: Desc)], map: "idx_daily_reports_supervisor_date_id_desc")
   @@map("daily_reports")
 }
 
@@ -432,6 +445,7 @@ model StoredFile {
   commsEntry              CommsEntry?
   siteManagerReportPhoto  SiteManagerReportPhoto?
   expenseProof            Expense?
+  agentPayment            AgentPayment?
 
   @@index([purpose, targetType, targetId, status])
   @@index([uploadedById, createdAt])
@@ -516,7 +530,9 @@ model ExternalPayee {
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
-  payments PaymentRecord[]
+  payments        PaymentRecord[]
+  agentContract   AgentContract?
+  agentOwnerNotes AgentOwnerNote[]
 
   @@index([type, name])
   @@map("external_payees")
@@ -549,12 +565,82 @@ model PaymentIdempotencyRecord {
   idempotencyKey  String   @map("idempotency_key") @db.VarChar(128)
   requestHash     String   @map("request_hash") @db.Char(64)
   paymentRecordId String   @unique @map("payment_record_id")
-  createdAt       DateTime @default(now()) @map("created_at")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   actor           User          @relation(fields: [actorId], references: [id])
   paymentRecord   PaymentRecord @relation(fields: [paymentRecordId], references: [id])
   @@id([actorId, idempotencyKey])
   @@index([createdAt])
   @@map("payment_idempotency_records")
+}
+
+model AgentContract {
+  id             String         @id @default(uuid())
+  payeeId        String         @unique @map("payee_id")
+  contractAmount BigInt         @map("contract_amount")
+  createdById    String         @map("created_by_id")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payee     ExternalPayee  @relation(fields: [payeeId], references: [id])
+  createdBy User           @relation("AgentContractCreator", fields: [createdById], references: [id])
+  payments  AgentPayment[]
+
+  @@map("agent_contracts")
+}
+
+model AgentPayment {
+  id                String                  @id @default(uuid())
+  contractId        String                  @map("contract_id")
+  amount            BigInt
+  paidAt            DateTime                @map("paid_at") @db.Date
+  note              String?                 @db.VarChar(500)
+  proofStoredFileId String                  @unique @map("proof_stored_file_id")
+  status            AgentPaymentEntryStatus @default(ACTIVE)
+  voidReason        String?                 @map("void_reason") @db.VarChar(500)
+  voidedAt          DateTime?               @map("voided_at") @db.Timestamptz(3)
+  voidedById        String?                 @map("voided_by_id")
+  createdById       String                  @map("created_by_id")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  contract          AgentContract                  @relation(fields: [contractId], references: [id])
+  proofFile         StoredFile                     @relation(fields: [proofStoredFileId], references: [id])
+  createdBy         User                           @relation("AgentPaymentCreator", fields: [createdById], references: [id])
+  voidedBy          User?                          @relation("AgentPaymentVoider", fields: [voidedById], references: [id])
+  idempotencyRecord AgentPaymentIdempotencyRecord?
+
+  @@index([contractId, paidAt(sort: Desc), id(sort: Desc)])
+  @@map("agent_payments")
+}
+
+model AgentPaymentIdempotencyRecord {
+  actorId        String   @map("actor_id")
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  requestHash    String   @map("request_hash") @db.Char(64)
+  agentPaymentId String   @unique @map("agent_payment_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor        User         @relation(fields: [actorId], references: [id])
+  agentPayment AgentPayment @relation(fields: [agentPaymentId], references: [id])
+
+  @@id([actorId, idempotencyKey])
+  @@index([createdAt])
+  @@map("agent_payment_idempotency_records")
+}
+
+model AgentOwnerNote {
+  id        String   @id @default(uuid())
+  payeeId   String   @map("payee_id")
+  ownerId   String   @map("owner_id")
+  content   String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payee ExternalPayee @relation(fields: [payeeId], references: [id])
+  owner User          @relation("AgentOwnerNotes", fields: [ownerId], references: [id])
+
+  @@index([ownerId, payeeId, createdAt(sort: Desc)])
+  @@map("agent_owner_notes")
 }
 
 model Drawing {
