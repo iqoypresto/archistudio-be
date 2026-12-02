@@ -10,6 +10,7 @@ export class FileRepository {
           reportDate: true,
           area: { select: {
             assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
+            siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } },
             project: { select: { id: true } },
           } },
         } } } },

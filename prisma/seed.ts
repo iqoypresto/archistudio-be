@@ -3,11 +3,14 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   CommsDirection,
-  PaymentStatus,
   PayeeType,
+  PaymentStatus,
   Prisma,
   ProjectStatus,
   Role,
+  StoragePurpose,
+  StorageTargetType,
+  StoredFileStatus,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/configs/prisma-client.config.js";
@@ -30,6 +33,7 @@ const accounts = [
   { username: "client_manager", name: "Demo Klien - Site Manager", phone: "081199900003", role: Role.SITE_MANAGER, jobTitle: "Site Manager" },
   { username: "client_supervisor", name: "Demo Klien - Supervisor A", phone: "081199900004", role: Role.SUPERVISOR, jobTitle: "Supervisor" },
   { username: "client_supervisor2", name: "Demo Klien - Supervisor B", phone: "081199900005", role: Role.SUPERVISOR, jobTitle: "Supervisor" },
+  { username: "client_supervisor3", name: "Demo Klien - Supervisor C", phone: "081199900006", role: Role.SUPERVISOR, jobTitle: "Supervisor" },
 ] as const;
 
 function dateOffset(date: Date, days: number): Date {
@@ -139,10 +143,37 @@ async function createAccounts(db: Db, passwordHash: string): Promise<Map<string,
   return users;
 }
 
-async function createArea(db: Db, projectId: string, code: string, name: string, supervisorId: string, ownerId: string, startDate: Date, endDate?: Date) {
-  const area = await db.area.create({ data: { projectId, code, name } });
+async function createAreaWithAssignments(
+  db: Db,
+  input: {
+    projectId: string;
+    code: string;
+    name: string;
+    supervisorId: string;
+    siteManagerId: string;
+    ownerId: string;
+    startDate: Date;
+    endDate?: Date;
+  },
+) {
+  const area = await db.area.create({ data: { projectId: input.projectId, code: input.code, name: input.name } });
   await db.areaAssignment.create({
-    data: { areaId: area.id, supervisorId, assignedById: ownerId, startDate, endDate: endDate ?? null },
+    data: {
+      areaId: area.id,
+      supervisorId: input.supervisorId,
+      assignedById: input.ownerId,
+      startDate: input.startDate,
+      endDate: input.endDate ?? null,
+    },
+  });
+  await db.siteManagerAssignment.create({
+    data: {
+      areaId: area.id,
+      siteManagerId: input.siteManagerId,
+      assignedById: input.ownerId,
+      startDate: input.startDate,
+      endDate: input.endDate ?? null,
+    },
   });
 }
 
@@ -153,21 +184,29 @@ async function createProjects(db: Db, users: Map<string, string>, reportDate: Da
     data: {
       code: "CLIENT26", name: "Demo Klien - Renovasi Kantor", location: "Jakarta Selatan",
       clientName: "Klien Demo", startDate: reportDate, status: ProjectStatus.BERJALAN,
-      timezone: "Asia/Jakarta", routineHolidays: [0], siteManagerId: managerId,
+      timezone: "Asia/Jakarta", routineHolidays: [0],
     },
   });
-  await createArea(db, active.id, "A", "Area Struktur", idOf(users, "client_supervisor"), ownerId, reportDate);
-  await createArea(db, active.id, "B", "Area Interior", managerId, ownerId, reportDate);
-  await createArea(db, active.id, "C", "Area Finishing", idOf(users, "client_supervisor2"), ownerId, reportDate);
+  await createAreaWithAssignments(db, {
+    projectId: active.id, code: "A", name: "Area Struktur",
+    supervisorId: idOf(users, "client_supervisor"), siteManagerId: managerId, ownerId, startDate: reportDate,
+  });
+  await createAreaWithAssignments(db, {
+    projectId: active.id, code: "B", name: "Area Finishing",
+    supervisorId: idOf(users, "client_supervisor2"), siteManagerId: managerId, ownerId, startDate: reportDate,
+  });
 
-  const overdue = await db.project.create({
+  const lateProject = await db.project.create({
     data: {
-      code: "CLIENT26-LATE", name: "Demo Klien - Proyek Tertunggak", location: "Jakarta Barat",
+      code: "CLIENT26-LATE", name: "Demo Klien - Proyek Berjalan B", location: "Jakarta Barat",
       clientName: "Klien Demo", startDate: oldDate, status: ProjectStatus.BERJALAN,
-      timezone: "Asia/Jakarta", routineHolidays: [0], siteManagerId: managerId,
+      timezone: "Asia/Jakarta", routineHolidays: [0],
     },
   });
-  await createArea(db, overdue.id, "A", "Area Tertunggak", idOf(users, "client_supervisor2"), ownerId, oldDate);
+  await createAreaWithAssignments(db, {
+    projectId: lateProject.id, code: "A", name: "Area Interior",
+    supervisorId: idOf(users, "client_supervisor3"), siteManagerId: managerId, ownerId, startDate: oldDate,
+  });
 
   const archiveStart = dateOffset(reportDate, -61);
   const archived = await db.project.create({
@@ -178,23 +217,104 @@ async function createProjects(db: Db, users: Map<string, string>, reportDate: Da
       timezone: "Asia/Jakarta", routineHolidays: [0],
     },
   });
-  await createArea(db, archived.id, "A", "Area Selesai", idOf(users, "client_supervisor"), ownerId, archiveStart, oldDate);
+  await createAreaWithAssignments(db, {
+    projectId: archived.id, code: "A", name: "Area Selesai",
+    supervisorId: idOf(users, "client_supervisor"), siteManagerId: managerId, ownerId,
+    startDate: archiveStart, endDate: oldDate,
+  });
   return active.id;
 }
 
+async function createSeedProofFile(db: Db, payeeId: string, ownerId: string, fileName: string, uploadedAt: Date) {
+  return db.storedFile.create({
+    data: {
+      driveFileId: null,
+      driveFolderId: "seed-fixture",
+      purpose: StoragePurpose.PAYMENT_PROOF,
+      targetType: StorageTargetType.PAYEE,
+      targetId: payeeId,
+      fileName,
+      mimeType: "image/jpeg",
+      sizeBytes: 120_000,
+      status: StoredFileStatus.READY,
+      uploadedById: ownerId,
+      uploadedAt,
+    },
+  });
+}
+
 async function createPayments(db: Db, ownerId: string, reportDate: Date, oldDate: Date) {
-  const freelance = await db.externalPayee.create({ data: { type: PayeeType.FREELANCE, name: "Demo Klien - Teknisi Freelance" } });
-  const agent = await db.externalPayee.create({ data: { type: PayeeType.AGENT, name: "Demo Klien - Agen Material" } });
+  const freelance = await db.externalPayee.create({
+    data: { type: PayeeType.FREELANCE, name: "Demo Klien - Teknisi Freelance", phone: "081200000101" },
+  });
   await db.paymentRecord.create({
     data: {
       payeeId: freelance.id, status: PaymentStatus.UNPAID, amount: new Prisma.Decimal("1250000.00"),
       recordDate: oldDate, dueDate: dateOffset(reportDate, -4), createdById: ownerId,
     },
   });
-  await db.paymentRecord.create({
+
+  // 1. Agent Belum Dibayar
+  const agentUnpaid = await db.externalPayee.create({
+    data: { type: PayeeType.AGENT, name: "Demo Klien - Agen Belum Dibayar", phone: "081200001001" },
+  });
+  await db.agentContract.create({
+    data: { payeeId: agentUnpaid.id, contractAmount: 15_000_000n, createdById: ownerId },
+  });
+
+  // 2. Agent Sebagian Dibayar + Catatan Pribadi Owner
+  const agentPartial = await db.externalPayee.create({
+    data: { type: PayeeType.AGENT, name: "Demo Klien - Agen Cicilan", phone: "081200001002" },
+  });
+  const partialContract = await db.agentContract.create({
+    data: { payeeId: agentPartial.id, contractAmount: 20_000_000n, createdById: ownerId },
+  });
+  const proofPartial = await createSeedProofFile(db, agentPartial.id, ownerId, "bukti-termin-1.jpg", dateOffset(reportDate, -3));
+  await db.agentPayment.create({
     data: {
-      payeeId: agent.id, status: PaymentStatus.PAID, amount: new Prisma.Decimal("2750000.00"),
-      recordDate: dateOffset(reportDate, -2), createdById: ownerId,
+      contractId: partialContract.id,
+      amount: 8_000_000n,
+      paidAt: dateOffset(reportDate, -3),
+      note: "Termin 1 (40%)",
+      proofStoredFileId: proofPartial.id,
+      createdById: ownerId,
+    },
+  });
+  await db.agentOwnerNote.create({
+    data: {
+      payeeId: agentPartial.id,
+      ownerId,
+      content: "Pelunasan sisa dijadwalkan setelah serah terima tahap 2.",
+    },
+  });
+
+  // 3. Agent Lunas (2 cicilan)
+  const agentPaid = await db.externalPayee.create({
+    data: { type: PayeeType.AGENT, name: "Demo Klien - Agen Lunas", phone: "081200001003" },
+  });
+  const paidContract = await db.agentContract.create({
+    data: { payeeId: agentPaid.id, contractAmount: 10_000_000n, createdById: ownerId },
+  });
+  const proofPaid1 = await createSeedProofFile(db, agentPaid.id, ownerId, "bukti-lunas-1.jpg", dateOffset(reportDate, -5));
+  const proofPaid2 = await createSeedProofFile(db, agentPaid.id, ownerId, "bukti-lunas-2.jpg", dateOffset(reportDate, -1));
+  await db.agentPayment.create({
+    data: {
+      contractId: paidContract.id,
+      amount: 4_000_000n,
+      paidAt: dateOffset(reportDate, -5),
+      note: "DP awal",
+      proofStoredFileId: proofPaid1.id,
+      createdById: ownerId,
+    },
+  });
+  await db.agentPayment.create({
+    data: {
+      contractId: paidContract.id,
+      amount: 6_000_000n,
+      paidAt: dateOffset(reportDate, -1),
+      note: "Pelunasan",
+      proofStoredFileId: proofPaid2.id,
+      createdById: ownerId,
     },
   });
 }
@@ -222,7 +342,7 @@ function appTableNames(): string[] {
 
 async function resetAndSeed(passwordHash: string, reportDate: Date, oldDate: Date): Promise<void> {
   const tableNames = appTableNames();
-  if (!tableNames.includes("users") || !tableNames.includes("stored_files") || tableNames.length < 20) {
+  if (!tableNames.includes("users") || !tableNames.includes("stored_files") || tableNames.length < 24) {
     throw new Error("Daftar tabel aplikasi tidak sesuai skema Prisma; reset dibatalkan.");
   }
   const quotedTables = tableNames.map((name) => `"${name.replaceAll('"', '""')}"`).join(", ");
@@ -242,8 +362,8 @@ async function main() {
   await resetAndSeed(passwordHash, reportDate, oldDate);
   databaseResetComplete = true;
   const deletedFiles = await cleanupDriveFiles(pendingFiles);
-  process.stdout.write(`Reset seed selesai untuk tanggal ${reportDateString}: 5 akun, 3 proyek, 5 area, 2 penerima pembayaran, 2 pembayaran, 2 Comms.\n`);
-  process.stdout.write(`File Drive lama dibersihkan: ${deletedFiles}. Laporan dan file demo baru diisi lewat aplikasi.\n`);
+  process.stdout.write(`Reset seed selesai untuk tanggal ${reportDateString}: 6 akun, 3 proyek, 4 area, 1 freelance, 3 agent (Belum Dibayar/Cicilan/Lunas), 2 Comms.\n`);
+  process.stdout.write(`File Drive lama dibersihkan: ${deletedFiles}.\n`);
   process.stdout.write(`Akun: ${accounts.map((account) => account.username).join(", ")}\n`);
   process.stdout.write("Password dari CLIENT_DEMO_PASSWORD; nilai tidak dicetak.\n");
 }

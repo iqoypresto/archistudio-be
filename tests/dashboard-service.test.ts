@@ -48,7 +48,6 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
             supervisorId: "spv-1",
           },
         ],
-        unlocks: [],
       },
     ]);
 
@@ -63,11 +62,9 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
     const area = result.areas[0]!;
     expect(area.areaCode).toBe("A");
     expect(area.status).toBe("BELUM_LAPOR");
-    expect(area.isOverdueMoreThan3Days).toBe(true);
-    expect(area.overdueBusinessDaysCount).toBeGreaterThanOrEqual(4);
   });
 
-  it("[Wave 1A] area tanpa pengawas aktif dan area di luar jadwal tidak dihitung tertunggak", async () => {
+  it("[Wave 1A] area tanpa pengawas aktif dan area di luar jadwal dipetakan sesuai status", async () => {
     vi.spyOn(DashboardRepository, "countActiveProjects").mockResolvedValue(1);
     vi.spyOn(DashboardRepository, "findActiveAreasWithDetails").mockResolvedValue([
       {
@@ -86,7 +83,6 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
         },
         assignments: [],
         reports: [],
-        unlocks: [],
       },
       {
         id: "area-future",
@@ -117,11 +113,10 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
           },
         ],
         reports: [],
-        unlocks: [],
       },
     ]);
     const overviewSpy = vi.spyOn(DashboardRepository, "getSystemOverview").mockResolvedValue({
-      projects: { running: 1, preparing: 2, completed: 3, archivedManual: 1, withoutSiteManager: 1 },
+      projects: { running: 1, preparing: 2, completed: 3, archivedManual: 1, areasWithoutSiteManager: 1 },
       team: {
         totalActive: 5,
         inactiveCount: 1,
@@ -151,11 +146,8 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
     expect(overviewSpy).toHaveBeenCalledWith(true, expect.any(Date));
     expect(result.systemOverview?.projects.preparing).toBe(2);
     expect(result.systemOverview?.payments?.overdueUnpaidCount).toBe(1);
-    expect(result.metrics.areasOverdueMoreThan3Days).toBe(0);
     expect(result.areas[0]?.status).toBe("BELUM_DITUGASKAN");
-    expect(result.areas[0]?.isOverdueMoreThan3Days).toBe(false);
     expect(result.areas[1]?.status).toBe("DI_LUAR_JADWAL");
-    expect(result.areas[1]?.isOverdueMoreThan3Days).toBe(false);
   });
 
   it("[BR-21] mengagregasi rekap ketepatan waktu & rasio keterlambatan per pengawas", async () => {
