@@ -50,10 +50,11 @@ function buildHeader(data: PdfDocumentData): Content[] {
 
 function buildDetails(area: PdfAreaReportData): Content[] {
   if (!area.hasReport) return [box([[{ text: "Belum ada laporan harian pada tanggal ini.", italics: true }]])];
+  const statusLabel = `${area.isLate ? "Terlambat (> 17:00 WIB)" : "Tepat Waktu"}${area.isRevised ? " · Direvisi" : ""}`;
   const metadata = box([[
     field("NOMOR LAPORAN", area.reportNumber ?? "-"),
-    field("STATUS PENGIRIMAN", area.isLate ? "Terlambat (> 17:00)" : "Tepat Waktu"),
-  ]], ["*", 155]);
+    field("STATUS PENGIRIMAN", statusLabel),
+  ]], ["*", 175]);
   if (area.reportType === "NO_WORK") return [metadata, box([
     [{ text: "HARI TANPA PEKERJAAN", bold: true, fillColor: "#F4F4F5" }],
     [field("ALASAN", area.noWorkReason ?? "-")],

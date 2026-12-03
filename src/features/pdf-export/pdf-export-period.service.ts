@@ -1,5 +1,4 @@
 import { addDaysToDateString, parseDateOnlyUtc } from "../../helpers/date.helper.js";
-import { ReportArchiveService } from "../report/report-archive.service.js";
 import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
 import { fetchProjectPeriod, fetchProjectPeriodSummary } from "./pdf-export.repository.js";
@@ -37,7 +36,6 @@ async function rangeItem(area: PeriodArea, date: string): Promise<PeriodReportIt
 export class PdfExportPeriodService {
   static async monthlySummary(projectId: string, month: string) {
     const { from, to } = monthBounds(month);
-    await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
     const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
     return {
@@ -49,7 +47,6 @@ export class PdfExportPeriodService {
 
   static async monthly(projectId: string, month: string) {
     const { from, to } = monthBounds(month);
-    await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
     const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
     const pdf = await loadPdfMake();
@@ -60,7 +57,6 @@ export class PdfExportPeriodService {
   static async dailyRange(projectId: string, from: string, to: string) {
     const rangeDays = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
     if (rangeDays > 7) throw new ResponseError("DATE_RANGE_TOO_LONG");
-    await ReportArchiveService.process({ area: { projectId }, reportDate: { gte: parseDateOnlyUtc(from), lte: parseDateOnlyUtc(to) } });
     const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
     const reports = requiredDates(project, from, to).flatMap(({ report }) =>

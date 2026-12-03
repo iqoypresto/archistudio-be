@@ -15,6 +15,7 @@ export class FileRepository {
           } },
         } } } },
         paymentRecord: { select: { id: true } },
+        agentPayment: { select: { id: true } },
         drawing: { select: { projectId: true } },
         projectDocument: { select: { id: true } },
         commsEntry: { select: { projectId: true } },
