@@ -20,6 +20,7 @@ export class OfficeReportService {
     const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(query.page, query.pageSize);
     const [rows, totalItems] = await OfficeReportRepository.findPaginated({
       where,
+      query,
       skip,
       take,
       orderBy,

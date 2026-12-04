@@ -1,4 +1,4 @@
-import { Prisma, ReportStatus, Role } from "@prisma/client";
+import { Prisma, ReportStatus, RevisionRequestStatus, Role } from "@prisma/client";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
@@ -36,6 +36,14 @@ export function buildOfficeReportsWhere(query: OfficeReportListQuery): Prisma.Da
       ...(query.dateFrom ? { gte: parseDateOnlyUtc(query.dateFrom) } : {}),
       ...(query.dateTo ? { lte: parseDateOnlyUtc(query.dateTo) } : {}),
     };
+  }
+
+  if (query.statusFilter === "REVISION_REQUESTED") {
+    where.revisionRequests = { some: { status: RevisionRequestStatus.OPEN } };
+  } else if (query.statusFilter === "LATE") {
+    where.isLate = true;
+  } else if (query.statusFilter === "ON_TIME") {
+    where.isLate = false;
   }
 
   if (query.search) {

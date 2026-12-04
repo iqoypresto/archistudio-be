@@ -1,5 +1,11 @@
 import { ExpenseCategory, Prisma, StoragePurpose, StorageTargetType, StoredFileStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
+import {
+  buildExpensePrismaWhere,
+  buildSiteManagerExpenseWhereSql,
+  type ExpenseFindManyFilter,
+  type SiteManagerExpenseFilter,
+} from "./expense-sql.helper.js";
 
 const expenseSelect = {
   id: true, projectId: true, areaId: true, supervisorId: true, category: true,
@@ -24,13 +30,12 @@ export class ExpenseRepository {
     });
   }
   static findById(id: string) { return prisma.expense.findUnique({ where: { id }, select: { ...expenseSelect, revisions: { orderBy: { revisionNo: "desc" }, take: 10, select: { revisionNo: true, editedBy: { select: { id: true, name: true, role: true } }, createdAt: true } } } }); }
-  static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; managerId?: string }, skip: number, take: number) {
-    const filter = {
-      projectId: where.projectId, areaId: where.areaId, supervisorId: where.supervisorId,
-      expenseDate: where.dateFrom || where.dateTo ? { gte: where.dateFrom, lte: where.dateTo } : undefined,
-      area: where.managerId ? { siteManagerAssignments: { some: { siteManagerId: where.managerId } } } : undefined,
-    };
-    return Promise.all([prisma.expense.findMany({ where: filter, select: expenseSelect, skip, take, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }), prisma.expense.count({ where: filter })]);
+  static findMany(where: ExpenseFindManyFilter, skip: number, take: number) {
+    const filter = buildExpensePrismaWhere(where);
+    return Promise.all([
+      prisma.expense.findMany({ where: filter, select: expenseSelect, skip, take, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }),
+      prisma.expense.count({ where: filter }),
+    ]);
   }
   static async weeklySummary(projectId: string, supervisorId: string | undefined, managerId: string | undefined, start: Date, end: Date) {
     const where = { projectId, supervisorId, expenseDate: { gte: start, lte: end }, area: managerId ? { siteManagerAssignments: { some: { siteManagerId: managerId } } } : undefined };
@@ -74,16 +79,17 @@ export class ExpenseRepository {
     });
   }
 
-  static async findManyForSiteManager(input: { managerId: string; projectId?: string; areaId?: string; dateFrom?: Date; dateTo?: Date }, skip: number, take: number) {
-    const conditions = [Prisma.sql`e.supervisor_id IS NOT NULL`, Prisma.sql`EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = e.area_id AND sma.site_manager_id = ${input.managerId} AND sma.start_date <= e.expense_date AND (sma.end_date IS NULL OR sma.end_date >= e.expense_date))`];
-    if (input.projectId) conditions.push(Prisma.sql`e.project_id = ${input.projectId}`);
-    if (input.areaId) conditions.push(Prisma.sql`e.area_id = ${input.areaId}`);
-    if (input.dateFrom) conditions.push(Prisma.sql`e.expense_date >= ${input.dateFrom}`);
-    if (input.dateTo) conditions.push(Prisma.sql`e.expense_date <= ${input.dateTo}`);
-    const where = Prisma.join(conditions, " AND ");
+  static async findManyForSiteManager(input: SiteManagerExpenseFilter, skip: number, take: number) {
+    const where = buildSiteManagerExpenseWhereSql(input);
+    const fromClause = Prisma.sql`
+      FROM expenses e
+      JOIN areas a ON a.id = e.area_id
+      JOIN projects p ON p.id = e.project_id
+      JOIN users u ON u.id = e.supervisor_id
+    `;
     const [ids, countRows] = await Promise.all([
-      prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT e.id FROM expenses e WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC OFFSET ${skip} LIMIT ${take}`),
-      prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`SELECT COUNT(*)::bigint AS total FROM expenses e WHERE ${where}`),
+      prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT e.id ${fromClause} WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC OFFSET ${skip} LIMIT ${take}`),
+      prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`SELECT COUNT(*)::bigint AS total ${fromClause} WHERE ${where}`),
     ]);
     if (!ids.length) return [[], Number(countRows[0]?.total ?? 0)] as const;
     const records = await prisma.expense.findMany({ where: { id: { in: ids.map((item) => item.id) } }, select: expenseSelect });

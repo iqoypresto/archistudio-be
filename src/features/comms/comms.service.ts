@@ -1,4 +1,5 @@
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
+import { PaginationHelper } from "../../helpers/pagination.helper.js";
 import type { AuthenticatedUser } from "../../types/express.d.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { ProjectService } from "../project/project.service.js";
@@ -14,33 +15,69 @@ import {
 import { CommsRepository } from "./comms.repository.js";
 import type {
   CommsEntryItem,
+  CommsFindFilter,
   CreateCommsDTO,
   ListCommsQuery,
+  PaginatedCommsResult,
   UpdateCommsDTO,
 } from "./comms.type.js";
 
+const COMMS_DEFAULT_PAGE = 1;
+const COMMS_DEFAULT_PAGE_SIZE = 20;
+
 export class CommsService {
-  /** Mengambil daftar catatan Comms In/Out project sesuai scope role (US-20, BR-35, D-06, K-02). */
+  /** Mengambil daftar catatan Comms utuh tanpa pagination (kompatibel /field/*). */
   static async listEntries(
     actor: AuthenticatedUser,
     projectId: string,
     query: ListCommsQuery,
   ): Promise<CommsEntryItem[]> {
+    await CommsService.assertListAccess(actor, projectId);
+    const records = await CommsRepository.findManyByProject(CommsService.buildFindFilter(projectId, query));
+    return records.map(formatCommsEntry);
+  }
+
+  /** Mengambil daftar catatan Comms berpaginasi saat page/pageSize dikirim (CR-01 Office). */
+  static async listEntriesPaginated(
+    actor: AuthenticatedUser,
+    projectId: string,
+    query: ListCommsQuery,
+  ): Promise<PaginatedCommsResult> {
+    await CommsService.assertListAccess(actor, projectId);
+    const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(
+      query.page ?? COMMS_DEFAULT_PAGE,
+      query.pageSize ?? COMMS_DEFAULT_PAGE_SIZE,
+    );
+    const [records, totalItems] = await CommsRepository.findPaginatedByProject({
+      ...CommsService.buildFindFilter(projectId, query),
+      skip,
+      take,
+    });
+    return {
+      items: records.map(formatCommsEntry),
+      meta: PaginationHelper.buildMeta(page, pageSize, totalItems),
+    };
+  }
+
+  private static async assertListAccess(actor: AuthenticatedUser, projectId: string): Promise<void> {
     assertCommsRoleAccess(actor);
     await ProjectService.assertCanAccessProject(
       actor,
       projectId,
       "Anda hanya dapat mengakses Comms pada project yang ditugaskan kepada Anda.",
     );
+  }
 
-    const records = await CommsRepository.findManyByProject({
+  private static buildFindFilter(projectId: string, query: ListCommsQuery): CommsFindFilter {
+    return {
       projectId,
       dateFrom: query.dateFrom ? parseDateOnlyUtc(query.dateFrom) : undefined,
       dateTo: query.dateTo ? parseDateOnlyUtc(query.dateTo) : undefined,
       direction: query.direction,
       search: query.search,
-    });
-    return records.map(formatCommsEntry);
+      hasAttachment: query.hasAttachment,
+      sortOrder: query.sortOrder,
+    };
   }
 
   /** Membuat catatan Comms baru oleh OWNER atau ADMIN pada project yang dapat diakses. */

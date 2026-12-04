@@ -18,7 +18,7 @@ export class SiteManagerReportController {
 
   static async list(req: Request, res: Response): Promise<void> {
     const query = validate(SiteManagerReportValidation.QUERY.list, req.query);
-    const result = await SiteManagerReportService.list(actor(req), query.page, query.pageSize);
+    const result = await SiteManagerReportService.list(actor(req), query);
     ResponseHelper.paginated(res, "Riwayat laporan Site Manager berhasil diambil.", result.data, result.meta);
   }
 

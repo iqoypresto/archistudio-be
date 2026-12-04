@@ -6,38 +6,60 @@ import {
   type RawCommsEntry,
   type RawCommsWithProject,
 } from "./comms.helper.js";
+import type { CommsFindFilter } from "./comms.type.js";
+
+export function buildCommsWhere(params: CommsFindFilter): Prisma.CommsEntryWhereInput {
+  return {
+    projectId: params.projectId,
+    ...(params.direction && { direction: params.direction }),
+    ...((params.dateFrom || params.dateTo) && {
+      entryDate: {
+        ...(params.dateFrom && { gte: params.dateFrom }),
+        ...(params.dateTo && { lte: params.dateTo }),
+      },
+    }),
+    ...(params.hasAttachment === true && { attachmentStoredFileId: { not: null } }),
+    ...(params.hasAttachment === false && { attachmentStoredFileId: null }),
+    ...(params.search && {
+      OR: [
+        { subject: { contains: params.search, mode: "insensitive" } },
+        { note: { contains: params.search, mode: "insensitive" } },
+      ],
+    }),
+  };
+}
+
+export function buildCommsOrderBy(
+  sortOrder: "asc" | "desc" = "desc",
+): Prisma.CommsEntryOrderByWithRelationInput[] {
+  return [{ entryDate: sortOrder }, { createdAt: sortOrder }, { id: sortOrder }];
+}
 
 export class CommsRepository {
-  /** Mengambil daftar catatan Comms dalam satu project dengan filter tanggal/arah (US-20, BR-35). */
-  static async findManyByProject(params: {
-    projectId: string;
-    dateFrom?: Date;
-    dateTo?: Date;
-    direction?: CommsDirection;
-    search?: string;
-  }): Promise<RawCommsEntry[]> {
-    const where: Prisma.CommsEntryWhereInput = {
-      projectId: params.projectId,
-      ...(params.direction && { direction: params.direction }),
-      ...((params.dateFrom || params.dateTo) && {
-        entryDate: {
-          ...(params.dateFrom && { gte: params.dateFrom }),
-          ...(params.dateTo && { lte: params.dateTo }),
-        },
-      }),
-      ...(params.search && {
-        OR: [
-          { subject: { contains: params.search, mode: "insensitive" } },
-          { note: { contains: params.search, mode: "insensitive" } },
-        ],
-      }),
-    };
-
+  /** Mengambil daftar catatan Comms utuh dalam satu project (mode non-paginasi, kompatibel /field/*). */
+  static async findManyByProject(params: CommsFindFilter): Promise<RawCommsEntry[]> {
     return prisma.commsEntry.findMany({
-      where,
+      where: buildCommsWhere(params),
       select: commsSelect,
-      orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
+      orderBy: buildCommsOrderBy(params.sortOrder),
     });
+  }
+
+  /** Mengambil daftar catatan Comms berpaginasi dalam satu project (CR-01 Office). */
+  static async findPaginatedByProject(
+    params: CommsFindFilter & { skip: number; take: number },
+  ): Promise<readonly [RawCommsEntry[], number]> {
+    const where = buildCommsWhere(params);
+    return Promise.all([
+      prisma.commsEntry.findMany({
+        where,
+        select: commsSelect,
+        orderBy: buildCommsOrderBy(params.sortOrder),
+        skip: params.skip,
+        take: params.take,
+      }),
+      prisma.commsEntry.count({ where }),
+    ]);
   }
 
   /** Mengambil satu catatan Comms beserta status project induk. */

@@ -1,9 +1,14 @@
 import { Prisma, Role, SiteManagerReportType } from "@prisma/client";
 import { addDaysToDateString, isPastCutoff, parseDateOnlyUtc, toBusinessDateString } from "../../helpers/date.helper.js";
+import { PaginationHelper } from "../../helpers/pagination.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { SiteManagerReportRepository } from "./site-manager-report.repository.js";
-import type { CreateUrgentSiteManagerReport, CreateWeeklySiteManagerReport } from "./site-manager-report.type.js";
+import type {
+  CreateUrgentSiteManagerReport,
+  CreateWeeklySiteManagerReport,
+  ListSiteManagerReportsQuery,
+} from "./site-manager-report.type.js";
 
 function assertManager(user: AuthenticatedUser): void {
   if (user.role !== Role.SITE_MANAGER) throw new ResponseError("FORBIDDEN");
@@ -76,10 +81,30 @@ export class SiteManagerReportService {
     return { ...report, photos: report.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })) };
   }
 
-  static async list(user: AuthenticatedUser, page: number, pageSize: number) {
+  static async list(user: AuthenticatedUser, query: ListSiteManagerReportsQuery) {
     const scope = readScope(user);
-    const [items, totalItems] = await SiteManagerReportRepository.findMany(scope, (page - 1) * pageSize, pageSize);
-    return { data: items.map((item) => ({ ...item, photos: item.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })) })), meta: { page, pageSize, totalItems, totalPages: Math.ceil(totalItems / pageSize), hasNextPage: page * pageSize < totalItems, hasPreviousPage: page > 1 } };
+    const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(query.page, query.pageSize);
+    const [items, totalItems] = await SiteManagerReportRepository.findMany(
+      {
+        userId: scope,
+        search: query.search,
+        projectId: query.projectId,
+        areaId: query.areaId,
+        type: query.type,
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+        sortOrder: query.sortOrder,
+      },
+      skip,
+      take,
+    );
+    return {
+      data: items.map((item) => ({
+        ...item,
+        photos: item.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })),
+      })),
+      meta: PaginationHelper.buildMeta(page, pageSize, totalItems),
+    };
   }
 
   private static async create(user: AuthenticatedUser, id: string, areaId: string, type: SiteManagerReportType, weekDate: string | null, blocks: { type: "paragraph" | "bullet"; text: string }[], photos: { storedFileId: string; caption: string; position: number }[]) {

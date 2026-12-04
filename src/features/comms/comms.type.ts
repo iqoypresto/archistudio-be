@@ -1,10 +1,26 @@
 import type { CommsDirection, Role } from "@prisma/client";
 import type { z } from "zod";
+import type { PaginationMeta } from "../../types/pagination.type.js";
 import type { CommsValidation } from "./comms.validation.js";
 
 export type ListCommsQuery = z.infer<typeof CommsValidation.QUERY.list>;
 export type CreateCommsDTO = z.infer<typeof CommsValidation.BODY.create>;
 export type UpdateCommsDTO = z.infer<typeof CommsValidation.BODY.update>;
+
+export interface CommsFindFilter {
+  projectId: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+  direction?: CommsDirection;
+  search?: string;
+  hasAttachment?: boolean;
+  sortOrder?: "asc" | "desc";
+}
+
+export interface PaginatedCommsResult {
+  items: CommsEntryItem[];
+  meta: PaginationMeta;
+}
 
 export interface CommsAttachmentInput {
   storedFileId: string;

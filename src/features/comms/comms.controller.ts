@@ -7,11 +7,16 @@ import { CommsService } from "./comms.service.js";
 import { CommsValidation } from "./comms.validation.js";
 
 export class CommsController {
-  /** Mengambil daftar catatan Comms dalam project (US-20, BR-35). */
+  /** Mengambil daftar catatan Comms dalam project (dual-mode paginasi CR-01 / kompatibel /field/*). */
   static async listEntries(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const params = validate(CommsValidation.PARAMS.projectId, req.params);
     const query = validate(CommsValidation.QUERY.list, req.query);
+    if (query.page !== undefined || query.pageSize !== undefined) {
+      const result = await CommsService.listEntriesPaginated(req.user, params.projectId, query);
+      ResponseHelper.paginated(res, COMMS_MESSAGES.LIST_FETCHED, result.items, result.meta);
+      return;
+    }
     const entries = await CommsService.listEntries(req.user, params.projectId, query);
     ResponseHelper.ok(res, COMMS_MESSAGES.LIST_FETCHED, entries);
   }

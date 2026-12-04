@@ -2,6 +2,16 @@ import { CommsDirection } from "@prisma/client";
 import { z } from "zod";
 
 const commsDateSchema = z.iso.date("Tanggal harus berupa tanggal kalender YYYY-MM-DD.");
+const commsSearchSchema = z
+  .string()
+  .trim()
+  .max(100, "Pencarian maksimal 100 karakter.")
+  .optional()
+  .transform((value) => (value ? value : undefined));
+const commsHasAttachmentSchema = z
+  .enum(["true", "false"])
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === "true"));
 
 const commsAttachmentSchema = z.object({
   storedFileId: z.string().uuid("Referensi lampiran tidak valid."),
@@ -23,7 +33,11 @@ export class CommsValidation {
         dateFrom: commsDateSchema.optional(),
         dateTo: commsDateSchema.optional(),
         direction: z.nativeEnum(CommsDirection).optional(),
-        search: z.string().trim().optional(),
+        search: commsSearchSchema,
+        page: z.coerce.number().int().min(1).optional(),
+        pageSize: z.coerce.number().int().min(1).max(100).optional(),
+        sortOrder: z.enum(["desc", "asc"]).default("desc"),
+        hasAttachment: commsHasAttachmentSchema,
       })
       .refine(
         (data) => !(data.dateFrom && data.dateTo) || data.dateTo >= data.dateFrom,
