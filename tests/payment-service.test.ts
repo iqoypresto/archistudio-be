@@ -12,6 +12,9 @@ import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/utils/rate-limit/rate-limit.repository.js", () => ({
+  consumeRateLimitBucket: vi.fn().mockResolvedValue({ hits: 1, resetAt: new Date(Date.now() + 3_600_000) }),
+}));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -112,8 +115,8 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     expect(listRes.body.data?.[0]?.summary.nearestDueDate).toBe("2026-11-10");
   });
 
-  it("[AC-17.1 / BR-36] OWNER membuat & mengubah catatan pembayaran serta menyediakan proofContentPath", async () => {
-    vi.spyOn(PaymentRepository, "findPersonById").mockResolvedValue({ id: PERSON_ID, type: PayeeType.AGENT });
+  it("[AC-17.1 / BR-36] OWNER membuat & mengubah catatan pembayaran Freelance serta menyediakan proofContentPath", async () => {
+    vi.spyOn(PaymentRepository, "findPersonById").mockResolvedValue({ id: PERSON_ID, type: PayeeType.FREELANCE });
     vi.spyOn(StoredFileService, "assertAttachable").mockResolvedValue();
     vi.spyOn(PaymentRepository, "findIdempotentRecord").mockResolvedValue(null);
     vi.spyOn(PaymentRepository, "createRecordIdempotently").mockImplementation(async (_data, _actorId, _key, requestHash) => ({

@@ -18,6 +18,7 @@ export class StoredFileRepository {
         commsEntry: { select: { id: true } },
         siteManagerReportPhoto: { select: { id: true } },
         expenseProof: { select: { id: true } },
+        agentPayment: { select: { id: true } },
       },
     });
   }

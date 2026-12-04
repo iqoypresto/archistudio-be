@@ -1,5 +1,4 @@
 import { fetchProjectAndAreas } from "./pdf-export.repository.js";
-import { ReportArchiveService } from "../report/report-archive.service.js";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { loadPdfMake } from "../../utils/pdf/pdfmake.loader.js";
@@ -46,7 +45,6 @@ export class PdfExportService {
     dateStr: string,
   ): Promise<{ filename: string; buffer: Buffer }> {
     const reportDateUtc = parseDateOnlyUtc(dateStr);
-    await ReportArchiveService.process({ area: { projectId, deletedAt: null, project: { deletedAt: null } }, reportDate: reportDateUtc });
     const project = await fetchProjectAndAreas(projectId, reportDateUtc);
     if (!project) throw new ResponseError("RESOURCE_NOT_FOUND");
     const requiredAreas = findMissingReportAreas({

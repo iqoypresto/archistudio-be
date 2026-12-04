@@ -98,7 +98,9 @@ export class FileService {
     if (file.reportPhoto) {
       return FileService.assertReportRead(file.reportPhoto.report, user);
     }
-    if (file.paymentRecord || file.projectDocument) return FileService.assertOwner(user.role);
+    if (file.paymentRecord || file.agentPayment || file.projectDocument) {
+      return FileService.assertOwner(user.role);
+    }
     if (file.drawing) {
       await ProjectService.assertCanAccessProject(user, file.drawing.projectId);
       return;

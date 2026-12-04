@@ -1,5 +1,6 @@
 import { DriveUploadSessionStatus, StoredFileStatus, UploadSessionPhotoStatus, UploadSessionStatus, type StoragePurpose, type StorageTargetType } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
+import { buildExpiredStoredFileWhere, DOMAIN_REFERENCE_SELECT, hasAnyDomainReference } from "./upload-session.helper.js";
 
 export interface CreateStoredUploadInput {
   driveFolderId: string;
@@ -19,26 +20,7 @@ export interface CreateStoredUploadInput {
 export class UploadSessionRepository {
   static async claimExpiredBatch(now: Date, limit: number) {
     const candidates = await prisma.storedFile.findMany({
-      where: {
-        AND: [
-          { OR: [
-            { status: StoredFileStatus.DELETE_PENDING },
-            { status: StoredFileStatus.UPLOADING, uploadSession: { is: { expiresAt: { lte: now } } } },
-            { status: StoredFileStatus.READY, uploadSession: { is: { expiresAt: { lte: now } } } },
-          ] },
-          { OR: [
-            { reportUploadSessionPhoto: null },
-            { reportUploadSessionPhoto: { is: { status: UploadSessionPhotoStatus.DELETED } } },
-          ] },
-        ],
-        reportPhoto: null,
-        paymentRecord: null,
-        drawing: null,
-        projectDocument: null,
-        commsEntry: null,
-        siteManagerReportPhoto: null,
-        expenseProof: null,
-      },
+      where: buildExpiredStoredFileWhere(now),
       take: limit,
       orderBy: { updatedAt: "asc" },
       include: { uploadSession: true },
@@ -128,18 +110,8 @@ export class UploadSessionRepository {
   }
 
   static async hasDomainReference(storedFileId: string): Promise<boolean> {
-    const file = await prisma.storedFile.findUnique({ where: { id: storedFileId }, select: {
-      reportPhoto: { select: { id: true } }, paymentRecord: { select: { id: true } },
-      drawing: { select: { id: true } }, projectDocument: { select: { id: true } },
-      commsEntry: { select: { id: true } },
-      siteManagerReportPhoto: { select: { id: true } },
-      expenseProof: { select: { id: true } },
-    } });
-    return Boolean(
-      file?.reportPhoto || file?.paymentRecord || file?.drawing ||
-      file?.projectDocument || file?.commsEntry ||
-      file?.siteManagerReportPhoto || file?.expenseProof,
-    );
+    const file = await prisma.storedFile.findUnique({ where: { id: storedFileId }, select: DOMAIN_REFERENCE_SELECT });
+    return hasAnyDomainReference(file);
   }
 
   static markDeleted(storedFileId: string) {
@@ -166,10 +138,14 @@ export class UploadSessionRepository {
             status: StoredFileStatus.UPLOADING,
             OR: [
               { reportUploadSessionPhoto: null },
-              { reportUploadSessionPhoto: { is: {
-                status: UploadSessionPhotoStatus.PENDING,
-                session: { is: { status: UploadSessionStatus.UPLOADING } },
-              } } },
+              {
+                reportUploadSessionPhoto: {
+                  is: {
+                    status: UploadSessionPhotoStatus.PENDING,
+                    session: { is: { status: UploadSessionStatus.UPLOADING } },
+                  },
+                },
+              },
             ],
           },
           data: { status: StoredFileStatus.READY, uploadedAt },
@@ -205,10 +181,7 @@ export class UploadSessionRepository {
         where: { storedFileId: session.storedFileId, status: UploadSessionPhotoStatus.PENDING },
         data: { status: UploadSessionPhotoStatus.DELETED },
       });
-      return tx.driveUploadSession.update({
-        where: { id },
-        data: { status: DriveUploadSessionStatus.CANCELLED },
-      });
+      return tx.driveUploadSession.update({ where: { id }, data: { status: DriveUploadSessionStatus.CANCELLED } });
     });
   }
 }

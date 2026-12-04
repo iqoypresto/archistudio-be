@@ -30,9 +30,12 @@ src/
 │   ├── project/       # Master project, zona waktu IANA, hari libur rutin
 │   ├── area/          # Master area per project & riwayat penugasan supervisor
 │   ├── upload/        # Sesi resumable Google Drive, registry StoredFile, dan akses konten
-│   ├── report/        # Laporan harian, draf, submit, paraf otomatis, kunci bertahap, revisi Owner, & buka kunci area
-│   ├── dashboard/     # Ringkasan KPI proyek, status area per tanggal, & rekap keterlambatan supervisor
-│   └── pdf-export/    # Ekspor PDF Laporan Harian A4 Template Opsi A on-demand
+│   ├── report/        # Laporan harian lapangan, submit, paraf otomatis, kunci bertahap, revisi Owner, & buka kunci area
+│   ├── office-report/ # Daftar tunggal laporan harian Office (read-only, 0 write-on-GET) & alias /archive
+│   ├── payment/       # Pembayaran Freelance global (Owner-only)
+│   ├── agent-payment/ # Kontrak & cicilan Pembayaran Agent khusus Owner (idempoten, void beralasan, catatan pribadi)
+│   ├── dashboard/     # Ringkasan KPI proyek, status area per tanggal, system overview, & rekap keterlambatan
+│   └── pdf-export/    # Ekspor PDF Laporan Harian proyek, periode, & PDF satu laporan (single-report-pdf)
 ├── helpers/           # Helper tanggal zona waktu (date.helper.ts) & response builder (response.helper.ts)
 ├── middlewares/       # AuthMiddleware (JWT + RBAC) & ErrorHandlerMiddleware
 ├── utils/             # Adapter OAuth/Google Drive, PDF, auth, dan katalog AppErrors
@@ -90,6 +93,7 @@ Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googl
 | `npm run build` | Melakukan kompilasi TypeScript ke folder `dist/`. |
 | `npm run start` | Menjalankan build produksi dari `dist/src/server.js`. |
 | `npm run typecheck` | Menjalankan pemeriksaan tipe TypeScript murni (`tsc --noEmit`). |
+| `npm run lint` | Menjalankan pemeriksaan ESLint pada `src/`, `tests/`, dan `prisma/`. |
 | `npm run test` | Menjalankan seluruh test suite unit & integrasi menggunakan Vitest. |
 | `npm run prisma:generate` | Menghasilkan TypeScript Prisma Client berdasarkan `prisma/schema.prisma`. |
 | `npm run prisma:migrate` | Menerapkan migrasi yang sudah ada tanpa reset schema (`prisma migrate deploy`), termasuk untuk Supabase bersama. |
@@ -113,3 +117,6 @@ Seluruh modul telah dilindungi oleh **11 test suites (49 test cases)**:
 - `report-unlock.test.ts`: Pembukaan kunci manual area tertunggak > 3 hari.
 - `pdf-export.test.ts`: Pembangunan layout Template Opsi A dan pembuatan file PDF.
 - `date-helper.test.ts`: Helper perhitungan cutoff zona waktu dan hari kerja wajib lapor.
+- `payment-service.test.ts`: Pembayaran Freelance global, proteksi RBAC Owner, dan isolasi dari tipe Agent.
+- `paket-b-office-reports-and-pdf.test.ts`: Daftar tunggal Office Reports (`0 write-on-GET`), alias `/archive` deprecated, dan export PDF 1 laporan (`GET /office/reports/:id/pdf`).
+- `paket-b-agent-payment.test.ts`: Kontrak Agent, kunci permanen nilai kontrak pasca-cicilan pertama, cicilan idempoten + anti-overpay, void beralasan, dan isolasi catatan pribadi Owner.

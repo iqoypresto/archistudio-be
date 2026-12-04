@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
-import { StoragePurpose, StorageTargetType } from "@prisma/client";
+import { PayeeType, StoragePurpose, StorageTargetType } from "@prisma/client";
 import type { AuthenticatedUser } from "../../types/express.d.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
 import { StoredFileService } from "../upload/stored-file.service.js";
@@ -40,12 +40,18 @@ export class PaymentService {
     return people.map((item) => formatPayeeItem(item));
   }
 
-  /** Menambahkan orang (Freelance/Agent) baru tanpa relasi project (US-17, BR-36). */
+  /** Menambahkan orang Freelance baru tanpa relasi project (US-17, BR-36). */
   static async createPerson(
     actor: AuthenticatedUser,
     dto: CreatePayeeDTO,
   ): Promise<PaymentPayeeItem> {
     assertOwnerPaymentAccess(actor);
+    if (dto.type === PayeeType.AGENT) {
+      throw new ResponseError(
+        "VALIDATION_ERROR",
+        "Gunakan modul Pembayaran Agent (/office/hr/agents) untuk mengelola kontrak Agent.",
+      );
+    }
     const created = await PaymentRepository.createPerson({
       type: dto.type,
       name: dto.name,
@@ -64,6 +70,12 @@ export class PaymentService {
     const person = await PaymentRepository.findPersonById(personId);
     if (!person) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Data penerima pembayaran tidak ditemukan.");
+    }
+    if (person.type === PayeeType.AGENT) {
+      throw new ResponseError(
+        "VALIDATION_ERROR",
+        "Pembayaran Agent dikelola melalui modul Pembayaran Agent (/office/hr/agents).",
+      );
     }
 
     const records = await PaymentRepository.findRecordsByPersonId(personId, query.status);
@@ -84,6 +96,12 @@ export class PaymentService {
     const person = await PaymentRepository.findPersonById(personId);
     if (!person) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Data penerima pembayaran tidak ditemukan.");
+    }
+    if (person.type === PayeeType.AGENT) {
+      throw new ResponseError(
+        "VALIDATION_ERROR",
+        "Pembayaran Agent dikelola melalui modul Pembayaran Agent (/office/hr/agents).",
+      );
     }
     if (dto.proof) await StoredFileService.assertAttachable({
       storedFileId: dto.proof.storedFileId, purpose: StoragePurpose.PAYMENT_PROOF,

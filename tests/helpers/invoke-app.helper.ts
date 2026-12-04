@@ -39,10 +39,15 @@ class MemorySocket extends Duplex {
     callback();
   }
 
+  extractRawBody(): Buffer {
+    const raw = Buffer.concat(this.chunks);
+    const delimiter = Buffer.from("\r\n\r\n");
+    const headerEnd = raw.indexOf(delimiter);
+    return headerEnd >= 0 ? raw.subarray(headerEnd + delimiter.length) : raw;
+  }
+
   extractBody(): string {
-    const raw = Buffer.concat(this.chunks).toString("utf8");
-    const headerEnd = raw.indexOf("\r\n\r\n");
-    return headerEnd >= 0 ? raw.slice(headerEnd + 4) : raw;
+    return this.extractRawBody().toString("utf8");
   }
 }
 
@@ -71,11 +76,18 @@ function buildIncomingRequest(options: InvokeAppOptions) {
   return { req, payload };
 }
 
+export interface InvokeAppResult<T = Record<string, unknown>> {
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  body: T;
+  rawBuffer: Buffer;
+}
+
 /** Menjalankan request ke pipeline Express di memori tanpa membuka soket TCP. */
 export function invokeApp<T = Record<string, unknown>>(
   app: Express,
   options: InvokeAppOptions,
-): Promise<{ status: number; body: T }> {
+): Promise<InvokeAppResult<T>> {
   vi.spyOn(AuthService, "getAccessSession").mockImplementation(async (sessionHash) => {
     const payload = authContext.getStore();
     if (!payload || payload.sid !== sessionHash) throw new ResponseError("AUTHENTICATION_REQUIRED");
@@ -95,8 +107,22 @@ export function invokeApp<T = Record<string, unknown>>(
     res.useChunkedEncodingByDefault = false;
     res.assignSocket(resSocket as unknown as Socket);
     res.on("finish", () => {
-      const rawBody = resSocket.extractBody();
-      resolve({ status: res.statusCode, body: (rawBody ? JSON.parse(rawBody) : {}) as T });
+      const rawBuffer = resSocket.extractRawBody();
+      const headers: Record<string, string | string[] | undefined> = Object.fromEntries(
+        Object.entries(res.getHeaders()).map(([key, value]) => [
+          key.toLowerCase(),
+          Array.isArray(value) ? value.map(String) : value === undefined ? undefined : String(value),
+        ]),
+      );
+      let body = {} as T;
+      if (rawBuffer.length > 0) {
+        try {
+          body = JSON.parse(rawBuffer.toString("utf8")) as T;
+        } catch {
+          body = {} as T;
+        }
+      }
+      resolve({ status: res.statusCode, headers, body, rawBuffer });
     });
     res.on("error", reject);
     (app as unknown as (r: IncomingMessage, s: ServerResponse) => void)(req, res);

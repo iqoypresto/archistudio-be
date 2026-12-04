@@ -27,6 +27,26 @@ export const AppErrors = {
     status: StatusCodes.CONFLICT,
     message: "Kunci idempotensi sudah dipakai untuk isi permintaan yang berbeda.",
   },
+  CONTRACT_AMOUNT_EXCEEDED: {
+    code: "CONTRACT_AMOUNT_EXCEEDED",
+    status: StatusCodes.CONFLICT,
+    message: "Nominal pembayaran melebihi sisa nilai kontrak Agent.",
+  },
+  AGENT_CONTRACT_LOCKED: {
+    code: "AGENT_CONTRACT_LOCKED",
+    status: StatusCodes.CONFLICT,
+    message: "Nilai kontrak Agent dikunci permanen setelah pembayaran pertama tercatat.",
+  },
+  AGENT_PAYMENT_ALREADY_VOIDED: {
+    code: "AGENT_PAYMENT_ALREADY_VOIDED",
+    status: StatusCodes.CONFLICT,
+    message: "Transaksi pembayaran Agent ini sudah dibatalkan sebelumnya.",
+  },
+  AGENT_PROOF_REQUIRED: {
+    code: "AGENT_PROOF_REQUIRED",
+    status: StatusCodes.BAD_REQUEST,
+    message: "Bukti transfer wajib dilampirkan untuk pembayaran Agent.",
+  },
   INVALID_CREDENTIALS: {
     code: "INVALID_CREDENTIALS",
     status: StatusCodes.UNAUTHORIZED,
