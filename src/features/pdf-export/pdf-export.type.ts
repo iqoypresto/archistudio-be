@@ -20,7 +20,6 @@ export interface PdfAreaReportData {
   noWorkReason?: string | null;
   locationText?: string | null;
   isLate?: boolean;
-  isRevised?: boolean;
   submittedAt?: string | null;
   signedByName?: string | null;
   signedByTitle?: string | null;

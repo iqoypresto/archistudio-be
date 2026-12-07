@@ -16,7 +16,5 @@ export class ExpenseValidation {
   };
   static readonly BODY = {
     create: common.extend({ expenseId: z.string().uuid() }),
-    reviseRequest: z.object({ reason: z.string().trim().min(1).max(1000) }),
-    revise: common.extend({ changeSummary: z.string().trim().min(1).max(1000) }),
   };
 }

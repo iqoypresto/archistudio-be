@@ -59,15 +59,3 @@ reportRouter.post(
   ReportController.submitNew,
 );
 
-reportRouter.patch(
-  "/:id/revise",
-  AuthMiddleware.authorizeRoles(Role.OWNER, Role.SUPERVISOR),
-  ReportController.reviseReport,
-);
-
-reportRouter.post(
-  "/:id/revision-requests",
-  AuthMiddleware.authorizeRoles(Role.SITE_MANAGER, Role.SUPERVISOR),
-  ReportController.requestRevision,
-);
-

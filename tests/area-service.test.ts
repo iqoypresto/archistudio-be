@@ -1,12 +1,12 @@
 import { Role } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { AreaRepository } from "../src/features/area/area.repository.js";
 import { AreaService } from "../src/features/area/area.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { UserRepository } from "../src/features/user/user.repository.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({
   prisma: {},
@@ -20,6 +20,12 @@ interface ApiEnvelope<T = Record<string, unknown>> {
 }
 
 describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockProjectAccessMeta();
+    vi.spyOn(AreaRepository, "findSupervisorAssignmentAt").mockResolvedValue(null);
+  });
+
   const adminActor = {
     id: "user-admin-1",
     role: Role.ADMIN,
@@ -65,7 +71,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   };
 
   it("[AC-05.1 / BR-08, BR-13] Owner/Admin berhasil membuat area baru dengan supervisor aktif awal", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
     vi.spyOn(UserRepository, "findById").mockResolvedValue(mockSupervisorUser);
 
@@ -112,7 +118,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[BR-13 / CONFLICT] Menolak jika kode area sudah digunakan dalam project yang sama (409)", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(true);
 
     await expect(
@@ -129,7 +135,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[Validation] Menolak jika supervisor awal tidak ditemukan atau tidak aktif", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
     vi.spyOn(UserRepository, "findById").mockResolvedValue(null);
 
@@ -251,7 +257,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   });
 
   it("[BR-03] Supervisor hanya mendapatkan daftar area yang ditugaskan kepadanya", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    mockProjectAccessMeta({ timezone: mockProject.timezone });
     const findManySpy = vi
       .spyOn(AreaRepository, "findManyByProjectId")
       .mockResolvedValue([
@@ -281,7 +287,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
       jobTitle: adminActor.jobTitle,
     });
 
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(mockProject);
+    mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findManyByProjectId").mockResolvedValue([]);
 
     const areasRes = await invokeApp<ApiEnvelope<unknown[]>>(app, {

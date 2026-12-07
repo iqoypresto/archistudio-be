@@ -30,7 +30,6 @@ async function mapAreaReport(area: AreaWithReports): Promise<PdfAreaReportData> 
     noWorkReason: report.noWorkReason,
     locationText: report.locationText,
     isLate: report.isLate,
-    isRevised: report.isRevised,
     submittedAt: report.submittedAt ? report.submittedAt.toISOString() : null,
     signedByName: report.signedByName,
     signedByTitle: report.signedByTitle,
