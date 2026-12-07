@@ -7,14 +7,12 @@ import type { ReportMutationData, ReportDetailRecord } from "./report.prisma.js"
 import type {
   DailyReportDetail,
   ListReportsQuery,
-  ReviseReportBody,
   SubmitNewBody,
 } from "./report.type.js";
 
 function escapeLikeSearchTerm(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
-
 /** Memastikan supervisor bertugas pada area dan tanggal target (BR-03, BR-10). */
 export function assertAssignmentOnDate(
   assignments: { supervisorId: string; startDate: Date; endDate: Date | null }[],
@@ -32,7 +30,7 @@ export function assertAssignmentOnDate(
   return matched;
 }
 
-export function extractMutationFields(body: SubmitNewBody | ReviseReportBody): ReportMutationData {
+export function extractMutationFields(body: SubmitNewBody): ReportMutationData {
   return {
     reportType: body.reportType,
     progressText: body.progressText,
@@ -120,21 +118,4 @@ export function assertCanReadReport(
     return reportDate >= start && (!end || reportDate <= end);
   });
   if (!assignedOnReportDate) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-}
-
-export function buildMergedCompletenessInput(
-  existing: ReportDetailRecord,
-  body: ReviseReportBody,
-) {
-  return {
-    reportType: body.reportType ?? existing.reportType,
-    progressText: body.progressText !== undefined ? body.progressText : existing.progressText,
-    obstaclesText: body.obstaclesText !== undefined ? body.obstaclesText : existing.obstaclesText,
-    tomorrowPlanText:
-      body.tomorrowPlanText !== undefined ? body.tomorrowPlanText : existing.tomorrowPlanText,
-    weather: body.weather !== undefined ? body.weather : existing.weather,
-    workerCount: body.workerCount !== undefined ? body.workerCount : existing.workerCount,
-    noWorkReason: body.noWorkReason !== undefined ? body.noWorkReason : existing.noWorkReason,
-    photosCount: body.photos ? body.photos.length : existing.photos.length,
-  };
 }

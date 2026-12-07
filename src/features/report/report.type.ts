@@ -5,30 +5,6 @@ import type { ReportValidation } from "./report.validation.js";
 export type ListReportsQuery = z.infer<typeof ReportValidation.QUERY.list>;
 export type ListArchivedReportsQuery = z.infer<typeof ReportValidation.QUERY.archive>;
 export type SubmitNewBody = z.infer<typeof ReportValidation.BODY.submitNew>;
-export type ReviseReportBody = z.infer<typeof ReportValidation.BODY.revise>;
-
-export interface ReportSnapshotJson {
-  reportType: ReportType;
-  progressText: string | null;
-  obstaclesText: string | null;
-  tomorrowPlanText: string | null;
-  weather: WeatherType | null;
-  workerCount: number | null;
-  noWorkReason: string | null;
-  locationText: string | null;
-  submittedAt: string | null;
-  isLate: boolean;
-  signedByName: string | null;
-  signedByTitle: string | null;
-  photos: Array<{
-    id: string;
-    storedFileId: string;
-    caption: string | null;
-    sortOrder: number;
-    takenAt: string | null;
-    uploadedAt: string | null;
-  }>;
-}
 
 export interface ReportPhotoInput {
   storedFileId: string;
@@ -50,22 +26,6 @@ export interface DailyReportPhotoDto {
   uploadedAt: string | null;
 }
 
-export interface DailyReportRevisionDto {
-  id: string;
-  revisionNo: number;
-  changeSummary: string;
-  previousSnapshotJson: unknown;
-  revisedByName: string;
-  createdAt: string;
-}
-
-export interface DailyReportRevisionRequestDto {
-  id: string;
-  reason: string;
-  createdAt: string;
-  requestedBy: { id: string; name: string; role: Role };
-}
-
 export interface DailyReportListItem {
   archivedAt: string | null;
   id: string;
@@ -75,7 +35,6 @@ export interface DailyReportListItem {
   status: ReportStatus;
   isLate: boolean;
   lateLabel: string | null;
-  isRevised: boolean;
   submittedAt: string | null;
   signedByName: string | null;
   signedByTitle: string | null;
@@ -105,9 +64,5 @@ export interface DailyReportDetail extends DailyReportListItem {
   workerCount: number | null;
   noWorkReason: string | null;
   locationText: string | null;
-  revisionNo: number;
-  revisedAt: string | null;
   photos: DailyReportPhotoDto[];
-  revisions: DailyReportRevisionDto[];
-  revisionRequests: DailyReportRevisionRequestDto[];
 }

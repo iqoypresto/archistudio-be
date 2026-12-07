@@ -35,11 +35,6 @@ enum SiteManagerReportType {
   WEEKLY
   URGENT
 }
-enum RevisionRequestStatus {
-  OPEN
-  COMPLETED
-  CANCELLED
-}
 enum ExpenseCategory {
   MEAL
   TRANSPORT_FUEL
@@ -141,16 +136,11 @@ model User {
   siteManagerAssigns   SiteManagerAssignment[] @relation("SiteManagerAssignments")
   assignedSiteManagerRecords SiteManagerAssignment[] @relation("SiteManagerAssignedBy")
   submittedReports     DailyReport[]         @relation("SupervisorReports")
-  revisedReports       DailyReport[]         @relation("RevisedByOwner")
   uploadedStoredFiles  StoredFile[]
   reportUploadSessions ReportUploadSession[]
-  reportRevisions      ReportRevision[]
-  dailyReportRevisionRequests DailyReportRevisionRequest[] @relation("DailyReportRevisionRequester")
   reportUnlocks        ReportUnlock[]
   authoredSiteManagerReports SiteManagerReport[] @relation("SiteManagerReportAuthor")
   expenses Expense[] @relation("SupervisorExpenses")
-  expenseRevisions ExpenseRevision[] @relation("ExpenseRevisionEditor")
-  expenseRevisionRequests ExpenseRevisionRequest[] @relation("ExpenseRevisionRequester")
   paymentRecords       PaymentRecord[]
   paymentIdempotencyRecords PaymentIdempotencyRecord[]
   createdAgentContracts AgentContract[] @relation("AgentContractCreator")
@@ -302,46 +292,16 @@ model Expense {
   amount            BigInt
   description       String          @db.VarChar(2000)
   proofStoredFileId String          @unique @map("proof_stored_file_id")
-  revisionNo        Int             @default(0) @map("revision_no")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   project           Project         @relation(fields: [projectId], references: [id])
   area              Area            @relation(fields: [areaId], references: [id])
   supervisor        User            @relation("SupervisorExpenses", fields: [supervisorId], references: [id])
   proof             StoredFile      @relation(fields: [proofStoredFileId], references: [id])
-  revisions         ExpenseRevision[]
-  revisionRequests  ExpenseRevisionRequest[]
   @@index([supervisorId, expenseDate(sort: Desc), id(sort: Desc)])
   @@index([areaId, expenseDate, category])
   @@index([projectId, expenseDate])
   @@map("expenses")
-}
-
-model ExpenseRevisionRequest {
-  id            String               @id @default(uuid())
-  expenseId     String               @map("expense_id")
-  requestedById String               @map("requested_by_id")
-  reason        String               @db.VarChar(1000)
-  status        RevisionRequestStatus @default(OPEN)
-  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  resolvedAt    DateTime?            @map("resolved_at") @db.Timestamptz(3)
-  expense       Expense              @relation(fields: [expenseId], references: [id])
-  requestedBy   User                 @relation("ExpenseRevisionRequester", fields: [requestedById], references: [id])
-  @@index([expenseId, status, createdAt(sort: Desc)])
-  @@map("expense_revision_requests")
-}
-
-model ExpenseRevision {
-  id          String   @id @default(uuid())
-  expenseId   String   @map("expense_id")
-  revisionNo  Int      @map("revision_no")
-  editedById  String   @map("edited_by_id")
-  snapshotJson Json    @map("snapshot_json")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  expense     Expense  @relation(fields: [expenseId], references: [id])
-  editedBy    User     @relation("ExpenseRevisionEditor", fields: [editedById], references: [id])
-  @@unique([expenseId, revisionNo])
-  @@map("expense_revisions")
 }
 
 model DailyReport {
@@ -363,19 +323,12 @@ model DailyReport {
   isLate           Boolean          @default(false) @map("is_late") /// Lihat BR-18 & BR-21
   signedByName     String?          @map("signed_by_name")     /// Lihat BR-26
   signedByTitle    String?          @map("signed_by_title")    /// Lihat BR-26
-  isRevised        Boolean          @default(false) @map("is_revised") /// Lihat BR-24
-  revisionNo       Int              @default(0) @map("revision_no")
-  revisedAt        DateTime?        @map("revised_at")
-  revisedById      String?          @map("revised_by_id")
   archivedAt       DateTime?        @map("archived_at")        /// Lihat BR-25
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
   area             Area             @relation(fields: [areaId], references: [id])
   supervisor       User             @relation("SupervisorReports", fields: [supervisorId], references: [id])
-  revisedBy        User?            @relation("RevisedByOwner", fields: [revisedById], references: [id])
   photos           ReportPhoto[]
-  revisions        ReportRevision[]
-  revisionRequests  DailyReportRevisionRequest[]
   @@unique([areaId, reportDate]) /// Lihat BR-14
   @@index([supervisorId, isLate])
   @@index([reportDate, status])
@@ -481,33 +434,6 @@ model ReportPhoto {
   storedFile   StoredFile  @relation(fields: [storedFileId], references: [id])
   @@index([reportId, sortOrder])
   @@map("report_photos")
-}
-model ReportRevision {
-  id                   String      @id @default(uuid())
-  reportId             String      @map("report_id")
-  revisionNo           Int         @map("revision_no")
-  revisedById          String      @map("revised_by_id")
-  changeSummary        String      @map("change_summary")
-  previousSnapshotJson Json        @map("previous_snapshot_json") /// Snapshot JSON utuh sebelum revisi, Lihat ADR-05 & BR-24
-  createdAt            DateTime    @default(now()) @map("created_at")
-  report               DailyReport @relation(fields: [reportId], references: [id])
-  revisedBy            User        @relation(fields: [revisedById], references: [id])
-  @@unique([reportId, revisionNo])
-  @@map("report_revisions")
-}
-
-model DailyReportRevisionRequest {
-  id            String               @id @default(uuid())
-  reportId      String               @map("report_id")
-  requestedById String               @map("requested_by_id")
-  reason        String               @db.VarChar(1000)
-  status        RevisionRequestStatus @default(OPEN)
-  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  resolvedAt    DateTime?            @map("resolved_at") @db.Timestamptz(3)
-  report        DailyReport           @relation(fields: [reportId], references: [id])
-  requestedBy   User                 @relation("DailyReportRevisionRequester", fields: [requestedById], references: [id])
-  @@index([reportId, status, createdAt(sort: Desc)])
-  @@map("daily_report_revision_requests")
 }
 model ReportUnlock {
   id                  String   @id @default(uuid())

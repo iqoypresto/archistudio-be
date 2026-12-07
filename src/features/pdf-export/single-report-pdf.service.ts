@@ -60,7 +60,6 @@ export class SingleReportPdfService {
       noWorkReason: record.noWorkReason,
       locationText: record.locationText,
       isLate: record.isLate,
-      isRevised: record.isRevised,
       submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
       signedByName: record.signedByName,
       signedByTitle: record.signedByTitle,

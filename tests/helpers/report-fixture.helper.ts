@@ -84,10 +84,6 @@ export function makeReportRecord(overrides?: {
     isLate: overrides?.isLate ?? false,
     signedByName: status === ReportStatus.SUBMITTED ? "Budi Pengawas" : null,
     signedByTitle: status === ReportStatus.SUBMITTED ? "Supervisor Lapangan" : null,
-    isRevised: false,
-    revisionNo: 0,
-    revisedAt: null,
-    revisedById: null,
     archivedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -129,12 +125,5 @@ export function makeReportRecord(overrides?: {
       role: Role.SUPERVISOR,
     },
     photos,
-    revisions: [],
-    revisionRequests: [] as Array<{
-      id: string;
-      reason: string;
-      createdAt: Date;
-      requestedBy: { id: string; name: string; role: Role };
-    }>,
   };
 }

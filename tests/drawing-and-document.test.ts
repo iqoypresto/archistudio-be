@@ -13,6 +13,7 @@ import type { AuthenticatedUser } from "../src/types/express.d.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import * as driveFileAdapter from "../src/utils/storage/drive-file.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
 
@@ -56,10 +57,11 @@ const makeProject = (status: ProjectStatus = ProjectStatus.BERJALAN, archivedAt:
 describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-19, BR-32..BR-34)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockProjectAccessMeta({ id: PROJ_ID });
   });
 
   it("[AC-18.1 / BR-32] Semua 4 role berhak dapat melihat galeri Drawing (tanpa In/Out); SUPERVISOR/SM lintas project ditolak 403", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValueOnce(makeProject()).mockResolvedValueOnce(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID });
     vi.spyOn(DrawingRepository, "findManyByProject").mockResolvedValue([
       {
         id: "drw-1",
@@ -85,7 +87,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
     });
     expect(smOk.status).toBe(200);
 
-    vi.spyOn(ProjectRepository, "findById")
+    vi.spyOn(ProjectRepository, "findAccessMeta")
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(makeProject());
     await expect(
@@ -101,7 +103,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
       storedFile: { fileName: "tampak.png", mimeType: "image/png", sizeBytes: 1024000, uploadedAt: now },
       archivedAt: null,
     };
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID });
     vi.spyOn(StoredFileService, "assertAttachable").mockResolvedValue();
     vi.spyOn(DrawingRepository, "create").mockResolvedValue(rawDrawing);
 
@@ -182,7 +184,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
         uploadedAt: now,
       },
     };
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID });
     vi.spyOn(StoredFileService, "assertAttachable").mockResolvedValue();
     vi.spyOn(ProjectDocumentRepository, "create").mockResolvedValue(rawDoc);
 
@@ -246,7 +248,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
       ),
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE", statusCode: 413 });
 
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject(ProjectStatus.SELESAI));
+    mockProjectAccessMeta({ id: PROJ_ID, status: ProjectStatus.SELESAI });
     await expect(
       ProjectDocumentService.createDocument(ownerActor, PROJ_ID, {
         type: ProjectDocumentType.BAST,

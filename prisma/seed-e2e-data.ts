@@ -7,7 +7,6 @@ import {
   Prisma,
   ReportStatus,
   ReportType,
-  RevisionRequestStatus,
   SiteManagerReportType,
   StoragePurpose,
   StorageTargetType,
@@ -62,8 +61,6 @@ async function createSeedFile(
 }
 
 export async function seedRichDailyReports(db: Db, ctx: SeedContext): Promise<number> {
-  const ownerId = idOf(ctx.users, "client_owner");
-  const managerId = idOf(ctx.users, "client_manager");
   const sup1 = idOf(ctx.users, "client_supervisor");
   const sup2 = idOf(ctx.users, "client_supervisor2");
   const sup3 = idOf(ctx.users, "client_supervisor3");
@@ -81,11 +78,9 @@ export async function seedRichDailyReports(db: Db, ctx: SeedContext): Promise<nu
       const compact = isoDate(rDate).replaceAll("-", "");
       const isNoWork = back === 6 && spec.areaCode === "B";
       const isLate = back % 3 === 0;
-      const isRevised = back === 2 && spec.areaCode === "A";
-      const needsRevision = back === 1 && spec.areaCode === "B";
       const submittedAt = new Date(rDate.getTime() + (isLate ? 11.5 : 8.5) * 3_600_000);
 
-      const report = await db.dailyReport.create({
+      await db.dailyReport.create({
         data: {
           reportNumber: `LH/${spec.code}/${spec.areaCode}/${compact}`,
           areaId: spec.areaId,
@@ -104,44 +99,10 @@ export async function seedRichDailyReports(db: Db, ctx: SeedContext): Promise<nu
           isLate,
           signedByName: spec.supName,
           signedByTitle: "Supervisor",
-          isRevised,
-          revisionNo: isRevised ? 1 : 0,
-          revisedAt: isRevised ? dateOffset(rDate, 1) : null,
-          revisedById: isRevised ? ownerId : null,
           archivedAt: back >= 5 ? dateOffset(rDate, 1) : null,
         },
       });
       count += 1;
-
-      if (isRevised) {
-        await db.reportRevision.create({
-          data: {
-            reportId: report.id,
-            revisionNo: 1,
-            revisedById: ownerId,
-            changeSummary: "Koreksi jumlah pekerja dan catatan progres lantai 2.",
-            previousSnapshotJson: {
-              reportType: "WORK",
-              progressText: "Pekerjaan pemasangan rangka lantai 2 selesai 60%.",
-              obstaclesText: "Menunggu pengiriman sekrup.",
-              tomorrowPlanText: "Lanjut rangka plafon.",
-              weather: "CERAH",
-              workerCount: 5,
-            },
-          },
-        });
-      }
-
-      if (needsRevision) {
-        await db.dailyReportRevisionRequest.create({
-          data: {
-            reportId: report.id,
-            requestedById: managerId,
-            reason: "Mohon lengkapi detail volume pemasangan keramik pada kolom progres.",
-            status: RevisionRequestStatus.OPEN,
-          },
-        });
-      }
     }
   }
   return count;

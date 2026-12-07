@@ -1,4 +1,4 @@
-import { Prisma, RevisionRequestStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export const OFFICE_REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSelect>()({
   id: true,
@@ -7,7 +7,6 @@ export const OFFICE_REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSele
   reportType: true,
   status: true,
   isLate: true,
-  isRevised: true,
   submittedAt: true,
   archivedAt: true,
   signedByName: true,
@@ -26,7 +25,6 @@ export const OFFICE_REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSele
   _count: {
     select: {
       photos: true,
-      revisionRequests: { where: { status: RevisionRequestStatus.OPEN } },
     },
   },
 });
@@ -55,21 +53,6 @@ export const OFFICE_REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportI
   },
   supervisor: { select: { id: true, name: true, jobTitle: true, role: true } },
   photos: { orderBy: { sortOrder: "asc" }, include: { storedFile: true } },
-  revisions: {
-    orderBy: { revisionNo: "desc" },
-    include: { revisedBy: { select: { name: true } } },
-  },
-  revisionRequests: {
-    where: { status: RevisionRequestStatus.OPEN },
-    take: 1,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      reason: true,
-      createdAt: true,
-      requestedBy: { select: { id: true, name: true, role: true } },
-    },
-  },
 });
 
 export type OfficeReportListRecord = Prisma.DailyReportGetPayload<{

@@ -87,16 +87,6 @@ export const AppErrors = {
     status: StatusCodes.UNPROCESSABLE_ENTITY,
     message: "Foto laporan tidak valid, belum selesai diunggah, atau bukan milik akun Anda.",
   },
-  EXPENSE_REVISION_REQUIRED: {
-    code: "EXPENSE_REVISION_REQUIRED",
-    status: StatusCodes.CONFLICT,
-    message: "Supervisor hanya dapat mengubah pengeluaran setelah ada permintaan revisi.",
-  },
-  EXPENSE_REVISION_REQUEST_EXISTS: {
-    code: "EXPENSE_REVISION_REQUEST_EXISTS",
-    status: StatusCodes.CONFLICT,
-    message: "Masih ada permintaan revisi terbuka untuk pengeluaran ini.",
-  },
   EXPENSE_EXPORT_TOO_LARGE: {
     code: "EXPENSE_EXPORT_TOO_LARGE",
     status: StatusCodes.REQUEST_TOO_LONG,
@@ -106,21 +96,6 @@ export const AppErrors = {
     code: "ASSIGNMENT_ENDED",
     status: StatusCodes.FORBIDDEN,
     message: "Masa penugasan Anda pada area ini telah berakhir untuk tanggal laporan tersebut.",
-  },
-  REPORT_LOCKED_AFTER_SUBMIT: {
-    code: "REPORT_LOCKED_AFTER_SUBMIT",
-    status: StatusCodes.FORBIDDEN,
-    message: "Laporan yang sudah terkirim tidak dapat diubah. Hanya Owner yang berwenang merevisi.",
-  },
-  REPORT_REVISION_REQUIRED: {
-    code: "REPORT_REVISION_REQUIRED",
-    status: StatusCodes.CONFLICT,
-    message: "Supervisor hanya dapat merevisi laporan setelah ada permintaan revisi yang terbuka.",
-  },
-  REPORT_REVISION_REQUEST_EXISTS: {
-    code: "REPORT_REVISION_REQUEST_EXISTS",
-    status: StatusCodes.CONFLICT,
-    message: "Masih ada permintaan revisi terbuka untuk laporan ini.",
   },
   RESOURCE_NOT_FOUND: {
     code: "RESOURCE_NOT_FOUND",

@@ -1,4 +1,4 @@
-import { Prisma, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { addDaysToDateString, parseDateOnlyUtc, toBusinessDateString } from "../../helpers/date.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
@@ -7,7 +7,6 @@ import type { ExpenseValidation } from "./expense.validation.js";
 import type { z } from "zod";
 
 type CreateExpense = z.infer<typeof ExpenseValidation.BODY.create>;
-type ReviseExpense = z.infer<typeof ExpenseValidation.BODY.revise>;
 type ListQuery = z.infer<typeof ExpenseValidation.QUERY.list>;
 
 function date(value: string): Date { return parseDateOnlyUtc(value); }
@@ -73,34 +72,6 @@ export class ExpenseService {
     const heading = ["Tanggal", "Proyek", "Area", "Supervisor", "Kategori", "Keterangan", "Nominal (Rp)"];
     const lines = rows.map((row) => [row.expenseDate.toISOString().slice(0, 10), row.project.name, row.area.name, row.supervisor.name, row.category, row.description, row.amount.toString()].map(safe).join(","));
     return `\uFEFF${[heading.map(safe).join(","), ...lines].join("\r\n")}`;
-  }
-
-  static async requestRevision(user: AuthenticatedUser, expenseId: string, reason: string) {
-    if (user.role !== Role.SITE_MANAGER) throw new ResponseError("FORBIDDEN");
-    const row = await ExpenseRepository.findById(expenseId);
-    if (!row) throw new ResponseError("RESOURCE_NOT_FOUND");
-    ExpenseService.assertReadScope(user, row);
-    if (user.role === Role.SITE_MANAGER && !row.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id && item.startDate <= row.expenseDate && (!item.endDate || item.endDate >= row.expenseDate))) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    try { return await ExpenseRepository.requestRevision(expenseId, user.id, reason); }
-    catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ResponseError("EXPENSE_REVISION_REQUEST_EXISTS");
-      throw error;
-    }
-  }
-
-  static async revise(user: AuthenticatedUser, expenseId: string, body: ReviseExpense) {
-    assertSupervisor(user);
-    const existing = await ExpenseRepository.findById(expenseId);
-    if (!existing || existing.supervisorId !== user.id) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    if (!existing.revisionRequests.length) throw new ResponseError("EXPENSE_REVISION_REQUIRED");
-    if (body.expenseDate > toBusinessDateString(new Date(), "Asia/Jakarta")) throw new ResponseError("REPORT_DATE_IN_FUTURE");
-    const assignment = await ExpenseRepository.findAssignment(body.areaId, user.id, date(body.expenseDate));
-    if (!assignment || assignment.area.projectId !== body.projectId || body.projectId !== existing.projectId || body.areaId !== existing.areaId) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    const revised = await ExpenseRepository.revise({ expenseId, editedById: user.id, ...body, expenseDate: date(body.expenseDate), amount: BigInt(body.amount) });
-    if (!revised) throw new ResponseError("INVALID_FILE_REFERENCE");
-    const row = await ExpenseRepository.findById(expenseId);
-    if (!row) throw new ResponseError("RESOURCE_NOT_FOUND");
-    return ExpenseService.present(row);
   }
 
   private static assertReadScope(user: AuthenticatedUser, row: { supervisorId: string; area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] }; expenseDate: Date }) {

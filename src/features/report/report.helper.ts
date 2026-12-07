@@ -4,7 +4,6 @@ import type { ReportDetailRecord, ReportListRecord } from "./report.prisma.js";
 import type {
   DailyReportDetail,
   DailyReportListItem,
-  ReportSnapshotJson,
 } from "./report.type.js";
 
 export function toIsoDateOnly(date: Date): string {
@@ -64,7 +63,6 @@ export function mapReportListItem(record: ReportListRecord): DailyReportListItem
     status: record.status,
     isLate: record.isLate,
     lateLabel: record.isLate ? "Diunggah terlambat" : null,
-    isRevised: record.isRevised,
     submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
     archivedAt: record.archivedAt ? record.archivedAt.toISOString() : null,
     signedByName: record.signedByName,
@@ -98,8 +96,6 @@ export function mapReportDetail(record: ReportDetailRecord): DailyReportDetail {
     workerCount: record.workerCount,
     noWorkReason: record.noWorkReason,
     locationText: record.locationText,
-    revisionNo: record.revisionNo,
-    revisedAt: record.revisedAt ? record.revisedAt.toISOString() : null,
     photos: record.photos.map((photo) => ({
       id: photo.id,
       storedFileId: photo.storedFileId,
@@ -107,48 +103,6 @@ export function mapReportDetail(record: ReportDetailRecord): DailyReportDetail {
       fileName: photo.storedFile.fileName,
       contentType: photo.storedFile.mimeType,
       fileSizeBytes: photo.storedFile.sizeBytes,
-      caption: photo.caption,
-      sortOrder: photo.sortOrder,
-      takenAt: photo.takenAt ? photo.takenAt.toISOString() : null,
-      uploadedAt: photo.storedFile.uploadedAt?.toISOString() ?? null,
-    })),
-    revisions: record.revisions.map((rev) => ({
-      id: rev.id,
-      revisionNo: rev.revisionNo,
-      changeSummary: rev.changeSummary,
-      previousSnapshotJson: rev.previousSnapshotJson,
-      revisedByName: rev.revisedBy.name,
-      createdAt: rev.createdAt.toISOString(),
-    })),
-    revisionRequests: record.revisionRequests.map((request) => ({
-      id: request.id,
-      reason: request.reason,
-      createdAt: request.createdAt.toISOString(),
-      requestedBy: request.requestedBy,
-    })),
-  };
-}
-
-/** Membentuk snapshot JSON utuh versi laporan sebelum direvisi Owner (ADR-05, BR-24). */
-export function buildRevisionSnapshotJson(
-  record: ReportDetailRecord,
-): ReportSnapshotJson {
-  return {
-    reportType: record.reportType,
-    progressText: record.progressText,
-    obstaclesText: record.obstaclesText,
-    tomorrowPlanText: record.tomorrowPlanText,
-    weather: record.weather,
-    workerCount: record.workerCount,
-    noWorkReason: record.noWorkReason,
-    locationText: record.locationText,
-    submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
-    isLate: record.isLate,
-    signedByName: record.signedByName,
-    signedByTitle: record.signedByTitle,
-    photos: record.photos.map((photo) => ({
-      id: photo.id,
-      storedFileId: photo.storedFileId,
       caption: photo.caption,
       sortOrder: photo.sortOrder,
       takenAt: photo.takenAt ? photo.takenAt.toISOString() : null,

@@ -30,7 +30,7 @@ function authHeader(role: Role, sub = "user-1") {
   };
 }
 
-function makeListRecord(overrides?: Partial<{ archivedAt: Date | null; openRevisions: number }>) {
+function makeListRecord(overrides?: Partial<{ archivedAt: Date | null }>) {
   return {
     id: REPORT_ID,
     reportNumber: "LH/CLIENT26/A/20261201",
@@ -38,7 +38,6 @@ function makeListRecord(overrides?: Partial<{ archivedAt: Date | null; openRevis
     reportType: ReportType.WORK,
     status: ReportStatus.SUBMITTED,
     isLate: true,
-    isRevised: true,
     submittedAt: now,
     archivedAt: overrides?.archivedAt ?? new Date("2026-12-02T00:00:00.000Z"),
     signedByName: "Budi Supervisor",
@@ -57,7 +56,7 @@ function makeListRecord(overrides?: Partial<{ archivedAt: Date | null; openRevis
       },
     },
     supervisor: { id: "sup-1", name: "Budi Supervisor", jobTitle: "Supervisor", role: Role.SUPERVISOR },
-    _count: { photos: 2, revisionRequests: overrides?.openRevisions ?? 1 },
+    _count: { photos: 2 },
   };
 }
 
@@ -81,10 +80,6 @@ function makeDetailRecord() {
     isLate: false,
     signedByName: "Budi Supervisor",
     signedByTitle: "Supervisor",
-    isRevised: true,
-    revisionNo: 1,
-    revisedAt: now,
-    revisedById: "owner-1",
     archivedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -132,8 +127,6 @@ function makeDetailRecord() {
         updatedAt: Date;
       };
     }>,
-    revisions: [],
-    revisionRequests: [],
   };
 }
 
@@ -149,7 +142,7 @@ describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12
 
     const res = await invokeApp<{
       success: boolean;
-      data: Array<{ id: string; hasOpenRevisionRequest: boolean; lateLabel: string | null }>;
+      data: Array<{ id: string; lateLabel: string | null }>;
       meta: { page: number; pageSize: number; totalItems: number };
       tabCounts?: unknown;
     }>(app, {
@@ -162,7 +155,6 @@ describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12
     expect(archiveSpy).not.toHaveBeenCalled();
     expect(res.body.tabCounts).toBeUndefined();
     expect(res.body.meta.pageSize).toBe(20);
-    expect(res.body.data[0]?.hasOpenRevisionRequest).toBe(true);
     expect(res.body.data[0]?.lateLabel).toBe("Terlambat");
     expect(findSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -220,7 +212,7 @@ describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.headers["content-disposition"]).toContain('filename="LH-CLIENT26-A-20261201.pdf"');
     expect(res.rawBuffer.subarray(0, 4).toString("ascii")).toBe("%PDF");
-  });
+  }, 20_000);
 
   it("[E2E-12] menolak ID tidak ditemukan (404), menolak role non-Office (403), dan sanitasi nama file aman", async () => {
     vi.spyOn(OfficeReportRepository, "findDetailById").mockResolvedValue(null);

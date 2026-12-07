@@ -11,6 +11,7 @@ import { UploadService } from "../src/features/upload/upload.service.js";
 import type { AuthenticatedUser } from "../src/types/express.d.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
 
@@ -75,12 +76,13 @@ const makeRawEntry = (creator: AuthenticatedUser = ownerActor, overrides: Partia
 describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit Guard (US-20, AC-20.1, BR-35)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar" });
   });
 
   it("[AC-20.1 / BR-35] OWNER membuat, membaca (+ attachmentContentPath & createdBy), dan mengubah catatan Comms", async () => {
     const rawEntry = makeRawEntry(ownerActor);
 
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar" });
     vi.spyOn(StoredFileService, "assertAttachable").mockResolvedValue();
     vi.spyOn(CommsRepository, "create").mockResolvedValue(rawEntry);
 
@@ -126,7 +128,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
   });
 
   it("[AC-20.1 / BR-35] Menolak lampiran non-PDF/Word/Excel (400), > 5 MB (413), dan referensi file invalid (400)", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar" });
     vi.spyOn(UploadRepository, "projectAcceptsFiles").mockResolvedValue(true);
 
     await expect(
@@ -164,7 +166,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
   it("semua role dapat membaca Comms; hanya OWNER dan ADMIN dapat membuat atau mengubah", async () => {
     const smEntry = makeRawEntry(smActor, { id: "comms-sm" });
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar" });
     vi.spyOn(CommsRepository, "findManyByProject").mockResolvedValue([smEntry]);
     vi.spyOn(CommsRepository, "create").mockResolvedValue(smEntry);
 
@@ -233,7 +235,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     expect([adminEdit.status, ownerEdit.status]).toEqual([200, 200]);
 
     // SUPERVISOR di luar scope project ditolak 403 AREA_SCOPE_FORBIDDEN
-    vi.spyOn(ProjectRepository, "findById")
+    vi.spyOn(ProjectRepository, "findAccessMeta")
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(makeProject());
     const supOutScope = await invokeApp<ApiEnvelope>(app, {
@@ -246,7 +248,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
   });
 
   it("[BR-12 / BR-39 & Validation] Menolak mutasi pada project arsip (422) & validasi subjek/rentang tanggal invalid", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject(ProjectStatus.BERJALAN, now));
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar", archivedAt: now });
     await expect(
       CommsService.createEntry(ownerActor, PROJ_ID, {
         entryDate: "2026-11-20",

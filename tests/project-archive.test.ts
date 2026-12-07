@@ -6,6 +6,7 @@ import { ProjectService } from "../src/features/project/project.service.js";
 import type { AuthenticatedUser } from "../src/types/express.d.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
 
@@ -51,10 +52,11 @@ function makeProject(overrides?: Partial<{
 describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (US-22, BR-12, BR-39)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockProjectAccessMeta();
   });
 
   it("[AC-22.1 / BR-12, BR-39] OWNER menandai project SELESAI (POST /:id/complete) -> completedAt terisi", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta();
     const completedAt = new Date("2026-11-19T12:00:00.000Z");
     const completeSpy = vi
       .spyOn(ProjectRepository, "markCompleted")
@@ -72,7 +74,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
   });
 
   it("[AC-22.1 / BR-39] OWNER mengarsipkan manual (POST /:id/archive) -> archivedAt terisi", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(makeProject());
+    mockProjectAccessMeta();
     const archivedAt = new Date("2026-11-19T12:00:00.000Z");
     const archiveSpy = vi
       .spyOn(ProjectRepository, "markArchived")
@@ -90,9 +92,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
   });
 
   it("[AC-22.1 / BR-39] OWNER memulihkan project (POST /:id/restore) dengan PERSIAPAN/BERJALAN; tolak SELESAI & project aktif", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValueOnce(
-      makeProject({ status: ProjectStatus.SELESAI, completedAt: new Date("2025-12-01T00:00:00.000Z") }),
-    );
+    mockProjectAccessMeta({ status: ProjectStatus.SELESAI });
     const restoreSpy = vi
       .spyOn(ProjectRepository, "restoreProject")
       .mockResolvedValue(makeProject({ status: ProjectStatus.PERSIAPAN }));
@@ -116,7 +116,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     expect(invalidStatus.status).toBe(422);
     expect(invalidStatus.body.error?.code).toBe("VALIDATION_ERROR");
 
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValueOnce(makeProject());
+    mockProjectAccessMeta();
     await expect(
       ProjectService.restoreProject(ownerActor, "proj-1", { status: ProjectStatus.BERJALAN }),
     ).rejects.toMatchObject({ code: "CONFLICT", statusCode: 409 });
@@ -159,9 +159,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
   });
 
   it("[BR-12 / BR-39] PATCH menolak mutasi project arsip (422) & form create menolak status SELESAI", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(
-      makeProject({ archivedAt: new Date("2026-11-19T00:00:00.000Z") }),
-    );
+    mockProjectAccessMeta({ archivedAt: new Date("2026-11-19T00:00:00.000Z") });
     await expect(
       ProjectService.updateProject(ownerActor, "proj-1", { name: "Ubah Arsip" }),
     ).rejects.toMatchObject({ code: "PROJECT_ALREADY_COMPLETED", statusCode: 422 });
