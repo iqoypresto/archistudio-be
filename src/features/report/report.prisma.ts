@@ -8,7 +8,6 @@ export const REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSelect>()({
   reportType: true,
   status: true,
   isLate: true,
-  isRevised: true,
   submittedAt: true,
   archivedAt: true,
   signedByName: true,
@@ -56,16 +55,6 @@ export const REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportInclude>
   },
   supervisor: { select: { id: true, name: true, jobTitle: true, role: true } },
   photos: { orderBy: { sortOrder: "asc" }, include: { storedFile: true } },
-  revisions: {
-    orderBy: { revisionNo: "desc" },
-    include: { revisedBy: { select: { name: true } } },
-  },
-  revisionRequests: {
-    where: { status: "OPEN" },
-    take: 1,
-    orderBy: { createdAt: "desc" },
-    select: { id: true, reason: true, createdAt: true, requestedBy: { select: { id: true, name: true, role: true } } },
-  },
 });
 
 export interface ReportMutationData {
@@ -86,19 +75,6 @@ export function buildPhotoCreateRows(photos: ReportPhotoInput[]) {
     sortOrder: photo.sortOrder,
     takenAt: photo.takenAt ? new Date(photo.takenAt) : null,
   }));
-}
-
-export async function replacePhotosInTx(
-  tx: Prisma.TransactionClient,
-  reportId: string,
-  photos: ReportPhotoInput[] | undefined,
-): Promise<void> {
-  if (photos === undefined) return;
-  await tx.reportPhoto.deleteMany({ where: { reportId } });
-  if (photos.length === 0) return;
-  await tx.reportPhoto.createMany({
-    data: buildPhotoCreateRows(photos).map((row) => ({ ...row, reportId })),
-  });
 }
 
 export type ReportListRecord = Prisma.DailyReportGetPayload<{

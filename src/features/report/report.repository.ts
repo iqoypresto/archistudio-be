@@ -1,8 +1,7 @@
-import { DriveUploadSessionStatus, Prisma, ReportStatus, StoragePurpose, StorageTargetType, StoredFileStatus } from "@prisma/client";
+import { Prisma, ReportStatus } from "@prisma/client";
 import { prisma } from "../../configs/prisma-client.config.js";
 import {
   buildPhotoCreateRows,
-  replacePhotosInTx,
   REPORT_DETAIL_INCLUDE,
   REPORT_LIST_SELECT,
   type ReportListRecord,
@@ -24,21 +23,6 @@ async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
 }
 
 export class ReportRepository {
-  static createRevisionRequest(reportId: string, requestedById: string, reason: string) {
-    return prisma.dailyReportRevisionRequest.create({ data: { reportId, requestedById, reason }, select: { id: true, reportId: true, reason: true, createdAt: true } });
-  }
-  static findReadyRevisionPhotoIds(reportId: string, ids: string[], uploadedById: string) {
-    return prisma.storedFile.findMany({
-      where: {
-        id: { in: ids }, purpose: StoragePurpose.REPORT_PHOTO,
-        targetType: StorageTargetType.REPORT, targetId: reportId,
-        uploadedById, status: StoredFileStatus.READY,
-        uploadSession: { is: { status: DriveUploadSessionStatus.COMPLETED, expiresAt: { gt: new Date() } } },
-      },
-      select: { id: true },
-    });
-  }
-
   /** Mengambil konteks area, penugasan, dan laporan terkirim untuk submit. */
   static async findAreaContextForSubmit(areaId: string) {
     return prisma.area.findFirst({
@@ -66,7 +50,7 @@ export class ReportRepository {
     });
   }
 
-  /** Mengambil detail lengkap laporan harian beserta relasi & revisinya. */
+  /** Mengambil detail laporan harian lengkap sesuai cakupan akses. */
   static async findReportDetailById(reportId: string) {
     return prisma.dailyReport.findFirst({
       where: {
@@ -119,40 +103,4 @@ export class ReportRepository {
     });
   }
 
-  /** Mencatat snapshot revisi dan memperbarui laporan terkirim oleh Owner secara atomik (ADR-05, BR-24). */
-  static async reviseReportTransaction(input: {
-    reportId: string;
-    revisedById: string;
-    revisionNo: number;
-    changeSummary: string;
-    previousSnapshotJson: Prisma.InputJsonValue;
-    data: ReportMutationData;
-    photos?: ReportPhotoInput[];
-    revisedAt: Date;
-  }) {
-    return prisma.$transaction(async (tx) => {
-      await tx.reportRevision.create({
-        data: {
-          reportId: input.reportId,
-          revisionNo: input.revisionNo,
-          revisedById: input.revisedById,
-          changeSummary: input.changeSummary,
-          previousSnapshotJson: input.previousSnapshotJson,
-        },
-      });
-      await replacePhotosInTx(tx, input.reportId, input.photos);
-      await tx.dailyReportRevisionRequest.updateMany({ where: { reportId: input.reportId, status: "OPEN" }, data: { status: "COMPLETED", resolvedAt: input.revisedAt } });
-      return tx.dailyReport.update({
-        where: { id: input.reportId },
-        data: {
-          ...input.data,
-          isRevised: true,
-          revisionNo: input.revisionNo,
-          revisedAt: input.revisedAt,
-          revisedById: input.revisedById,
-        },
-        include: REPORT_DETAIL_INCLUDE,
-      });
-    });
-  }
 }

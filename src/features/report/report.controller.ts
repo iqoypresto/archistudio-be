@@ -44,7 +44,7 @@ export class ReportController {
     ResponseHelper.paginated(res, COMMON_MESSAGES.FETCHED, items, meta, tabCounts ? { tabCounts } : undefined);
   }
 
-  /** Mengembalikan detail laporan harian beserta foto dan riwayat revisi (US-13). */
+  /** Mengembalikan detail laporan harian beserta foto (US-13). */
   static async getReportById(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const { id } = validate(ReportValidation.PARAMS.id, req.params);
@@ -86,23 +86,6 @@ export class ReportController {
       failures: reportResult.failures + driveResult.failures,
     };
     ResponseHelper.ok(res, COMMON_MESSAGES.UPDATED, result);
-  }
-
-  /** Merevisi isi laporan terkirim khusus OWNER + mencatat riwayat snapshot (US-14, BR-24). */
-  static async reviseReport(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const { id } = validate(ReportValidation.PARAMS.id, req.params);
-    const body = validate(ReportValidation.BODY.revise, req.body);
-    const result = await ReportService.reviseReport(id, body, req.user);
-    ResponseHelper.ok(res, "Laporan harian berhasil direvisi.", result);
-  }
-
-  static async requestRevision(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const { id } = validate(ReportValidation.PARAMS.id, req.params);
-    const { reason } = validate(ReportValidation.BODY.revisionRequest, req.body);
-    const result = await ReportService.requestRevision(id, reason, req.user);
-    ResponseHelper.created(res, "Permintaan revisi berhasil diajukan.", result);
   }
 
 }

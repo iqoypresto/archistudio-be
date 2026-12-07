@@ -50,7 +50,7 @@ function buildHeader(data: PdfDocumentData): Content[] {
 
 function buildDetails(area: PdfAreaReportData): Content[] {
   if (!area.hasReport) return [box([[{ text: "Belum ada laporan harian pada tanggal ini.", italics: true }]])];
-  const statusLabel = `${area.isLate ? "Terlambat (> 17:00 WIB)" : "Tepat Waktu"}${area.isRevised ? " · Direvisi" : ""}`;
+  const statusLabel = area.isLate ? "Terlambat (> 17:00 WIB)" : "Tepat Waktu";
   const metadata = box([[
     field("NOMOR LAPORAN", area.reportNumber ?? "-"),
     field("STATUS PENGIRIMAN", statusLabel),

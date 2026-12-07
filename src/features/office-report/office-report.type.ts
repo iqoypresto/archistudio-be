@@ -4,8 +4,6 @@ import type { OfficeReportValidation } from "./office-report.validation.js";
 
 export type OfficeReportListQuery = z.infer<typeof OfficeReportValidation.QUERY.list>;
 
-export interface OfficeReportListItem extends DailyReportListItem {
-  hasOpenRevisionRequest: boolean;
-}
+export type OfficeReportListItem = DailyReportListItem;
 
 export type OfficeReportDetail = DailyReportDetail;

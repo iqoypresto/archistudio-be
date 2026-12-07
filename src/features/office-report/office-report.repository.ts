@@ -28,7 +28,7 @@ export interface FindOfficeReportsPaginatedParams {
 }
 
 export class OfficeReportRepository {
-  /** Mengambil daftar laporan harian Office dengan prioritas Perlu Revisi & pagination akurat (CR-01). */
+  /** Mengambil daftar laporan harian Office dengan filter, pengurutan, & pagination akurat (CR-01). */
   static async findPaginated(
     params: FindOfficeReportsPaginatedParams,
   ): Promise<readonly [OfficeReportListRecord[], number]> {

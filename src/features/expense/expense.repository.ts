@@ -10,11 +10,10 @@ import {
 const expenseSelect = {
   id: true, projectId: true, areaId: true, supervisorId: true, category: true,
   expenseDate: true, amount: true, description: true, proofStoredFileId: true,
-  revisionNo: true, createdAt: true, updatedAt: true,
+  createdAt: true, updatedAt: true,
   project: { select: { id: true, code: true, name: true } },
   area: { select: { id: true, code: true, name: true, siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
   supervisor: { select: { id: true, name: true } },
-  revisionRequests: { where: { status: "OPEN" as const }, take: 1, select: { id: true, reason: true, createdAt: true } },
 };
 
 export class ExpenseRepository {
@@ -29,7 +28,7 @@ export class ExpenseRepository {
       return tx.expense.create({ data: input, select: expenseSelect });
     });
   }
-  static findById(id: string) { return prisma.expense.findUnique({ where: { id }, select: { ...expenseSelect, revisions: { orderBy: { revisionNo: "desc" }, take: 10, select: { revisionNo: true, editedBy: { select: { id: true, name: true, role: true } }, createdAt: true } } } }); }
+  static findById(id: string) { return prisma.expense.findUnique({ where: { id }, select: expenseSelect }); }
   static findMany(where: ExpenseFindManyFilter, skip: number, take: number) {
     const filter = buildExpensePrismaWhere(where);
     return Promise.all([
@@ -61,24 +60,6 @@ export class ExpenseRepository {
     });
     return { projectId, weekStart: start.toISOString().slice(0, 10), weekEnd: end.toISOString().slice(0, 10), totalAmount: categories.reduce((total, item) => total + BigInt(item.amount), 0n).toString(), categories };
   }
-  static requestRevision(expenseId: string, requestedById: string, reason: string) {
-    return prisma.expenseRevisionRequest.create({ data: { expenseId, requestedById, reason }, select: { id: true, expenseId: true, reason: true, createdAt: true } });
-  }
-  static revise(input: { expenseId: string; editedById: string; category: ExpenseCategory; expenseDate: Date; amount: bigint; description: string; proofStoredFileId: string; changeSummary: string }) {
-    return prisma.$transaction(async (tx) => {
-      const current = await tx.expense.findUnique({ where: { id: input.expenseId }, select: { revisionNo: true } });
-      if (!current) return null;
-      const nextRevision = current.revisionNo + 1;
-      const snapshot = await tx.expense.findUnique({ where: { id: input.expenseId }, select: { category: true, expenseDate: true, amount: true, description: true, proofStoredFileId: true, revisionNo: true } });
-      const proof = await tx.storedFile.findFirst({ where: { id: input.proofStoredFileId, status: StoredFileStatus.READY, purpose: StoragePurpose.EXPENSE_PROOF, targetType: StorageTargetType.EXPENSE, targetId: input.expenseId, targetQualifier: (await tx.expense.findUnique({ where: { id: input.expenseId }, select: { areaId: true } }))?.areaId, uploadedById: input.editedById }, select: { id: true } });
-      if (!proof) return null;
-      await tx.expenseRevision.create({ data: { expenseId: input.expenseId, revisionNo: nextRevision, editedById: input.editedById, snapshotJson: { ...snapshot, amount: snapshot?.amount.toString(), changeSummary: input.changeSummary } } });
-      const result = await tx.expense.update({ where: { id: input.expenseId }, data: { category: input.category, expenseDate: input.expenseDate, amount: input.amount, description: input.description, proofStoredFileId: input.proofStoredFileId, revisionNo: nextRevision } });
-      await tx.expenseRevisionRequest.updateMany({ where: { expenseId: input.expenseId, status: "OPEN" }, data: { status: "COMPLETED", resolvedAt: new Date() } });
-      return result;
-    });
-  }
-
   static async findManyForSiteManager(input: SiteManagerExpenseFilter, skip: number, take: number) {
     const where = buildSiteManagerExpenseWhereSql(input);
     const fromClause = Prisma.sql`

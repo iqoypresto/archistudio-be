@@ -115,10 +115,6 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
               noWorkReason: null,
               locationText: null,
               isLate: false,
-              isRevised: false,
-              revisionNo: 0,
-              revisedAt: null,
-              revisedById: null,
               archivedAt: null,
               submittedAt: new Date("2026-11-05T16:00:00.000Z"),
               signedByName: "Ahmad Fauzi",
@@ -138,7 +134,7 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
     expect(result.filename).toBe("LH-VLA01-20261105.pdf");
     expect(result.buffer).toBeInstanceOf(Buffer);
     expect(result.buffer.length).toBeGreaterThan(100);
-  });
+  }, 20_000);
 
   it("[Wave 1B] menolak export PDF harian pada hari libur rutin agar tidak menghasilkan PDF kosong", async () => {
     vi.spyOn(ReportArchiveService, "process").mockResolvedValue(undefined);

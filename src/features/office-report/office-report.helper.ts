@@ -1,4 +1,4 @@
-import { Prisma, ReportStatus, RevisionRequestStatus, Role } from "@prisma/client";
+import { Prisma, ReportStatus, Role } from "@prisma/client";
 import { parseDateOnlyUtc } from "../../helpers/date.helper.js";
 import type { AuthenticatedUser } from "../../types/express.js";
 import { ResponseError } from "../../utils/errors/response-error.util.js";
@@ -38,9 +38,7 @@ export function buildOfficeReportsWhere(query: OfficeReportListQuery): Prisma.Da
     };
   }
 
-  if (query.statusFilter === "REVISION_REQUESTED") {
-    where.revisionRequests = { some: { status: RevisionRequestStatus.OPEN } };
-  } else if (query.statusFilter === "LATE") {
+  if (query.statusFilter === "LATE") {
     where.isLate = true;
   } else if (query.statusFilter === "ON_TIME") {
     where.isLate = false;
@@ -79,8 +77,6 @@ export function mapOfficeReportListItem(record: OfficeReportListRecord): OfficeR
     status: record.status,
     isLate: record.isLate,
     lateLabel: record.isLate ? "Terlambat" : null,
-    isRevised: record.isRevised,
-    hasOpenRevisionRequest: record._count.revisionRequests > 0,
     submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
     archivedAt: record.archivedAt ? record.archivedAt.toISOString() : null,
     signedByName: record.signedByName,
@@ -113,7 +109,6 @@ export function mapOfficeReportDetail(record: OfficeReportDetailRecord): OfficeR
     status: record.status,
     isLate: record.isLate,
     lateLabel: record.isLate ? "Terlambat" : null,
-    isRevised: record.isRevised,
     submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
     archivedAt: record.archivedAt ? record.archivedAt.toISOString() : null,
     signedByName: record.signedByName,
@@ -136,8 +131,6 @@ export function mapOfficeReportDetail(record: OfficeReportDetailRecord): OfficeR
     workerCount: record.workerCount,
     noWorkReason: record.noWorkReason,
     locationText: record.locationText,
-    revisionNo: record.revisionNo,
-    revisedAt: record.revisedAt ? record.revisedAt.toISOString() : null,
     photos: record.photos.map((photo) => ({
       id: photo.id,
       storedFileId: photo.storedFileId,
@@ -149,20 +142,6 @@ export function mapOfficeReportDetail(record: OfficeReportDetailRecord): OfficeR
       sortOrder: photo.sortOrder,
       takenAt: photo.takenAt ? photo.takenAt.toISOString() : null,
       uploadedAt: photo.storedFile.uploadedAt?.toISOString() ?? null,
-    })),
-    revisions: record.revisions.map((rev) => ({
-      id: rev.id,
-      revisionNo: rev.revisionNo,
-      changeSummary: rev.changeSummary,
-      previousSnapshotJson: rev.previousSnapshotJson,
-      revisedByName: rev.revisedBy.name,
-      createdAt: rev.createdAt.toISOString(),
-    })),
-    revisionRequests: record.revisionRequests.map((req) => ({
-      id: req.id,
-      reason: req.reason,
-      createdAt: req.createdAt.toISOString(),
-      requestedBy: req.requestedBy,
     })),
   };
 }

@@ -41,7 +41,7 @@ export class OfficeReportValidation {
         dateFrom: reportDateSchema.optional(),
         dateTo: reportDateSchema.optional(),
         reportType: z.nativeEnum(ReportType).optional(),
-        statusFilter: z.enum(["ALL", "REVISION_REQUESTED", "LATE", "ON_TIME"]).default("ALL"),
+        statusFilter: z.enum(["ALL", "LATE", "ON_TIME"]).default("ALL"),
         sortBy: z.enum(["reportDate", "createdAt", "submittedAt"]).default("reportDate"),
         sortOrder: z.enum(["asc", "desc"]).default("desc"),
         // Parameter legacy dipertahankan di schema agar URL lama tidak ditolak 422, lalu diabaikan aman.

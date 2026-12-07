@@ -95,13 +95,5 @@ export class ReportValidation {
       reportType: z.nativeEnum(ReportType),
       photos: z.array(photoInputSchema).min(1).max(10),
     }),
-    revise: reportContentSchema.extend({
-      changeSummary: z
-        .string()
-        .trim()
-        .min(3, "Ringkasan perubahan revisi minimal 3 karakter.")
-        .max(500, "Ringkasan perubahan revisi maksimal 500 karakter."),
-    }),
-    revisionRequest: z.object({ reason: z.string().trim().min(1).max(1000) }),
   };
 }

@@ -113,20 +113,16 @@ describe("Field role report direct submission", () => {
     );
   });
 
-  it("Site Manager mengikuti alur Supervisor dan mengirim langsung tanpa approval terpisah", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-16T10:00:00.000Z"));
+  it("Site Manager tidak dapat mengirim melalui endpoint submit Supervisor", async () => {
     mockValidSubmit("sm-1");
-    const res = await invokeApp<ApiEnvelope<{ status: ReportStatus }>>(app, {
+    const res = await invokeApp<ApiEnvelope>(app, {
       method: "POST", path: "/api/v1/reports/submit",
       headers: fieldHeader(Role.SITE_MANAGER, "sm-1"), body: reportBody(),
     });
 
-    expect(res.status).toBe(201);
-    expect(res.body.data?.status).toBe(ReportStatus.SUBMITTED);
-    expect(ReportUploadSessionRepository.finalizeAndCreateReport).toHaveBeenCalledWith(
-      expect.objectContaining({ report: expect.objectContaining({ signedByName: "Budi Site Manager" }) }),
-    );
+    expect(res.status).toBe(403);
+    expect(res.body.error?.code).toBe("FORBIDDEN");
+    expect(ReportUploadSessionRepository.finalizeAndCreateReport).not.toHaveBeenCalled();
   });
 
   it("mengembalikan kewajiban tanggal hanya sebagai laporan yang belum terkirim", async () => {

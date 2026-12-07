@@ -5,6 +5,7 @@ import { ProjectRepository } from "../src/features/project/project.repository.js
 import { ProjectService } from "../src/features/project/project.service.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({
   prisma: {},
@@ -115,23 +116,8 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
   });
 
   it("[BR-03] Supervisor ditolak mengakses detail project jika bukan area penugasannya (403)", async () => {
-    vi.spyOn(ProjectRepository, "findById")
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: "proj-restricted",
-        code: "RST01",
-        name: "Project Restricted",
-        location: "Jakarta",
-        clientName: "PT Rahasia",
-        startDate: new Date(),
-        endDate: null,
-        status: ProjectStatus.BERJALAN,
-        timezone: "Asia/Jakarta",
-        routineHolidays: [0],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        areas: [],
-      });
+    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(null);
+    mockProjectAccessMeta({ id: "proj-restricted", code: "RST01" });
 
     await expect(
       ProjectService.getProjectById(supervisorActor, "proj-restricted"),
@@ -142,21 +128,7 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
   });
 
   it("[Update Project] Admin berhasil memperbarui project dan memvalidasi tanggal", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
-      id: "proj-1",
-      code: "VLA01",
-      name: "Villa Ubud Bali",
-      location: "Ubud, Bali",
-      clientName: "PT Graha Indah",
-      startDate: new Date("2026-11-01T00:00:00.000Z"),
-      endDate: null,
-      status: ProjectStatus.BERJALAN,
-      timezone: "Asia/Makassar",
-      routineHolidays: [0],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      areas: [],
-    });
+    mockProjectAccessMeta({ timezone: "Asia/Makassar" });
 
     const updateSpy = vi.spyOn(ProjectRepository, "update").mockResolvedValue({
       id: "proj-1",
@@ -188,23 +160,7 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
 
   it("[BR-39] Owner berhasil mengarsipkan project secara manual ke Archive", async () => {
     const ownerActor = { ...adminActor, id: "user-owner-1", role: Role.OWNER, username: "owner1" };
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
-      id: "proj-1",
-      code: "VLA01",
-      name: "Villa Ubud Bali",
-      location: "Ubud, Bali",
-      clientName: "PT Graha Indah",
-      startDate: new Date("2026-11-01T00:00:00.000Z"),
-      endDate: null,
-      status: ProjectStatus.BERJALAN,
-      timezone: "Asia/Makassar",
-      routineHolidays: [0],
-      completedAt: null,
-      archivedAt: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      areas: [],
-    });
+    mockProjectAccessMeta({ timezone: "Asia/Makassar" });
 
     const archivedAt = new Date("2026-11-19T12:00:00.000Z");
     const archiveSpy = vi.spyOn(ProjectRepository, "markArchived").mockResolvedValue({

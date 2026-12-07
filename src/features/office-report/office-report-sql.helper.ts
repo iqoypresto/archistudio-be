@@ -7,19 +7,12 @@ const REPORT_TYPE_SQL: Record<ReportType, Prisma.Sql> = {
   [ReportType.NO_WORK]: Prisma.sql`dr.report_type = 'NO_WORK'`,
 };
 
-const OPEN_REVISION_EXISTS_SQL = Prisma.sql`EXISTS (
-  SELECT 1
-  FROM daily_report_revision_requests rr
-  WHERE rr.report_id = dr.id AND rr.status = 'OPEN'
-)`;
-
 function escapeLikePattern(value: string): string {
   const escaped = value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
   return `%${escaped}%`;
 }
 
 function buildStatusFilterSql(statusFilter: OfficeReportListQuery["statusFilter"]): Prisma.Sql | null {
-  if (statusFilter === "REVISION_REQUESTED") return OPEN_REVISION_EXISTS_SQL;
   if (statusFilter === "LATE") return Prisma.sql`dr.is_late = true`;
   if (statusFilter === "ON_TIME") return Prisma.sql`dr.is_late = false`;
   return null;
@@ -89,11 +82,11 @@ function buildSecondaryOrderSql(
     : Prisma.sql`dr.report_date DESC, dr.id DESC`;
 }
 
-/** Membentuk ORDER BY prioritas Office: revisi terbuka selalu teratas, lalu sortBy & tie-breaker id. */
+/** Membentuk ORDER BY laporan harian Office berdasarkan sortBy & tie-breaker id. */
 export function buildOfficeReportsPriorityOrderSql(
   sortBy: OfficeReportListQuery["sortBy"],
   sortOrder: OfficeReportListQuery["sortOrder"],
 ): Prisma.Sql {
   const secondaryOrder = buildSecondaryOrderSql(sortBy, sortOrder);
-  return Prisma.sql`ORDER BY CASE WHEN ${OPEN_REVISION_EXISTS_SQL} THEN 0 ELSE 1 END ASC, ${secondaryOrder}`;
+  return Prisma.sql`ORDER BY ${secondaryOrder}`;
 }

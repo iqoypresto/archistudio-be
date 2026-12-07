@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { AreaRepository } from "../src/features/area/area.repository.js";
 import { AreaService } from "../src/features/area/area.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { ProjectService } from "../src/features/project/project.service.js";
 import { assertCanReadReport, buildReportsWhere } from "../src/features/report/report.guard.js";
 import { UploadRepository } from "../src/features/upload/upload.repository.js";
@@ -14,6 +13,7 @@ import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import * as driveSessionCrypto from "../src/utils/storage/drive-session.crypto.js";
 import * as driveUploadAdapter from "../src/utils/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 import { makeReportRecord } from "./helpers/report-fixture.helper.js";
 
 vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
@@ -93,12 +93,7 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
   });
 
   it("Comms attachment dapat dibuat OWNER/ADMIN; role field hanya membaca", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({
-      id: PROJ_ID, code: "VLA01", name: "Villa", location: "Bali", clientName: "Klien",
-      startDate: now, endDate: null, status: ProjectStatus.BERJALAN, timezone: "Asia/Jakarta",
-      routineHolidays: [0], completedAt: null, archivedAt: null,
-      createdAt: now, updatedAt: now, areas: [],
-    });
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Jakarta" });
     vi.spyOn(UploadRepository, "projectAcceptsFiles").mockResolvedValue(true);
     vi.spyOn(driveUploadAdapter, "createDriveUploadSession").mockResolvedValue("https://www.googleapis.com/upload/drive/v3/files?upload_id=session-1");
     vi.spyOn(driveSessionCrypto, "encryptDriveSessionUri").mockReturnValue("enc:session-1");

@@ -37,26 +37,26 @@ function authHeader(role: Role, sub = "user-cr01") {
   };
 }
 
-function makeOfficeReportRow(id: string, openRevisions: number, isLate: boolean) {
+function makeOfficeReportRow(id: string, isLate: boolean) {
   return {
     id, reportNumber: `LH/PRJ/A/${id}`, reportDate: new Date("2026-12-01T00:00:00.000Z"),
-    reportType: ReportType.WORK, status: ReportStatus.SUBMITTED, isLate, isRevised: false,
+    reportType: ReportType.WORK, status: ReportStatus.SUBMITTED, isLate,
     submittedAt: now, archivedAt: null, signedByName: "Budi", signedByTitle: "Supervisor",
     area: {
       id: AREA_ID, code: "A", name: "Struktur",
       project: { id: PROJECT_ID, code: "PRJ", name: "Villa", timezone: "Asia/Jakarta", status: ProjectStatus.BERJALAN, archivedAt: null },
     },
     supervisor: { id: "sup-1", name: "Budi", jobTitle: "Supervisor", role: Role.SUPERVISOR },
-    _count: { photos: 1, revisionRequests: openRevisions },
+    _count: { photos: 1 },
   };
 }
 
-describe("CR-01 — Office Daily Reports (statusFilter & prioritas Perlu Revisi)", () => {
+describe("CR-01 — Office Daily Reports (statusFilter, sortBy & pagination)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("menerima statusFilter valid, menolak nilai invalid (422), dan menyusun SQL prioritas revisi terbuka di atas", async () => {
+  it("menerima statusFilter valid, menolak nilai invalid & REVISION_REQUESTED (422), dan menyusun ORDER BY tanpa revisi", async () => {
     const findSpy = vi.spyOn(OfficeReportRepository, "findPaginated").mockResolvedValue([[], 0]);
-    for (const statusFilter of ["ALL", "REVISION_REQUESTED", "LATE", "ON_TIME"] as const) {
+    for (const statusFilter of ["ALL", "LATE", "ON_TIME"] as const) {
       const res = await invokeApp(app, {
         method: "GET",
         path: `/api/v1/office/reports?statusFilter=${statusFilter}&sortBy=submittedAt&sortOrder=asc`,
@@ -64,18 +64,22 @@ describe("CR-01 — Office Daily Reports (statusFilter & prioritas Perlu Revisi)
       });
       expect(res.status).toBe(200);
     }
-    expect(findSpy).toHaveBeenCalledTimes(4);
+    expect(findSpy).toHaveBeenCalledTimes(3);
 
-    const invalid = await invokeApp(app, {
-      method: "GET",
-      path: "/api/v1/office/reports?statusFilter=UNKNOWN",
-      headers: authHeader(Role.ADMIN),
-    });
-    expect(invalid.status).toBe(422);
-
-    const parsedRev = OfficeReportValidation.QUERY.list.parse({ statusFilter: "REVISION_REQUESTED" });
-    expect(buildOfficeReportsWhere(parsedRev).revisionRequests).toEqual({ some: { status: "OPEN" } });
-    expect(buildOfficeReportsWhereSql(parsedRev).sql).toContain("daily_report_revision_requests");
+    const [invalidUnknown, invalidRevision] = await Promise.all([
+      invokeApp(app, {
+        method: "GET",
+        path: "/api/v1/office/reports?statusFilter=UNKNOWN",
+        headers: authHeader(Role.ADMIN),
+      }),
+      invokeApp(app, {
+        method: "GET",
+        path: "/api/v1/office/reports?statusFilter=REVISION_REQUESTED",
+        headers: authHeader(Role.ADMIN),
+      }),
+    ]);
+    expect([invalidUnknown.status, invalidRevision.status]).toEqual([422, 422]);
+    expect(OfficeReportValidation.QUERY.list.safeParse({ statusFilter: "REVISION_REQUESTED" }).success).toBe(false);
 
     const parsedLate = OfficeReportValidation.QUERY.list.parse({ statusFilter: "LATE" });
     expect(buildOfficeReportsWhere(parsedLate).isLate).toBe(true);
@@ -86,18 +90,18 @@ describe("CR-01 — Office Daily Reports (statusFilter & prioritas Perlu Revisi)
     expect(buildOfficeReportsWhereSql(parsedOnTime).sql).toContain("dr.is_late = false");
 
     const orderSql = buildOfficeReportsPriorityOrderSql("submittedAt", "asc").sql;
-    expect(orderSql).toContain("CASE WHEN EXISTS");
-    expect(orderSql).toContain("rr.status = 'OPEN'");
-    expect(orderSql).toContain("dr.submitted_at ASC, dr.id ASC");
+    expect(orderSql).toBe("ORDER BY dr.submitted_at ASC, dr.id ASC");
+    expect(orderSql).not.toContain("daily_report_revision_requests");
+    expect(orderSql).not.toContain("CASE WHEN EXISTS");
   });
 
-  it("OfficeReportRepository.findPaginated menjaga urutan prioritas SQL dan totalItems akurat saat hidrasi", async () => {
-    const rowRev = makeOfficeReportRow("rep-rev", 1, false);
-    const rowNorm = makeOfficeReportRow("rep-norm", 0, true);
+  it("OfficeReportRepository.findPaginated menjaga urutan SQL dan totalItems akurat saat hidrasi", async () => {
+    const rowFirst = makeOfficeReportRow("rep-first", false);
+    const rowSecond = makeOfficeReportRow("rep-second", true);
     vi.mocked(prisma.$queryRaw)
-      .mockResolvedValueOnce([{ id: "rep-rev" }, { id: "rep-norm" }])
+      .mockResolvedValueOnce([{ id: "rep-first" }, { id: "rep-second" }])
       .mockResolvedValueOnce([{ total: 12n }]);
-    vi.mocked(prisma.dailyReport.findMany).mockResolvedValueOnce([rowNorm, rowRev] as never);
+    vi.mocked(prisma.dailyReport.findMany).mockResolvedValueOnce([rowSecond, rowFirst] as never);
 
     const query = OfficeReportValidation.QUERY.list.parse({ page: 2, pageSize: 2, sortBy: "reportDate", sortOrder: "desc" });
     const [rows, total] = await OfficeReportRepository.findPaginated({
@@ -109,7 +113,7 @@ describe("CR-01 — Office Daily Reports (statusFilter & prioritas Perlu Revisi)
     });
 
     expect(total).toBe(12);
-    expect(rows.map((r) => r.id)).toEqual(["rep-rev", "rep-norm"]);
+    expect(rows.map((r) => r.id)).toEqual(["rep-first", "rep-second"]);
   });
 });
 

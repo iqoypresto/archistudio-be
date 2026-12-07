@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { AreaRepository } from "../src/features/area/area.repository.js";
 import { AreaService } from "../src/features/area/area.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
 import { UserRepository } from "../src/features/user/user.repository.js";
 import { signAccessToken } from "../src/utils/auth/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 const mockFindManyAreas = vi.hoisted(() => vi.fn());
 vi.mock("../src/configs/prisma-client.config.js", () => ({
@@ -71,6 +71,8 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
   beforeEach(() => {
     vi.restoreAllMocks();
     mockFindManyAreas.mockReset();
+    mockProjectAccessMeta();
+    vi.spyOn(AreaRepository, "findSupervisorAssignmentAt").mockResolvedValue(null);
   });
 
   it("[AC-24.1 / BR-09] Owner/Admin dapat menugaskan supervisor yang sama ke beberapa area/project berbeda", async () => {
@@ -121,7 +123,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
   });
 
   it("[AC-24.2 / BR-03, BR-09] SUPERVISOR ditolak 403 AREA_SCOPE_FORBIDDEN pada project tanpa area aktif", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(baseProject);
+    mockProjectAccessMeta({ id: baseProject.id });
     vi.spyOn(AreaRepository, "findManyByProjectId").mockResolvedValue([]);
 
     await expect(AreaService.getAreasByProject(supervisorActor, "proj-1")).rejects.toMatchObject({
@@ -173,7 +175,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
   });
 
   it("[BR-12 / BR-39] Menolak 422 PROJECT_ALREADY_COMPLETED saat mutasi area/penugasan pada project selesai atau arsip", async () => {
-    vi.spyOn(ProjectRepository, "findById").mockResolvedValue({ ...baseProject, status: ProjectStatus.SELESAI });
+    mockProjectAccessMeta({ id: baseProject.id, status: ProjectStatus.SELESAI });
     await expect(
       AreaService.createArea(ownerActor, "proj-1", {
         code: "C",
