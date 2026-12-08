@@ -1,6 +1,6 @@
 # 02 — PRD dan status implementasi E2E
 
-Status dibandingkan dengan source BE/FE `develop` pada 8 Desember 2026. Ini adalah kebutuhan **dan** status implementasinya; `Ada di kode` tidak berarti sudah diuji di browser atau production. ID `BR-*` lama dipertahankan sebagai rujukan keputusan; katalog rinci historis berada di `architecture-revision/02-prd.md`.
+Status dibandingkan dengan source BE/FE `develop` pada 8 Desember 2026. Ini adalah kebutuhan **dan** status implementasinya; `Ada di kode` tidak berarti sudah diuji di browser atau production. ID `BR-*` lama dipertahankan sebagai rujukan keputusan; katalog rinci historis berada di `be/docs/architecture-revision/02-prd.md` dan dapat memuat aturan yang kemudian dibatalkan.
 
 | Kebutuhan / rujukan | Perilaku yang disetujui | Status kode saat audit |
 | --- | --- | --- |
@@ -9,8 +9,8 @@ Status dibandingkan dengan source BE/FE `develop` pada 8 Desember 2026. Ini adal
 | Harian SPV, `BR-44/45` | Cutoff 17 WIB; terlambat tetap diterima; tanggal tertua wajib dahulu | Ada. BE mengirim obligation/status, FE membantu menonaktifkan aksi yang belum boleh. Tidak ada endpoint unlock. |
 | Weekly/urgent SM, `BR-46/47` | Weekly per area per minggu, Sabtu 18 WIB; susulan minggu lalu diterima; urgent mandiri | Ada di route/service dan UI. Penyimpanan/Drive E2E browser belum diuji. |
 | Visibilitas laporan, `BR-48` | Owner membaca laporan; SM aktif membaca laporan SPV sebelum masa tugasnya | Ada untuk baca laporan/foto pada scope area aktif. Akses setelah penugasan berakhir belum diputuskan. |
-| Revisi SPV, `BR-49`, `US-37`, `AC-37.1/37.2` | SPV/SM mengajukan revisi, SPV mengubah, audit jejak | **Gap:** tidak ada endpoint aktif pengajuan/perubahan revisi pada route laporan saat ini. Jangan tampilkan sebagai kemampuan selesai. |
-| Expense, `BR-50..55` | SPV mencatat pengeluaran, ringkasan mingguan; role berizin membaca/ekspor | Pencatatan, baca, agregasi dan ekspor ada. Format ekspor BE **CSV**, bukan `.xlsx`; klaim “Excel file” berarti dibuka Excel, bukan workbook native. Pengajuan revisi expense tidak terlihat pada route aktif. |
+| Revisi laporan SPV, `BR-49`, `US-37`, `AC-37.1/37.2` historis | Tim memutuskan membuang fitur revisi laporan | **Dibatalkan**, bukan gap implementasi. Tidak ada endpoint, UI, atau model revisi aktif; AC historis tidak menjadi syarat rilis. |
+| Expense, `BR-50..55` | SPV mencatat pengeluaran, ringkasan mingguan; role berizin membaca/ekspor | Pencatatan, baca, agregasi dan ekspor ada. Format aktual **CSV** (`text/csv`, nama `.csv`), bisa dibuka Excel tetapi bukan workbook `.xlsx`. Tidak ada alur revisi expense aktif; kebutuhan revisinya perlu dipastikan terpisah jika masih diinginkan. |
 | Office | Project/area/member, dashboard, laporan, archive, drawing, dokumen, comms, PDF, freelance/Agent payment | Route dan UI ada. Izin dan scope tetap harus diuji dengan akun nyata sebelum rilis. |
 | File privat | Upload resumable, simpan metadata, baca berizin | Ada. Drive nyata dan seluruh role target belum diuji pada audit ini. |
 
@@ -23,4 +23,73 @@ Status dibandingkan dengan source BE/FE `develop` pada 8 Desember 2026. Ini adal
 
 ## Batas ruang lingkup
 
-Tidak ada lock tunggakan/manual unlock aktif. Tidak ada approval SM untuk laporan SPV. `ReportUnlock` di schema adalah residu historis, bukan fitur. Modul revisi laporan dan revisi expense yang dijanjikan spesifikasi lama harus diputuskan sebagai pekerjaan lanjutan, bukan dianggap telah memenuhi acceptance criteria. Lihat [audit](AUDIT-E2E-2026-12-08.md).
+Tidak ada lock tunggakan/manual unlock aktif. Tidak ada approval SM untuk laporan SPV. `ReportUnlock` di schema adalah residu historis, bukan fitur. **Revisi laporan SPV sengaja dibuang oleh keputusan tim**; jangan memasukkannya ke backlog sebagai kekurangan. Kebutuhan revisi expense dari spesifikasi lama belum dikonfirmasi pada percakapan ini dan tidak ada di alur aktif. Lihat [audit](AUDIT-E2E-2026-12-08.md).
+
+## Aktor, tujuan, dan cakupan
+
+| Aktor | Tujuan dan data yang digunakan | Batas yang wajib ditegakkan BE |
+| --- | --- | --- |
+| Owner | Mengelola proyek, akun, pembayaran dan seluruh laporan yang berizin | Akun harus aktif; operasi sensitif tetap memakai role Owner. |
+| Admin | Membantu operasi Office, proyek, area, akun, dashboard dan laporan | Tidak otomatis mendapat hak pembayaran Agent/Freelance atau dokumen keluar khusus Owner. |
+| Supervisor | Melihat satu area aktif, membuat laporan harian berurutan, mencatat expense dan membaca data lapangan yang diizinkan | Tidak dapat melompati tanggal tertua, mengirim untuk area lain, atau mengekspor expense. |
+| Site Manager | Memegang beberapa area, mengirim weekly/urgent, membaca laporan SPV dalam area aktif, memantau expense dalam cakupan | Baca laporan sebelum tanggal mulai assignment dibolehkan selama assignment area sekarang aktif; scope finance tetap tersendiri. |
+
+## Aturan bisnis aktif dan contoh hasil
+
+| ID rujukan | Aturan | Contoh penerimaan/penolakan |
+| --- | --- | --- |
+| `BR-42/43` | Role dan scope diputuskan BE; SPV paling banyak satu area aktif, SM beberapa | Penugasan SPV ke area kedua yang overlap ditolak; histori area pertama tetap tersimpan. |
+| `BR-44/45` | Tanggal bisnis WIB, harian SPV batas 17:00:00.000; submit terlambat boleh, tanggal kewajiban tertua wajib pertama | Laporan Senin yang dikirim Selasa diterima dan terlambat bila tidak ada kewajiban lebih tua; mencoba Selasa sebelum Senin mendapat `409 PREVIOUS_REPORT_REQUIRED`. |
+| `BR-46/47` | Satu weekly SM per area/minggu, Sabtu 18:00:00.000 WIB; urgent independen | Weekly Sabtu yang dikirim Senin berikutnya tetap untuk minggu itu dan terlambat; urgent Minggu tidak menutup kewajiban weekly. |
+| `BR-48` | Laporan SPV/SM dapat dibaca tanpa approval SM; SM aktif melihat laporan SPV area itu termasuk yang lebih lama | SM yang baru mulai bertugas dapat membuka laporan SPV area yang dibuat sebelumnya, tetapi tidak memperoleh hak pembayaran. |
+| `BR-50..53` | Expense SPV memiliki area/proyek, tanggal, kategori, nominal, keterangan dan bukti; ringkasan berdasarkan minggu Senin–Minggu | Kategori dan persentase berasal dari agregasi BE berdasar tanggal transaksi, bukan jam upload/browser. |
+| `BR-54/55` | Baca expense sesuai role/scope; SPV tidak ekspor; non-SPV berizin dapat ekspor | BE mengirim CSV, bukan `.xlsx` atau PDF. Klaim revisi expense di dokumen lama belum dijadikan kontrak aktif. |
+
+## Peta user story historis ke produk saat ini
+
+ID mempertahankan keterlacakan ke PRD lama, tetapi deskripsi di bawah mengikuti keputusan terakhir dan source. `Aktif` berarti kebutuhan berada dalam lingkup saat ini, bukan klaim telah diuji production.
+
+| ID lama | Lingkup saat ini | Status dan perubahan penting |
+| --- | --- | --- |
+| `US-01`–`US-03` | Login serta pengelolaan akun Owner/Admin | Aktif; transport auth sekarang cookie/CSRF, disable mencabut sesi. |
+| `US-04`–`US-06` | Project, area, histori penugasan | Aktif; SPV satu area aktif, SM beberapa area. |
+| `US-07`–`US-09` | Kewajiban dan submit harian WORK/NO_WORK | Aktif; tanggal tertua wajib, terlambat tetap boleh. |
+| `US-10`, `US-11`, `US-25` | Kunci bertahap dan buka kunci manual | Dibatalkan; jangan bangun tombol/route unlock. |
+| `US-12`, `US-13` | Dashboard dan baca detail laporan | Aktif; status/filter dari BE, tanpa status revisi. |
+| `US-14` | Owner merevisi laporan terkirim | Dibatalkan bersama fitur revisi laporan; tidak ada edit report aktif. |
+| `US-15`, `US-21`, `US-27` | Ekspor PDF laporan harian, bulanan dan rentang | Route Office aktif; hak Owner/Admin sesuai router. |
+| `US-16`, `US-26` | Foto/waktu laporan dan arsip baca | Aktif pada alur laporan/Office saat ini. |
+| `US-17`–`US-20`, `US-22`, `US-23` | Pembayaran, drawing, dokumen, comms, archive, navigasi | Route dan layar aktif dengan scope masing-masing. |
+| `US-24` versi lama | SPV yang sama pada beberapa area | Diganti keputusan satu SPV paling banyak satu area aktif. |
+| `US-28`–`US-31` | Home/riwayat SPV, splash, file privat | Ada pada FE/BE; validasi browser/file nyata tetap gate. |
+| `US-32`, `US-33` | Pengalaman role, weekly/urgent SM | Aktif; weekly bisa disusulkan untuk minggu lama. |
+| `US-34`, `US-35` | Expense SPV dan ringkasan mingguan | Aktif; BE menyimpan transaksi dan menghitung agregasi. |
+| `US-36` | Baca/ekspor keuangan untuk role berizin | Aktif sebagai **CSV**, bukan workbook Excel `.xlsx`. |
+| `US-37` | Permintaan/penyuntingan revisi laporan SPV | **Dibatalkan oleh tim**; `AC-37.1/37.2` tidak diuji sebagai syarat rilis. |
+
+## Kebutuhan fungsional dan nonfungsional
+
+| Kelompok | Kebutuhan kerja | Bukti/gate |
+| --- | --- | --- |
+| Auth dan privasi | Credential hanya ke BE; cookie HttpOnly; CSRF untuk mutasi; izin dinilai per request | Source dan tes otomatis ada; HTTPS browser/multi perangkat perlu E2E staging. |
+| Integritas laporan | Satu laporan per area/tanggal; foto dan isi valid; tanggal tertua harus dipenuhi; late tetap bisa dikirim | Guard, transaksi dan constraint ada; race DB nyata perlu diuji. |
+| Integritas assignment | Area tidak memiliki penugasan aktif ganda; SPV tidak memegang dua area aktif; histori tidak hilang | Guard transaksi/indeks parsial ada; uji konkurensi nyata perlu dilakukan. |
+| Privasi file | File Drive tidak publik; unduh dan cache bersyarat melewati otorisasi | Route dan test ada; pengujian Drive dan cache browser nyata perlu. |
+| Performa | Filter, pagination, agregasi dan status ditentukan BE; pool DB tidak dibuat per request | Struktur source ada; angka latensi/query production belum diukur pada audit ini. |
+| Ketahanan UI | Loading/error/empty/success, retry, draf form tab, upload dapat dipulihkan | Source/tes FE ada; pemeriksaan viewport dan aksesibilitas nyata perlu. |
+| Audit operasional | Keputusan, migrasi, dan hasil E2E dicatat tanpa credential | Dokumen dan gate [07](07-development-plan.md); belum setara laporan uji staging. |
+
+## Acceptance criteria kerja tim
+
+| Skenario | Kondisi awal dan tindakan | Hasil yang harus terlihat |
+| --- | --- | --- |
+| Auth | Owner menonaktifkan akun yang punya sesi aktif | Request baru akun itu ditolak sesudah transaksi disable selesai; browser diarahkan login. Request yang sudah berjalan mungkin selesai. |
+| Waktu SPV | SPV submit tepat pukul 17:00:00.000 WIB lalu contoh lain 17:00:00.001 | Pertama tepat waktu; kedua diterima dan terlambat. |
+| Urutan SPV | Senin masih wajib, SPV memilih Selasa | Tombol FE boleh dibatasi; BE wajib menolak Selasa `PREVIOUS_REPORT_REQUIRED` dan tetap mengizinkan Senin. |
+| Weekly SM | Sabtu terlewat, SM submit Senin untuk `weekStart` Senin sebelumnya | Tersimpan sebagai weekly minggu sebelumnya, bertanda terlambat; weekly duplikat ditolak. |
+| Urgent SM | SM membuat urgent saat weekly minggu itu belum ada | Urgent tersimpan, weekly tetap menjadi kewajiban terpisah. |
+| Riwayat | SM aktif membuka laporan SPV area sebelum tanggal mulai assignment | Daftar, detail dan file/foto laporan dapat dibaca; expense lama mengikuti aturan scope expense sendiri. |
+| Ekspor expense | Owner/Admin/SM berizin memilih minggu | Unduhan `.csv` dengan `text/csv`; SPV ditolak bila mencoba endpoint ekspor. |
+| File privat | Pengguna tanpa sesi atau di luar scope meminta isi file | BE menolak, termasuk saat browser mengirim header cache bersyarat. |
+
+Kriteria di tabel merupakan target perilaku; keberadaan source/test mock tidak menyatakan skenario sudah dieksekusi pada browser dan database production. Rencana uji lingkungan nyata ada di [07](07-development-plan.md).

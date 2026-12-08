@@ -14,3 +14,36 @@ Status 8 Desember 2026. Repositori Git terpisah berada di `be/` (Express 5, Type
 Gunakan `.env.example` masing-masing repo untuk daftar variabel tanpa menyalin kredensial ke dokumentasi. Jalankan `npm ci`, kemudian dari `be/`: `npm run prisma:generate`, `npm run dev`, `npm test`, `npm run typecheck`, `npm run typecheck:scripts`, `npm run lint`, `npm run audit:boundaries`, `npm run build`. Dari `fe/`: `npm run dev`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. `prisma:migrate` mengubah database dan memiliki gate tersendiri pada [07](07-development-plan.md).
 
 Folder `scripts/` digunakan untuk development/audit; baca README folder tersebut sebelum menjalankan skrip yang menyentuh database atau penyimpanan. Audit keamanan dan data demo perlu ditinjau ulang sebelum production. Jangan commit `.env`, output build, atau kredensial. Update docs lintas repo dalam dua commit yang berkaitan agar tim tidak menerima kontrak berbeda.
+
+## Konfigurasi lingkungan yang relevan
+
+| Repo | Variabel | Fungsi dan batas |
+| --- | --- | --- |
+| BE | `NODE_ENV`, `PORT`, `TRUST_PROXY`, `CORS_ORIGIN` | Mode server, listener, proxy tepercaya, daftar origin browser yang diizinkan. |
+| BE | `DATABASE_URL`, `DIRECT_URL` | Koneksi runtime dan koneksi langsung migrasi; jangan diekspos melalui variabel `NEXT_PUBLIC_*`. |
+| BE | `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS` | Pool pg singleton per proses; nilai default runtime ada di `src/core/config/env.config.ts`. |
+| BE | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_DAYS` | Tanda tangan dan umur token. Produksi menolak secret default, secret sama, atau secret kurang dari 32 karakter. Default source: access 15 menit, refresh 30 hari. |
+| BE | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_DRIVE_FOLDER_ID`, `FILE_SESSION_ENCRYPTION_KEY` | Akses server ke Drive privat dan enkripsi URI sesi upload. |
+| BE | `UPLOAD_CLEANUP_TOKEN` | Secret untuk `POST /api/v1/uploads/cleanup` oleh scheduler, bukan credential browser. |
+| FE | `NEXT_PUBLIC_API_URL`, `API_PROXY_TARGET` | URL API yang dipakai browser (disarankan relatif `/api/v1`) dan tujuan proxy hanya di server Next.js. |
+
+Nilai pada `.env.example` adalah contoh development. Source BE memiliki default lokal agar tes bisa berjalan, tetapi mode production menolak default penting; jangan memakai contoh sebagai kredensial production. Jangan menyalin `.env.local` atau hasil output audit yang berisi token ke dokumen.
+
+## Perintah per repositori
+
+| BE | Tujuan | FE | Tujuan |
+| --- | --- | --- | --- |
+| `npm run dev` | Server watch | `npm run dev` | Server Next development |
+| `npm run prisma:generate` | Generate Prisma Client setelah schema berubah | `npm run build` | Build production Next |
+| `npm run typecheck` | Typecheck source dan test | `npm run typecheck` | Typecheck FE |
+| `npm run typecheck:scripts` | Typecheck script manual | `npm run lint` | Lint FE |
+| `npm run lint` | Lint source, test, Prisma, scripts | `npm test` | Test Node bawaan |
+| `npm run audit:boundaries` | Verifikasi batas layer/workspace | `npm run audit:knip` | Cari file/export tidak dipakai |
+| `npm test` | Tes Vitest | `npm run start` | Jalankan output build |
+| `npm run build` | Bersihkan `dist/`, lalu compile |  |  |
+
+`npm run prisma:migrate` melakukan perubahan database dan tidak dijalankan hanya untuk pemeriksaan source. Lihat gate migrasi [04](04-database-erd.md) dan [07](07-development-plan.md). BE dan FE tidak berbagi package manager workspace; jalankan perintah dari folder repo masing-masing.
+
+## Tata kelola dokumen dan Git
+
+`be/docs` dan `fe/docs` adalah dokumen tim yang ikut Git. Folder `docs` pada workspace induk berada di luar kedua repo dan berperan sebagai arsip kerja. Setiap perubahan keputusan produk harus menyebut tanggal/sumber keputusan, mengubah PRD, desain, kontrak dan skenario uji yang relevan, lalu disalin ke kedua repo bila lintas sistem. Riwayat lama dipertahankan untuk penelusuran, tetapi diberi label arsip agar tidak diperlakukan sebagai pekerjaan aktif.

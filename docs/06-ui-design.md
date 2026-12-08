@@ -15,3 +15,55 @@ Sumber route adalah `fe/src/app`; route group `(auth)`, `(office)`, `(fields)` t
 Halaman `page.tsx` menghubungkan URL ke komponen workspace. Hook React Query mengambil data lewat API client `src/core/api/http-client.ts` dan modul API fitur. Draf laporan SPV dapat tersimpan di `sessionStorage` agar formulir pulih; itu bukan token auth. `AuthBootstrap` mengarahkan role ke shell yang sesuai. UI tidak boleh menyimpulkan keterlambatan dari jam browser sebagai keputusan akhir.
 
 Dokumen desain layar lama seperti `supervisor-mobile-redesign-plan.md` dan `login-splash-motion.md` mencatat keputusan visual pada masanya. Gunakan route dan alur pada dokumen ini bila path lama seperti `/field/*` muncul di catatan lama. Audit visual responsif/aksesibilitas melalui browser nyata belum dilakukan pada pekerjaan sinkronisasi dokumen ini.
+
+## Shell, navigasi, dan state umum
+
+`app/layout.tsx` memuat style/provider; `(auth)` memakai tampilan login; `(office)` memakai shell navigasi Office; `(fields)` membagi layout Supervisor dan Site Manager. `AuthBootstrap` menahan konten saat `/auth/me` masih berjalan, lalu mengarahkan pengguna ke home role yang sesuai. URL Office utama `/office/*`, SPV `/fields/supervisor/*`, SM `/fields/site-manager/*`; route group dalam tanda kurung bukan URL.
+
+Layar data sebaiknya mengomunikasikan empat keadaan: memuat, gagal (dengan retry), kosong, dan berisi. Banyak komponen saat ini memakai `AsyncStateView` atau fallback khusus. Itu adalah panduan presentasi, bukan alasan FE mengganti filter/status BE. Pengguna yang menerima `401` terminal keluar dari shell setelah cache privat dibersihkan. Akses `403` harus terlihat sebagai penolakan, bukan daftar kosong palsu.
+
+## Rincian halaman Office
+
+| URL/kelompok | Data dan tindakan | Keputusan BE yang dipakai UI |
+| --- | --- | --- |
+| `/office/dashboard` | Ringkasan proyek/area, status laporan, kedisiplinan SPV; pilihan filter/search | KPI, statusFilter, tier dan hasil urut/filter dari endpoint dashboard. |
+| `/office/projects`, `/office/projects/[projectId]` | Daftar/detail, area, assignment, lifecycle project | Role mutasi, assignment aktif dan riwayat, eligibility proyek dari BE. |
+| `/office/archive` | Kelompok project arsip dan jumlah | Status arsip, tahun/kelompok dan total dari BE; FE tidak membangun ulang hitungan. |
+| `/office/projects/[projectId]/drawings` | Daftar, cari, arsip drawing | Hasil pencarian/status arsip dari BE, aksi mutasi Owner. |
+| `/office/projects/[projectId]/document-out` | Daftar dan unggah Quotation/BAST/Invoice | Otorisasi Owner dan validasi file di BE. |
+| `/office/projects/[projectId]/comms/in`, `/comms/out` | Komunikasi masuk/keluar, lampiran dan filter | Direction, pencarian, urutan dan scope dari BE. |
+| `/office/projects/[projectId]/document-in/reports/daily`, `/monthly` | Akses laporan dalam konteks proyek | Filter laporan dan PDF di BE. |
+| `/office/reports`, `/office/reports/[reportId]` | Daftar/detail, foto, export PDF laporan/rentang | Data laporan, late/status, halaman dan hak baca dari BE. Tidak ada tombol revisi laporan aktif. |
+| `/office/site-manager-reports`, detail | Daftar dan detail laporan weekly/urgent SM | Isi dan foto dari BE tanpa approval tambahan. |
+| `/office/finance` | Daftar/rekap expense, ekspor | Ringkasan dan izin dari BE; tombol menyimpan `.csv`, bukan `.xlsx`. |
+| `/office/members` | Pengelolaan akun dan status aktif | Disable/reset/role dilakukan BE; UI tidak menentukan apakah sesi lain masih sah. |
+| `/office/hr/freelance/payment`, `/office/hr/agent/payment` | Pembayaran/cicilan/catatan | Endpoint Owner saja; admin tidak boleh diberi akses lewat UI. |
+
+## Rincian halaman Supervisor
+
+| URL/kelompok | Perilaku UI | Kontrak akhir |
+| --- | --- | --- |
+| `/fields/supervisor/home` | Ringkasan tugas/area dan tautan tindakan | Data home dari BE, bukan hitungan kewajiban FE. |
+| `/fields/supervisor/projects`, detail, drawing, comms | Baca proyek/area dan lampiran dalam scope | BE menolak area di luar assignment. |
+| `/fields/supervisor/reports` | Daftar kewajiban dan riwayat, filter/status | BE menyediakan `my-obligations`, status, paginasi dan tanggal tertua. |
+| `/fields/supervisor/reports/new` | Form laporan WORK/NO_WORK, foto, review dan konfirmasi; tombol untuk tanggal berikutnya dapat nonaktif | Submit selalu dicek BE: satu area aktif, tanggal sah, foto, urutan tertua, late 17 WIB. Draf `sessionStorage` hanya membantu pulih form. |
+| `/fields/supervisor/reports/[reportId]`, `/history` | Detail, galeri foto, daftar laporan lampau | BE memverifikasi scope file/detail. Tidak ada edit/revisi laporan. |
+| `/fields/supervisor/finance` | Catat pengeluaran dengan bukti, lihat daftar dan ringkasan mingguan | BE memvalidasi nominal/kategori/area; SPV tidak mengekspor. |
+
+Jika tanggal tertua melewati cutoff, label UI harus mengatakan **terlambat tetapi tetap dapat dikirim**. Jika user mencoba tanggal berikutnya, FE dapat menonaktifkan tombol namun BE tetap wajib mengembalikan `PREVIOUS_REPORT_REQUIRED` pada request langsung. Jam browser tidak menjadi sumber kebenaran status.
+
+## Rincian halaman Site Manager
+
+| URL/kelompok | Perilaku UI | Kontrak akhir |
+| --- | --- | --- |
+| `/fields/site-manager/home`, `/projects`, detail | Ringkasan dan beberapa area penugasan | Scope area dari BE. |
+| `/fields/site-manager/reports`, `/history` | Kewajiban weekly, riwayat weekly/urgent, label deadline WIB | BE menghitung kewajiban mingguan termasuk minggu lampau. |
+| `/fields/site-manager/reports/new`, detail | Pilih weekly atau urgent, blok teks/poin dan foto berketerangan | Weekly menerima `weekStart`, satu per area/minggu; urgent bebas waktu, tidak memenuhi weekly. |
+| `/fields/site-manager/supervisor-reports`, detail | Baca laporan harian SPV termasuk foto terdahulu di area yang masih aktif | BE memeriksa assignment aktif pada area; tidak menunggu approval. |
+| `/fields/site-manager/finance` | Lihat expense area berizin, ringkasan dan ekspor | BE memakai scope expense tersendiri; unduhan `.csv`. |
+
+Contoh label: weekly untuk Sabtu 5 Desember yang dikirim Senin 7 Desember tetap berada pada minggu yang mulai Senin 30 November dan tampil terlambat. UI boleh menunjukkan tanggal jatuh tempo, tetapi nilai `late` dan kewajiban tetap berasal dari BE.
+
+## Batas desain dan verifikasi visual
+
+Dokumen ini mendeskripsikan route/alur yang ada di source. Ukuran target sentuh, kontras, safe area, responsivitas nyata, pembaca layar dan perilaku offline perlu diperiksa pada browser/perangkat. Hasil test Node dan build halaman tidak mengukur kualitas visual. Perubahan visual baru sebaiknya dicatat dengan screenshot, route, viewport dan hasil uji manual.

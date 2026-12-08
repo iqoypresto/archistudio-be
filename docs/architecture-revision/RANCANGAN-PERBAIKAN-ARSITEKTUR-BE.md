@@ -1,4 +1,4 @@
-> **Arsip rancangan, bukan kontrak kerja aktif.** Cocokkan dengan `be/docs/README.md`, `02-prd.md` dan `AUDIT-E2E-2026-12-08.md`; beberapa rencana seperti revisi laporan belum menjadi route aktif.
+> **Arsip rancangan, bukan kontrak kerja aktif.** Cocokkan dengan `be/docs/README.md`, `02-prd.md` dan `AUDIT-E2E-2026-12-08.md`; fitur revisi laporan telah dibatalkan oleh keputusan tim dan tidak ada pada route aktif.
 
 # Rancangan Perbaikan Arsitektur BE dan Sinkronisasi FE — Revisi 2
 

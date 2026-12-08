@@ -1,6 +1,6 @@
 # Arsip revisi arsitektur
 
-Dokumen dalam folder ini menyimpan rancangan dan snapshot keputusan saat revisi. Sebagian bagian masih memakai istilah atau janji fitur historis. Kontrak kerja saat ini berada di [indeks docs aktif](../README.md); khususnya revisi laporan `US-37` belum ada pada route aktif.
+Dokumen dalam folder ini menyimpan rancangan dan snapshot keputusan saat revisi. Sebagian bagian masih memakai istilah atau janji fitur historis. Kontrak kerja saat ini berada di [indeks docs aktif](../README.md); khususnya revisi laporan `US-37` **dibatalkan** oleh keputusan tim sehingga tidak ada pada route aktif.
 
 - `02-prd.md` sampai `07-development-plan.md`: spesifikasi yang disimpan bersama revisi implementasi dan keputusan pengguna.
 - `RANCANGAN-PERBAIKAN-ARSITEKTUR-BE.md`: rancangan revisi 2 dan batas lingkupnya.
