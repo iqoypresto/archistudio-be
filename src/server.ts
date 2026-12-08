@@ -1,7 +1,7 @@
 import { app } from "./app.js";
-import { env } from "./configs/env.config.js";
-import { logger } from "./configs/logger.config.js";
-import { prisma } from "./configs/prisma-client.config.js";
+import { env } from "./core/config/env.config.js";
+import { logger } from "./core/config/logger.config.js";
+import { prisma } from "./core/config/prisma.client.js";
 
 const server = app.listen(env.PORT, () => {
   logger.info(`ArchiStudio Backend berjalan pada port ${env.PORT} (${env.NODE_ENV})`);

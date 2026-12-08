@@ -8,7 +8,7 @@ import {
   StoredFileStatus,
   WeatherType,
 } from "@prisma/client";
-import { signAccessToken } from "../../src/utils/auth/jwt.util.js";
+import { signAccessToken } from "../../src/core/security/jwt.util.js";
 
 export const TEST_AREA_ID = "11111111-1111-4111-8111-111111111111";
 export const TEST_PROJECT_ID = "22222222-2222-4222-8222-222222222222";

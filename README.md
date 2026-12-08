@@ -2,6 +2,8 @@
 
 > Layanan RESTful API backend untuk sistem pelaporan proyek konstruksi ArchiStudio Internal Office, dioptimalkan untuk serverless environment (Node.js 20+ / Vercel Serverless / Railway).
 
+Lihat [implementasi revisi arsitektur](docs/IMPLEMENTASI-REVISI-ARSITEKTUR.md) untuk kontrak cookie, namespace API, konfigurasi proxy dan gate migrasi.
+
 ---
 
 ## 🛠️ Stack Teknologi
@@ -10,7 +12,7 @@
 - **Framework**: Express 5.x
 - **Bahasa**: TypeScript 5.x (Strict mode, no `any`, no `@ts-ignore`)
 - **Database & ORM**: PostgreSQL via Supabase Pooler + Prisma ORM 6.x
-- **Autentikasi**: JWT Access Token (15 menit) + Refresh Token rotasi di database via Header `Authorization: Bearer`
+- **Autentikasi**: JWT Access Token (15 menit) + Refresh Token rotasi di database via cookie HttpOnly + CSRF, dengan pemeriksaan sesi DB setiap request
 - **File Storage**: Google Drive API v3 melalui OAuth server-side dan resumable upload backend
 - **PDF Generation**: `pdfmake` murni (Template Opsi A Klasik, Kepala Laporan Biru)
 - **Validasi & Sanitasi**: Zod schemas
@@ -24,22 +26,13 @@ Backend menerapkan pemisahan tanggung jawab yang ketat pada setiap modul fitur:
 
 ```text
 src/
-├── features/
-│   ├── auth/          # Login, token refresh, logout, get me
-│   ├── user/          # Manajemen akun anggota tim, reset kata sandi, soft nonaktif
-│   ├── project/       # Master project, zona waktu IANA, hari libur rutin
-│   ├── area/          # Master area per project & riwayat penugasan supervisor
-│   ├── upload/        # Sesi resumable Google Drive, registry StoredFile, dan akses konten
-│   ├── report/        # Laporan harian lapangan, submit, paraf otomatis, kunci bertahap, revisi Owner, & buka kunci area
-│   ├── office-report/ # Daftar tunggal laporan harian Office (read-only, 0 write-on-GET) & alias /archive
-│   ├── payment/       # Pembayaran Freelance global (Owner-only)
-│   ├── agent-payment/ # Kontrak & cicilan Pembayaran Agent khusus Owner (idempoten, void beralasan, catatan pribadi)
-│   ├── dashboard/     # Ringkasan KPI proyek, status area per tanggal, system overview, & rekap keterlambatan
-│   └── pdf-export/    # Ekspor PDF Laporan Harian proyek, periode, & PDF satu laporan (single-report-pdf)
-├── helpers/           # Helper tanggal zona waktu (date.helper.ts) & response builder (response.helper.ts)
-├── middlewares/       # AuthMiddleware (JWT + RBAC) & ErrorHandlerMiddleware
-├── utils/             # Adapter OAuth/Google Drive, PDF, auth, dan katalog AppErrors
-└── routes/            # Penggabungan router terpusat (/api/v1)
+├── core/                         # Config, HTTP, errors, security, time, storage, PDF
+├── shared/                       # Auth, files, uploads, guards, reporting, projects, finance
+└── workspaces/
+    ├── office/                   # Use case dan router Office
+    └── fields/
+        ├── supervisor/           # Use case dan router SPV
+        └── site-manager/         # Use case dan router SM
 ```
 
 1. **Route (`*.route.ts`)**: Mendaftarkan endpoint URL dan memasang middleware autentikasi serta guard RBAC (`AuthMiddleware.authorizeRoles`).
@@ -66,7 +59,7 @@ CORS_ORIGIN="http://localhost:3000"
 DATABASE_URL="postgresql://postgres.[REF]:[PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
 DIRECT_URL="postgresql://postgres:[PASSWORD]@db.[REF].supabase.co:5432/postgres"
 
-# Autentikasi JWT (Header Bearer)
+# Autentikasi JWT (cookie HttpOnly + CSRF)
 JWT_ACCESS_SECRET="ganti-dengan-secret-acak-minimal-32-karakter-access"
 JWT_REFRESH_SECRET="ganti-dengan-secret-acak-minimal-32-karakter-refresh"
 JWT_ACCESS_EXPIRES_IN="15m"

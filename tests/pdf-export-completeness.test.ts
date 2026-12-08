@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMissingReportAreas } from "../src/features/pdf-export/pdf-export.helper.js";
+import { findMissingReportAreas } from "../src/workspaces/office/pdf-export/pdf-export.helper.js";
 
 const project = new Date("2026-11-01T00:00:00.000Z");
 const areas = [

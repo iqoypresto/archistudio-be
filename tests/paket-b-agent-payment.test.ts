@@ -1,16 +1,16 @@
 import { AgentPaymentEntryStatus, Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { AgentOwnerNoteRepository } from "../src/features/agent-payment/agent-owner-note.repository.js";
-import { AgentPaymentRepository } from "../src/features/agent-payment/agent-payment.repository.js";
-import { AgentPaymentTxRepository } from "../src/features/agent-payment/agent-payment-tx.repository.js";
-import { FileRepository } from "../src/features/upload/file.repository.js";
-import { StoredFileService } from "../src/features/upload/stored-file.service.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import { ResponseError } from "../src/utils/errors/response-error.util.js";
+import { AgentOwnerNoteRepository } from "../src/workspaces/office/agent-payment/agent-owner-note.repository.js";
+import { AgentPaymentRepository } from "../src/workspaces/office/agent-payment/agent-payment.repository.js";
+import { AgentPaymentTxRepository } from "../src/workspaces/office/agent-payment/agent-payment-tx.repository.js";
+import { FileRepository } from "../src/shared/files/file.repository.js";
+import { StoredFileService } from "../src/shared/files/stored-file.service.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
+import { ResponseError } from "../src/core/errors/response-error.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";
 const CONTRACT_ID = "22222222-2222-4222-8222-222222222222";

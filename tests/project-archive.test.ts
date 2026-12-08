@@ -1,14 +1,14 @@
 import { ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { ProjectService } from "../src/features/project/project.service.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { ProjectService } from "../src/workspaces/office/projects/project.service.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -64,7 +64,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const res = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "POST",
-      path: "/api/v1/projects/proj-1/complete",
+      path: "/api/v1/office/projects/proj-1/complete",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
     });
 
@@ -82,7 +82,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const res = await invokeApp<ApiEnvelope<{ archivedAt: string }>>(app, {
       method: "POST",
-      path: "/api/v1/projects/proj-1/archive",
+      path: "/api/v1/office/projects/proj-1/archive",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
     });
 
@@ -99,7 +99,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const okRes = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "POST",
-      path: "/api/v1/projects/proj-1/restore",
+      path: "/api/v1/office/projects/proj-1/restore",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { status: "PERSIAPAN" },
     });
@@ -109,7 +109,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const invalidStatus = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
-      path: "/api/v1/projects/proj-1/restore",
+      path: "/api/v1/office/projects/proj-1/restore",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { status: "SELESAI" },
     });
@@ -130,7 +130,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const adminRes = await invokeApp<ApiEnvelope<Array<{ id: string; archiveYear: number; archiveType: string }>>>(app, {
       method: "GET",
-      path: "/api/v1/projects/archive?year=2025",
+      path: "/api/v1/office/projects/archive?year=2025",
       headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
     });
     expect(adminRes.status).toBe(200);
@@ -141,7 +141,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const supRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
-      path: "/api/v1/projects/archive",
+      path: "/api/v1/office/projects/archive",
       headers: { Authorization: `Bearer ${makeToken(supActor)}` },
     });
     expect(supRes.status).toBe(403);
@@ -151,9 +151,9 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
   it("[AC-22.1 / BR-39] ADMIN ditolak 403 FORBIDDEN untuk complete, archive, dan restore", async () => {
     const headers = { Authorization: `Bearer ${makeToken(adminActor)}` };
     const [cRes, aRes, rRes] = await Promise.all([
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/projects/proj-1/complete", headers }),
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/projects/proj-1/archive", headers }),
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/projects/proj-1/restore", headers, body: { status: "BERJALAN" } }),
+      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/complete", headers }),
+      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/archive", headers }),
+      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/restore", headers, body: { status: "BERJALAN" } }),
     ]);
     expect([cRes.status, aRes.status, rRes.status]).toEqual([403, 403, 403]);
   });
@@ -166,7 +166,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
 
     const invalidCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
-      path: "/api/v1/projects",
+      path: "/api/v1/office/projects",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: {
         code: "VLA99",

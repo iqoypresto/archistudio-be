@@ -1,8 +1,8 @@
 import "dotenv/config";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { prisma } from "../src/configs/prisma-client.config.js";
-import { hashPassword } from "../src/utils/auth/bcrypt.util.js";
+import { prisma } from "../src/core/config/prisma.client.js";
+import { hashPassword } from "../src/core/security/bcrypt.util.js";
 
 async function main() {
   const manager = await prisma.user.findFirst({

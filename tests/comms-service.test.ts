@@ -1,19 +1,19 @@
 import { CommsDirection, ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { CommsRepository } from "../src/features/comms/comms.repository.js";
-import { CommsService } from "../src/features/comms/comms.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { StoredFileRepository } from "../src/features/upload/stored-file.repository.js";
-import { StoredFileService } from "../src/features/upload/stored-file.service.js";
-import { UploadRepository } from "../src/features/upload/upload.repository.js";
-import { UploadService } from "../src/features/upload/upload.service.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { CommsRepository } from "../src/shared/projects/comms.repository.js";
+import { CommsService } from "../src/workspaces/office/projects/comms.service.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { StoredFileRepository } from "../src/shared/files/stored-file.repository.js";
+import { StoredFileService } from "../src/shared/files/stored-file.service.js";
+import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
+import { UploadService } from "../src/shared/uploads/upload.service.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -88,7 +88,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     const createRes = await invokeApp<ApiEnvelope<{ attachmentContentPath: string; createdBy: { id: string } }>>(app, {
       method: "POST",
-      path: `/api/v1/projects/${PROJ_ID}/comms`,
+      path: `/api/v1/office/projects/${PROJ_ID}/comms`,
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: {
         entryDate: "2026-11-20",
@@ -105,7 +105,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     vi.spyOn(CommsRepository, "findManyByProject").mockResolvedValue([rawEntry]);
     const listRes = await invokeApp<ApiEnvelope<Array<{ attachmentContentPath: string; attachmentUploadedAt: string }>>>(app, {
       method: "GET",
-      path: `/api/v1/projects/${PROJ_ID}/comms?direction=INBOUND&dateFrom=2026-11-01&dateTo=2026-11-30`,
+      path: `/api/v1/office/projects/${PROJ_ID}/comms?direction=INBOUND&dateFrom=2026-11-01&dateTo=2026-11-30`,
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
     });
     expect(listRes.status).toBe(200);
@@ -119,7 +119,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     vi.spyOn(CommsRepository, "update").mockResolvedValue({ ...rawEntry, direction: CommsDirection.OUTBOUND });
     const patchRes = await invokeApp<ApiEnvelope<{ direction: string }>>(app, {
       method: "PATCH",
-      path: "/api/v1/comms/comms-1",
+      path: "/api/v1/office/comms/comms-1",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { direction: "OUTBOUND" },
     });
@@ -173,7 +173,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     for (const actor of [ownerActor, adminActor, smActor, supActor]) {
       const read = await invokeApp<ApiEnvelope>(app, {
         method: "GET",
-        path: `/api/v1/projects/${PROJ_ID}/comms`,
+        path: `/api/v1/${actor.role === Role.SITE_MANAGER ? "fields/site-manager" : actor.role === Role.SUPERVISOR ? "fields/supervisor" : "office"}/projects/${PROJ_ID}/comms`,
         headers: { Authorization: `Bearer ${makeToken(actor)}` },
       });
       expect(read.status, `${actor.role} dapat membaca Comms`).toBe(200);
@@ -181,7 +181,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     const adminCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
-      path: `/api/v1/projects/${PROJ_ID}/comms`,
+      path: `/api/v1/office/projects/${PROJ_ID}/comms`,
       headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
       body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Koordinasi Logistik" },
     });
@@ -189,13 +189,13 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     const smCreate = await invokeApp<ApiEnvelope>(app, {
         method: "POST",
-        path: `/api/v1/projects/${PROJ_ID}/comms`,
+        path: `/api/v1/office/projects/${PROJ_ID}/comms`,
         headers: { Authorization: `Bearer ${makeToken(smActor)}` },
         body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
       });
     const supCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
-      path: `/api/v1/projects/${PROJ_ID}/comms`,
+      path: `/api/v1/office/projects/${PROJ_ID}/comms`,
       headers: { Authorization: `Bearer ${makeToken(supActor)}` },
       body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
     });
@@ -209,25 +209,25 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     const smEditOwn = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
-      path: "/api/v1/comms/comms-sm",
+      path: "/api/v1/office/comms/comms-sm",
       headers: { Authorization: `Bearer ${makeToken(smActor)}` },
       body: { subject: "Update Site Manager" },
     });
     const supEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
-      path: "/api/v1/comms/comms-sm",
+      path: "/api/v1/office/comms/comms-sm",
       headers: { Authorization: `Bearer ${makeToken(supActor)}` },
       body: { subject: "Update Supervisor" },
     });
     const adminEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
-      path: "/api/v1/comms/comms-sm",
+      path: "/api/v1/office/comms/comms-sm",
       headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
       body: { subject: "Update Admin" },
     });
     const ownerEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
-      path: "/api/v1/comms/comms-sm",
+      path: "/api/v1/office/comms/comms-sm",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { subject: "Update Owner" },
     });
@@ -240,7 +240,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
       .mockResolvedValueOnce(makeProject());
     const supOutScope = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
-      path: `/api/v1/projects/${PROJ_ID}/comms`,
+      path: `/api/v1/fields/supervisor/projects/${PROJ_ID}/comms`,
       headers: { Authorization: `Bearer ${makeToken(supActor)}` },
     });
     expect(supOutScope.status).toBe(403);
@@ -261,13 +261,13 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const [badSubject, badRange] = await Promise.all([
       invokeApp<ApiEnvelope>(app, {
         method: "POST",
-        path: `/api/v1/projects/${PROJ_ID}/comms`,
+        path: `/api/v1/office/projects/${PROJ_ID}/comms`,
         headers,
         body: { entryDate: "2026-11-20", direction: "INBOUND", subject: "   " },
       }),
       invokeApp<ApiEnvelope>(app, {
         method: "GET",
-        path: `/api/v1/projects/${PROJ_ID}/comms?dateFrom=2026-11-20&dateTo=2026-11-10`,
+        path: `/api/v1/office/projects/${PROJ_ID}/comms?dateFrom=2026-11-20&dateTo=2026-11-10`,
         headers,
       }),
     ]);

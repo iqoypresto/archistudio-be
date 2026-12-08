@@ -1,0 +1,176 @@
+import { dashboardMetrics, selectDashboardAreas, selectLateness } from "./dashboard-presentation.policy.js";
+import { BUSINESS_TIMEZONE } from "../../../core/time/business-date.js";
+import { ReportStatus, Role } from "@prisma/client";
+import { isRestDay, parseDateOnlyUtc, toBusinessDateString } from "../../../core/time/business-date.js";
+import { DashboardRepository } from "./dashboard.repository.js";
+import type { AreaDailyStatusType, DashboardAreaStatusItem, DashboardSummaryResponse, SupervisorLatenessItem } from "./dashboard.type.js";
+import type { DashboardSummaryQuery, SupervisorLatenessQuery } from "./dashboard.validation.js";
+
+type AreaDetailRecord = Awaited<
+  ReturnType<typeof DashboardRepository.findActiveAreasWithDetails>
+>[number];
+
+function toDateStr(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Mengecek apakah tanggal target berada di luar jadwal efektif proyek/penugasan. */
+function isOutsideSchedule(
+  targetDate: string,
+  projectStart: Date,
+  projectEnd: Date | null,
+  assignmentStart?: Date,
+): boolean {
+  const startStr = toDateStr(projectStart);
+  const endStr = projectEnd ? toDateStr(projectEnd) : null;
+  if (targetDate < startStr) return true;
+  if (endStr && targetDate > endStr) return true;
+  if (assignmentStart && targetDate < toDateStr(assignmentStart)) return true;
+  return false;
+}
+
+/** Menentukan status harian laporan pada tanggal target (BR-11, BR-18, BR-21). */
+function resolveAreaDailyStatus(params: {
+  targetReport: AreaDetailRecord["reports"][number] | undefined;
+  targetDate: string;
+  routineHolidays: number[];
+  hasAssignment: boolean;
+  outsideSchedule: boolean;
+}): AreaDailyStatusType {
+  if (params.targetReport && params.targetReport.status === ReportStatus.SUBMITTED) {
+    return params.targetReport.isLate ? "TERLAMBAT" : "TERKIRIM";
+  }
+  if (params.outsideSchedule) return "DI_LUAR_JADWAL";
+  if (!params.hasAssignment) return "BELUM_DITUGASKAN";
+  if (isRestDay(params.targetDate, params.routineHolidays)) return "LIBUR_RUTIN";
+  return "BELUM_LAPOR";
+}
+
+/** Menghitung evaluasi kunci dan status harian untuk satu record area. */
+function evaluateAreaItem(
+  area: AreaDetailRecord,
+  explicitDate: string | undefined,
+  now: Date,
+): DashboardAreaStatusItem {
+  const effectiveDate = explicitDate ?? toBusinessDateString(now, BUSINESS_TIMEZONE);
+  const assignment = area.assignments.find((candidate) => {
+    const start = toDateStr(candidate.startDate);
+    const end = candidate.endDate ? toDateStr(candidate.endDate) : null;
+    return effectiveDate >= start && (!end || effectiveDate <= end);
+  });
+  const outsideSchedule = isOutsideSchedule(
+    effectiveDate,
+    area.project.startDate,
+    area.project.endDate,
+    assignment?.startDate,
+  );
+
+
+  const targetReport = area.reports.find(
+    (r) => toDateStr(r.reportDate) === effectiveDate && r.status === ReportStatus.SUBMITTED,
+  );
+  const status = resolveAreaDailyStatus({
+    targetReport,
+    targetDate: effectiveDate,
+    routineHolidays: area.project.routineHolidays,
+    hasAssignment: Boolean(assignment),
+    outsideSchedule,
+  });
+
+  return {
+    areaId: area.id,
+    areaCode: area.code,
+    areaName: area.name,
+    projectId: area.project.id,
+    projectCode: area.project.code,
+    projectName: area.project.name,
+    projectTimezone: area.project.timezone,
+    supervisor: assignment ? assignment.supervisor : null,
+    status,
+    reportId: targetReport?.id ?? null,
+    reportNumber: targetReport?.reportNumber ?? null,
+    submittedAt: targetReport?.submittedAt ? targetReport.submittedAt.toISOString() : null,
+    isLate: targetReport?.isLate ?? false,
+  };
+}
+
+export class DashboardService {
+  /** Mengambil ringkasan metrik, visibilitas sistem, dan daftar status area harian (US-12). */
+  static async getSummary(
+    query: DashboardSummaryQuery,
+    now = new Date(),
+    actorRole?: Role,
+  ): Promise<DashboardSummaryResponse> {
+    const targetDate = query.date ?? toBusinessDateString(now, BUSINESS_TIMEZONE);
+    const reuseOverviewProjectCount = Boolean(actorRole) && !query.projectId;
+    const [countedProjects, rawAreas, systemOverview] = await Promise.all([
+      reuseOverviewProjectCount
+        ? Promise.resolve<number | null>(null)
+        : DashboardRepository.countActiveProjects(query.projectId),
+      DashboardRepository.findActiveAreasWithDetails(query.projectId, targetDate, now),
+      actorRole
+        ? DashboardRepository.getSystemOverview(actorRole === Role.OWNER, now)
+        : Promise.resolve(undefined),
+    ]);
+    const totalProjects = countedProjects ?? systemOverview?.projects.running ?? 0;
+
+    const evaluatedItems = rawAreas.map((area) => evaluateAreaItem(area, query.date, now));
+    const metrics = dashboardMetrics(totalProjects, evaluatedItems);
+    const filteredAreas = selectDashboardAreas(evaluatedItems, query.statusFilter ?? "ALL", query.search);
+
+    return {
+      metrics,
+      targetDate,
+      areas: filteredAreas,
+      ...(systemOverview ? { systemOverview } : {}),
+    };
+  }
+
+  /** Mengelompokkan laporan terkirim untuk statistik keterlambatan per pengawas (BR-21). */
+  static async getSupervisorLateness(
+    query: SupervisorLatenessQuery,
+  ): Promise<SupervisorLatenessItem[]> {
+    const reports = await DashboardRepository.findSubmittedReportsForLateness({
+      projectId: query.projectId,
+      dateFrom: query.dateFrom ? parseDateOnlyUtc(query.dateFrom) : undefined,
+      dateTo: query.dateTo ? parseDateOnlyUtc(query.dateTo) : undefined,
+    });
+
+    const groups = new Map<
+      string,
+      { name: string; username: string; role?: Role; jobTitle?: string; total: number; late: number }
+    >();
+    for (const r of reports) {
+      const spv = r.supervisor;
+      const current = groups.get(spv.id) ?? {
+        name: spv.name,
+        username: spv.username,
+        role: spv.role,
+        jobTitle: spv.jobTitle,
+        total: 0,
+        late: 0,
+      };
+      current.total += 1;
+      if (r.isLate) current.late += 1;
+      groups.set(spv.id, current);
+    }
+
+    const items = Array.from(groups.entries())
+      .map(([supervisorId, data]) => {
+        const onTime = data.total - data.late;
+        const rate = data.total > 0 ? Math.round((onTime / data.total) * 100) : 100;
+        return {
+          supervisorId,
+          supervisorName: data.name,
+          supervisorUsername: data.username,
+          ...(data.role ? { supervisorRole: data.role } : {}),
+          ...(data.jobTitle ? { supervisorJobTitle: data.jobTitle } : {}),
+          totalReports: data.total,
+          onTimeCount: onTime,
+          lateCount: data.late,
+          onTimePercentage: rate,
+        };
+      });
+    return selectLateness(items, query.tier);
+  }
+}

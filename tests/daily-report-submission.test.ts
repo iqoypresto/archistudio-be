@@ -1,9 +1,9 @@
 import { ReportStatus, Role, StoragePurpose, StorageTargetType, StoredFileStatus, UploadSessionPhotoStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ReportRepository } from "../src/features/report/report.repository.js";
-import { ReportUploadSessionRepository } from "../src/features/report/report-upload-session.repository.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { ReportRepository } from "../src/shared/reporting/report.repository.js";
+import { ReportUploadSessionRepository } from "../src/shared/reporting/report-upload-session.repository.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import {
   makeReportRecord,
@@ -14,8 +14,8 @@ import {
   TEST_STORED_FILE_ID,
 } from "./helpers/report-fixture.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
-vi.mock("../src/features/report/report-archive.service.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
+vi.mock("../src/shared/reporting/report-archive.service.js", () => ({
   ReportArchiveService: { process: vi.fn().mockResolvedValue(undefined) },
 }));
 
@@ -101,7 +101,7 @@ describe("Field role report direct submission", () => {
     vi.setSystemTime(new Date("2026-11-16T10:00:00.000Z"));
     mockValidSubmit();
     const res = await invokeApp<ApiEnvelope<{ reportNumber: string; status: ReportStatus; isLate: boolean }>>(app, {
-      method: "POST", path: "/api/v1/reports/submit",
+      method: "POST", path: "/api/v1/fields/supervisor/reports/submit",
       headers: makeSupervisorAuthHeader(), body: reportBody(),
     });
     expect(res.status).toBe(201);
@@ -116,7 +116,7 @@ describe("Field role report direct submission", () => {
   it("Site Manager tidak dapat mengirim melalui endpoint submit Supervisor", async () => {
     mockValidSubmit("sm-1");
     const res = await invokeApp<ApiEnvelope>(app, {
-      method: "POST", path: "/api/v1/reports/submit",
+      method: "POST", path: "/api/v1/fields/supervisor/reports/submit",
       headers: fieldHeader(Role.SITE_MANAGER, "sm-1"), body: reportBody(),
     });
 
@@ -128,7 +128,7 @@ describe("Field role report direct submission", () => {
   it("mengembalikan kewajiban tanggal hanya sebagai laporan yang belum terkirim", async () => {
     vi.spyOn(ReportRepository, "findReportsPaginated").mockResolvedValue([[], 0]);
     const res = await invokeApp<ApiEnvelope<unknown[]>>(app, {
-      method: "GET", path: "/api/v1/reports?page=1&pageSize=10",
+      method: "GET", path: "/api/v1/fields/supervisor/reports?page=1&pageSize=10",
       headers: makeSupervisorAuthHeader("sup-1"),
     });
     expect(res.status).toBe(200);
@@ -147,7 +147,7 @@ describe("Field role report direct submission", () => {
     });
     vi.spyOn(ReportRepository, "findReportDetailById").mockResolvedValue(existing as never);
     const res = await invokeApp<ApiEnvelope<{ id: string }>>(app, {
-      method: "POST", path: "/api/v1/field/reports/submit",
+      method: "POST", path: "/api/v1/fields/supervisor/reports/submit",
       headers: makeSupervisorAuthHeader(), body: reportBody(),
     });
     expect(res.status).toBe(201);
@@ -157,8 +157,8 @@ describe("Field role report direct submission", () => {
   });
 
   it.each([
-    ["/api/v1/reports/draft", "POST"],
-    [`/api/v1/reports/${TEST_REPORT_ID}/submit`, "POST"],
+    ["/api/v1/fields/supervisor/reports/draft", "POST"],
+    [`/api/v1/fields/supervisor/reports/${TEST_REPORT_ID}/submit`, "POST"],
   ])("tidak lagi menyediakan endpoint draft lama (%s)", async (path, method) => {
     const res = await invokeApp<ApiEnvelope>(app, {
       method: method as "POST", path, headers: makeSupervisorAuthHeader(), body: {},

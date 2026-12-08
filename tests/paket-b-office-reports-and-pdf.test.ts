@@ -1,14 +1,14 @@
 import { ProjectStatus, ReportStatus, ReportType, Role, StoragePurpose, StorageTargetType, StoredFileStatus, WeatherType } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { OfficeReportRepository } from "../src/features/office-report/office-report.repository.js";
-import { sanitizeReportPdfFilename } from "../src/features/pdf-export/single-report-pdf.service.js";
-import { ReportArchiveService } from "../src/features/report/report-archive.service.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { OfficeReportRepository } from "../src/workspaces/office/reports/office-report.repository.js";
+import { sanitizeReportPdfFilename } from "../src/workspaces/office/pdf-export/single-report-pdf.service.js";
+import { ReportArchiveService } from "../src/shared/reporting/report-archive.service.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
-vi.mock("../src/utils/rate-limit/rate-limit.repository.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
+vi.mock("../src/core/http/rate-limit.repository.js", () => ({
   consumeRateLimitBucket: vi.fn().mockResolvedValue({ hits: 1, resetAt: new Date(Date.now() + 3_600_000) }),
 }));
 

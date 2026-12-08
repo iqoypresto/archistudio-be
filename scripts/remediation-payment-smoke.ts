@@ -1,42 +1,39 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../src/configs/prisma-client.config.js";
+import { prisma } from "../src/core/config/prisma.client.js";
 
-const baseUrl = "http://localhost:4000/api/v1";
+import { CookieSmokeClient } from "./cookie-smoke-client.js";
+const client = new CookieSmokeClient();
 const identifier = process.env.SEED_OWNER_USERNAME || "owner";
 const password = process.env.SEED_OWNER_PASSWORD || process.env.SEED_DEFAULT_PASSWORD || "ArchiStudio2026!";
 
-async function call(path: string, token: string | null, method = "GET", body?: unknown, key?: string) {
+async function call(path: string, method = "GET", body?: unknown, key?: string) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
   if (key) headers["Idempotency-Key"] = key;
-  const response = await fetch(`${baseUrl}${path}`, { method, headers,
+  return client.request(path, { method, headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  return { status: response.status, body: await response.json() };
 }
 
 async function main() {
   let payeeId: string | null = null;
-  let accessToken: string | null = null;
-  let refreshToken: string | null = null;
+  let loggedIn = false;
   try {
-    const login = await call("/auth/login", null, "POST", { identifier, password });
+    const login = await call("/auth/login", "POST", { identifier, password });
     if (login.status !== 200) throw new Error(`Login failed: ${login.status}`);
-    accessToken = login.body.data.accessToken;
-    refreshToken = login.body.data.refreshToken;
-    const person = await call("/payments/people", accessToken, "POST", {
+    loggedIn = true;
+    const person = await call("/office/payments/people", "POST", {
       type: "FREELANCE", name: `Audit Idempotency ${Date.now()}`,
     });
     if (person.status !== 201) throw new Error(`Payee create failed: ${person.status}`);
     payeeId = person.body.data.id;
-    const path = `/payments/people/${payeeId}/records`;
+    const path = `/office/payments/people/${payeeId}/records`;
     const key = randomUUID();
     const record = { status: "UNPAID", amount: 125000, recordDate: "2026-11-29" };
-    const first = await call(path, accessToken, "POST", record, key);
-    const replay = await call(path, accessToken, "POST", record, key);
-    const conflict = await call(path, accessToken, "POST", { ...record, amount: 150000 }, key);
-    const distinct = await call(path, accessToken, "POST", record, randomUUID());
-    const list = await call(path, accessToken);
+    const first = await call(path, "POST", record, key);
+    const replay = await call(path, "POST", record, key);
+    const conflict = await call(path, "POST", { ...record, amount: 150000 }, key);
+    const distinct = await call(path, "POST", record, randomUUID());
+    const list = await call(path);
     const result = { first: first.status, replay: replay.status, conflict: conflict.status,
       distinct: distinct.status, sameReplayId: first.body.data?.id === replay.body.data?.id,
       distinctId: first.body.data?.id !== distinct.body.data?.id,
@@ -50,7 +47,7 @@ async function main() {
       await prisma.$executeRaw`DELETE FROM payment_records WHERE payee_id = ${payeeId}`;
       await prisma.$executeRaw`DELETE FROM external_payees WHERE id = ${payeeId}`;
     }
-    if (accessToken && refreshToken) await call("/auth/logout", accessToken, "POST", { refreshToken }).catch(() => undefined);
+    if (loggedIn) await call("/auth/logout", "POST").catch(() => undefined);
     await prisma.$disconnect();
   }
 }

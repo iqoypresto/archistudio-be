@@ -26,7 +26,8 @@
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
     "drive:setup-folder": "tsx scripts/create-drive-folder.ts",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "audit:boundaries": "node scripts/check-boundaries.cjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^6.19.3",
@@ -46,7 +47,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/bcryptjs": "latest",
     "@types/cors": "latest",
     "@types/express": "latest",
     "@types/jsonwebtoken": "latest",
@@ -54,7 +54,6 @@
     "@types/node": "latest",
     "@types/pdfmake": "latest",
     "@types/pg": "^8.23.1",
-    "@types/supertest": "latest",
     "@vitest/coverage-v8": "^5.1.0",
     "autocannon": "^9.0.0",
     "eslint": "^10.15.0",
@@ -62,7 +61,6 @@
     "knip": "^6.49.0",
     "madge": "^8.0.0",
     "prisma": "^6.19.3",
-    "supertest": "latest",
     "tsx": "latest",
     "typescript": "latest",
     "typescript-eslint": "^8.73.0",

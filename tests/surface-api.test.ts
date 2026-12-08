@@ -1,12 +1,12 @@
 import { Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -33,7 +33,7 @@ describe("TASK-22 API surfaces (AC-23.1, BR-03, BR-40)", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("requires authentication on both canonical namespaces", async () => {
-    for (const path of ["/api/v1/office/projects", "/api/v1/field/projects"]) {
+    for (const path of ["/api/v1/office/projects", "/api/v1/fields/supervisor/projects"]) {
       const response = await invokeApp<ApiEnvelope>(app, { method: "GET", path });
       expect(response.status).toBe(401);
       expect(response.body.error?.code).toBe("AUTHENTICATION_REQUIRED");
@@ -52,7 +52,8 @@ describe("TASK-22 API surfaces (AC-23.1, BR-03, BR-40)", () => {
     };
     const cases = [
       { path: "/api/v1/office/projects", actor: supervisor },
-      { path: "/api/v1/field/projects", actor: owner },
+      { path: "/api/v1/fields/site-manager/projects", actor: supervisor },
+      { path: "/api/v1/fields/supervisor/projects", actor: owner },
       { path: "/api/v1/office/payments/people", actor: admin },
     ];
 
@@ -77,17 +78,17 @@ describe("TASK-22 API surfaces (AC-23.1, BR-03, BR-40)", () => {
     });
 
     const canonicalResponse = await invokeApp<ApiEnvelope<unknown[]>>(app, {
-      method: "GET", path: "/api/v1/field/projects?page=1&pageSize=10", headers: authorization(supervisor),
+      method: "GET", path: "/api/v1/fields/supervisor/projects?page=1&pageSize=10", headers: authorization(supervisor),
     });
     const compatibilityResponse = await invokeApp<ApiEnvelope<unknown[]>>(app, {
       method: "GET", path: "/api/v1/projects?page=1&pageSize=10", headers: authorization(supervisor),
     });
 
     expect(canonicalResponse.status).toBe(200);
-    expect(compatibilityResponse.status).toBe(200);
+    expect(compatibilityResponse.status).toBe(404);
     expect(canonicalResponse.body.success).toBe(true);
     expect(canonicalResponse.body.data).toEqual([]);
-    expect(repositorySpy).toHaveBeenCalledTimes(2);
+    expect(repositorySpy).toHaveBeenCalledTimes(1);
     for (const [params] of repositorySpy.mock.calls) expect(params).toMatchObject({
       supervisorUserId: supervisor.id,
       siteManagerUserId: undefined,
@@ -106,7 +107,7 @@ describe("TASK-22 API surfaces (AC-23.1, BR-03, BR-40)", () => {
     });
 
     const response = await invokeApp<ApiEnvelope<unknown[]>>(app, {
-      method: "GET", path: "/api/v1/field/projects?page=1&pageSize=10", headers: authorization(siteManager),
+      method: "GET", path: "/api/v1/fields/site-manager/projects?page=1&pageSize=10", headers: authorization(siteManager),
     });
 
     expect(response.status).toBe(200);

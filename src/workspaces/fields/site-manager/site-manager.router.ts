@@ -1,0 +1,15 @@
+import { Router } from "express";
+import { AuthMiddleware } from "../../../shared/auth/auth.middleware.js";
+import { homeRouter } from "./home/home.route.js";
+import { fieldProjectRouter } from "./projects/project.route.js";
+import { expenseRouter } from "./finance/expense.route.js";
+import { siteManagerReportRouter } from "./reports/site-manager-report.route.js";
+import { supervisorReportsRouter } from "./supervisor-reports/supervisor-report.route.js";
+export const siteManagerRouter = Router();
+const router = siteManagerRouter;
+router.use(AuthMiddleware.authenticate, AuthMiddleware.authorizeRoles("SITE_MANAGER"));
+router.use("/home", homeRouter);
+router.use("/projects", fieldProjectRouter);
+router.use("/expenses", expenseRouter);
+router.use("/reports", siteManagerReportRouter);
+router.use("/supervisor-reports", supervisorReportsRouter);

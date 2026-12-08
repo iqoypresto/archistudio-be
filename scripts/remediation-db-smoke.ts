@@ -1,10 +1,10 @@
 import "dotenv/config";
-import { prisma } from "../src/configs/prisma-client.config.js";
-import { DashboardRepository } from "../src/features/dashboard/dashboard.repository.js";
-import { PaymentRepository } from "../src/features/payment/payment.repository.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { ReportLockRepository } from "../src/features/report/report-lock.repository.js";
-import { consumeRateLimitBucket } from "../src/utils/rate-limit/rate-limit.repository.js";
+import { prisma } from "../src/core/config/prisma.client.js";
+import { DashboardRepository } from "../src/workspaces/office/dashboard/dashboard.repository.js";
+import { PaymentRepository } from "../src/workspaces/office/freelance-payments/payment.repository.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { ReportLockRepository } from "../src/workspaces/fields/supervisor/reports/report-obligation.repository.js";
+import { consumeRateLimitBucket } from "../src/core/http/rate-limit.repository.js";
 
 const absentUser = "00000000-0000-0000-0000-000000000000";
 

@@ -1,18 +1,18 @@
 import { ReportStatus, Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ReportLockRepository } from "../src/features/report/report-lock.repository.js";
-import { ReportUploadSessionService } from "../src/features/report/report-upload-session.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { FileRepository } from "../src/features/upload/file.repository.js";
-import { UploadRepository } from "../src/features/upload/upload.repository.js";
-import { UploadSessionRepository } from "../src/features/upload/upload-session.repository.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import * as driveSessionCrypto from "../src/utils/storage/drive-session.crypto.js";
-import * as driveUploadAdapter from "../src/utils/storage/drive-upload.adapter.js";
+import { ReportObligationRepository } from "../src/workspaces/fields/supervisor/reports/report-obligation.repository.js";
+import { ReportUploadSessionService } from "../src/shared/reporting/report-upload-session.service.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { FileRepository } from "../src/shared/files/file.repository.js";
+import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
+import { UploadSessionRepository } from "../src/shared/uploads/upload-session.repository.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
+import * as driveSessionCrypto from "../src/core/storage/drive-session.crypto.js";
+import * as driveUploadAdapter from "../src/core/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = Record<string, unknown>> {
   success: boolean;
@@ -236,13 +236,13 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
         file: { fileName: "foto-sm.webp", contentType: "image/webp", fileSizeBytes: 180_000 },
       },
     });
-    expect(siteManagerRes.status).toBe(201);
+    expect(siteManagerRes.status).toBe(403);
   });
 
   it("menghitung pendingDates area melewati libur rutin tanpa mengunci tanggal (Paket A, BR-11)", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-16T04:00:00.000Z"));
-    vi.spyOn(ReportLockRepository, "findActiveAssignmentsForSupervisor").mockResolvedValue([
+    vi.spyOn(ReportObligationRepository, "findActiveAssignmentsForSupervisor").mockResolvedValue([
       {
         id: "asg-1",
         startDate: new Date("2026-11-12T00:00:00.000Z"),
@@ -269,7 +269,7 @@ describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
     ]);
     const res = await invokeApp<
       ApiEnvelope<Array<{ pendingDates: string[]; todayDate: string }>>
-    >(app, { method: "GET", path: "/api/v1/reports/my-areas-status", headers: supHeader("sup-1") });
+    >(app, { method: "GET", path: "/api/v1/fields/supervisor/reports/my-areas-status", headers: supHeader("sup-1") });
     expect(res.status).toBe(200);
     const areaStatus = res.body.data?.[0];
     expect(areaStatus?.pendingDates).toEqual(["2026-11-13", "2026-11-14", "2026-11-16"]);

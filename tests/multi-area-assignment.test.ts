@@ -1,15 +1,15 @@
 import { ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { AreaRepository } from "../src/features/area/area.repository.js";
-import { AreaService } from "../src/features/area/area.service.js";
-import { UserRepository } from "../src/features/user/user.repository.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { AreaRepository } from "../src/shared/projects/area.repository.js";
+import { AreaService } from "../src/workspaces/office/projects/area.service.js";
+import { UserRepository } from "../src/workspaces/office/members/user.repository.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
 const mockFindManyAreas = vi.hoisted(() => vi.fn());
-vi.mock("../src/configs/prisma-client.config.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({
   prisma: { area: { findMany: mockFindManyAreas } },
 }));
 
@@ -67,7 +67,7 @@ function buildArea(id: string, projectId: string, code: string, overrides?: {
   };
 }
 
-describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)", () => {
+describe("Penugasan satu area aktif SPV (BR-43)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mockFindManyAreas.mockReset();
@@ -75,7 +75,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
     vi.spyOn(AreaRepository, "findSupervisorAssignmentAt").mockResolvedValue(null);
   });
 
-  it("[AC-24.1 / BR-09] Owner/Admin dapat menugaskan supervisor yang sama ke beberapa area/project berbeda", async () => {
+  it("[BR-43] Menolak penugasan kedua SPV pada area lain yang masih aktif", async () => {
     vi.spyOn(UserRepository, "findById").mockResolvedValue(activeSupervisor);
     vi.spyOn(AreaRepository, "findById")
       .mockResolvedValueOnce(buildArea("area-p1-b", "proj-1", "B"))
@@ -93,14 +93,14 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
       supervisorId: "user-sup-1",
       effectiveStartDate: "2026-11-12",
     });
-    const second = await AreaService.assignSupervisor(ownerActor, "area-p2-a", {
+    vi.mocked(AreaRepository.findSupervisorAssignmentAt).mockResolvedValue({ id: "assign-area-p1-b", areaId: "area-p1-b" });
+    await expect(AreaService.assignSupervisor(ownerActor, "area-p2-a", {
       supervisorId: "user-sup-1",
       effectiveStartDate: "2026-11-12",
-    });
+    })).rejects.toMatchObject({ code: "CONFLICT", statusCode: 409 });
 
     expect(first.supervisorId).toBe("user-sup-1");
-    expect(second.supervisorId).toBe("user-sup-1");
-    expect(replaceSpy).toHaveBeenCalledTimes(2);
+    expect(replaceSpy).toHaveBeenCalledTimes(1);
   });
 
   it("[AC-24.1 / BR-03, BR-09] AreaRepository.findManyByProjectId menyaring penugasan aktif (endDate: null) untuk SUPERVISOR", async () => {
@@ -132,7 +132,7 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
     });
   });
 
-  it("[AC-24.2 / BR-09] SUPERVISOR ditolak 403 FORBIDDEN pada POST & GET /api/v1/areas/:areaId/assignments", async () => {
+  it("[AC-24.2 / BR-09] SUPERVISOR ditolak 403 FORBIDDEN pada POST & GET /api/v1/office/areas/:areaId/assignments", async () => {
     const supToken = signAccessToken({
       sid: "a".repeat(64),
       sub: supervisorActor.id,
@@ -144,13 +144,13 @@ describe("TASK-11 Penugasan Multi-Area & Scope Aktif Supervisor (US-24, BR-09)",
 
     const postRes = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
-      path: "/api/v1/areas/area-1/assignments",
+      path: "/api/v1/office/areas/area-1/assignments",
       headers: { Authorization: `Bearer ${supToken}` },
       body: { supervisorId: "user-sup-1", effectiveStartDate: "2026-11-15" },
     });
     const getRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
-      path: "/api/v1/areas/area-1/assignments",
+      path: "/api/v1/office/areas/area-1/assignments",
       headers: { Authorization: `Bearer ${supToken}` },
     });
 

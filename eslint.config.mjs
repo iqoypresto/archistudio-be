@@ -28,4 +28,24 @@ export default defineConfig([
       "@typescript-eslint/no-explicit-any": "warn",
     },
   },
+  {
+    files: ["src/core/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/shared/**", "**/workspaces/**"] }] },
+  },
+  {
+    files: ["src/shared/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/workspaces/**"] }] },
+  },
+  {
+    files: ["src/workspaces/office/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/fields/**"] }] },
+  },
+  {
+    files: ["src/workspaces/fields/supervisor/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/office/**", "**/site-manager/**"] }] },
+  },
+  {
+    files: ["src/workspaces/fields/site-manager/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: ["**/office/**", "**/supervisor/**"] }] },
+  },
 ]);

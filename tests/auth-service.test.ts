@@ -1,12 +1,13 @@
 import { Role } from "@prisma/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { app } from "../src/app.js";
-import { AuthRepository } from "../src/features/auth/auth.repository.js";
-import { hashPassword, hashTokenSha256 } from "../src/utils/auth/bcrypt.util.js";
-import { signRefreshToken } from "../src/utils/auth/jwt.util.js";
+import { AuthRepository } from "../src/shared/auth/auth.repository.js";
+import { hashPassword, hashTokenSha256 } from "../src/core/security/bcrypt.util.js";
+import { signRefreshToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({
   prisma: {},
 }));
 
@@ -18,6 +19,11 @@ interface ApiEnvelope<T = Record<string, unknown>> {
 }
 
 describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
+  function cookieToken(res: { headers: Record<string, string | string[] | undefined> }, name: string): string {
+    const cookies = res.headers["set-cookie"];
+    const value = (Array.isArray(cookies) ? cookies : [cookies]).find((item) => item?.startsWith(`${name}=`));
+    return decodeURIComponent(value?.split(";")[0]?.slice(name.length + 1) ?? "");
+  }
   let validHash = "";
 
   beforeAll(async () => {
@@ -54,8 +60,8 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
       body: { identifier: "supervisor1", password: "rahasia123" },
     });
     return {
-      accessToken: res.body.data?.accessToken ?? "",
-      refreshToken: res.body.data?.refreshToken ?? "",
+      accessToken: cookieToken(res, AUTH_COOKIES.access),
+      refreshToken: cookieToken(res, AUTH_COOKIES.refresh),
     };
   }
 
@@ -76,10 +82,13 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+    expect(res.body.data).not.toHaveProperty("accessToken");
+    expect(res.body.data).not.toHaveProperty("refreshToken");
+    expect(res.headers["set-cookie"]).toEqual(expect.arrayContaining([expect.stringContaining("HttpOnly")]));
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "user-sup-1",
-        tokenHash: hashTokenSha256(res.body.data?.refreshToken ?? ""),
+        tokenHash: hashTokenSha256(cookieToken(res, AUTH_COOKIES.refresh)),
       }),
     );
   });
@@ -119,7 +128,7 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
     const refreshRes = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: "/api/v1/auth/refresh",
-      body: { refreshToken: token },
+      headers: { Cookie: `${AUTH_COOKIES.refresh}=${token}` },
     });
     expect(refreshRes.status).toBe(403);
     expect(refreshRes.body.error?.code).toBe("ACCOUNT_INACTIVE");
@@ -129,7 +138,7 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
     const user = buildUser();
     const { refreshToken } = await mockAndLogin(user);
     vi.spyOn(AuthRepository, "findRefreshTokenByHash").mockResolvedValue({
-      id: "rt-3",
+      id: "a".repeat(64),
       userId: user.id,
       tokenHash: hashTokenSha256(refreshToken),
       expiresAt: new Date(Date.now() + 86_400_000),
@@ -142,10 +151,11 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
     const res = await invokeApp<ApiEnvelope<{ refreshToken: string }>>(app, {
       method: "POST",
       path: "/api/v1/auth/refresh",
-      body: { refreshToken },
+      headers: { Cookie: `${AUTH_COOKIES.refresh}=${refreshToken}` },
     });
     expect(res.status).toBe(200);
-    expect(res.body.data?.refreshToken).not.toBe(refreshToken);
+    expect(cookieToken(res, AUTH_COOKIES.refresh)).not.toBe(refreshToken);
+    expect(res.body.data).not.toHaveProperty("refreshToken");
   });
 
   it("memproteksi endpoint /me dan mencabut sesi saat logout", async () => {
@@ -166,8 +176,7 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
     const logoutRes = await invokeApp<ApiEnvelope<{ loggedOut: boolean }>>(app, {
       method: "POST",
       path: "/api/v1/auth/logout",
-      headers: { Authorization: `Bearer ${accessToken}` },
-      body: { refreshToken },
+      headers: { Cookie: `${AUTH_COOKIES.refresh}=${refreshToken}` },
     });
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.body.data).toEqual({ loggedOut: true });

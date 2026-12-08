@@ -1,12 +1,12 @@
 import { Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { UserRepository } from "../src/features/user/user.repository.js";
-import { UserService } from "../src/features/user/user.service.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { UserRepository } from "../src/workspaces/office/members/user.repository.js";
+import { UserService } from "../src/workspaces/office/members/user.service.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({
   prisma: {},
 }));
 
@@ -173,7 +173,7 @@ describe("TASK-03 User Management — Unit & Integration Tests", () => {
     expect(setStatusSpy).toHaveBeenCalledWith("target-sup-id", false);
   });
 
-  it("[API Integration] Endpoint GET /api/v1/users mengembalikan daftar berpaginasi terotentikasi", async () => {
+  it("[API Integration] Endpoint GET /api/v1/office/users mengembalikan daftar berpaginasi terotentikasi", async () => {
     const ownerToken = signAccessToken({
       sid: "a".repeat(64),
       sub: ownerActor.id,
@@ -210,7 +210,7 @@ describe("TASK-03 User Management — Unit & Integration Tests", () => {
 
     const res = await invokeApp<ApiEnvelope<unknown[]> & { summary?: { total: number } }>(app, {
       method: "GET",
-      path: "/api/v1/users?page=1&pageSize=10",
+      path: "/api/v1/office/users?page=1&pageSize=10",
       headers: {
         Authorization: `Bearer ${ownerToken}`,
       },

@@ -1,18 +1,18 @@
 import { PayeeType, PaymentStatus, Prisma, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { PaymentRepository } from "../src/features/payment/payment.repository.js";
-import { PaymentService } from "../src/features/payment/payment.service.js";
-import { StoredFileRepository } from "../src/features/upload/stored-file.repository.js";
-import { StoredFileService } from "../src/features/upload/stored-file.service.js";
-import { UploadRepository } from "../src/features/upload/upload.repository.js";
-import { UploadService } from "../src/features/upload/upload.service.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { PaymentRepository } from "../src/workspaces/office/freelance-payments/payment.repository.js";
+import { PaymentService } from "../src/workspaces/office/freelance-payments/payment.service.js";
+import { StoredFileRepository } from "../src/shared/files/stored-file.repository.js";
+import { StoredFileService } from "../src/shared/files/stored-file.service.js";
+import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
+import { UploadService } from "../src/shared/uploads/upload.service.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
-vi.mock("../src/utils/rate-limit/rate-limit.repository.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
+vi.mock("../src/core/http/rate-limit.repository.js", () => ({
   consumeRateLimitBucket: vi.fn().mockResolvedValue({ hits: 1, resetAt: new Date(Date.now() + 3_600_000) }),
 }));
 
@@ -70,7 +70,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     });
     const createRes = await invokeApp<ApiEnvelope<{ id: string; phone: string | null }>>(app, {
       method: "POST",
-      path: "/api/v1/payments/people",
+      path: "/api/v1/office/payments/people",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { type: "FREELANCE", name: "Budi Drafter" },
     });
@@ -105,7 +105,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
       >
     >(app, {
       method: "GET",
-      path: "/api/v1/payments/people?type=FREELANCE",
+      path: "/api/v1/office/payments/people?type=FREELANCE",
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
     });
     expect(listRes.status).toBe(200);
@@ -126,7 +126,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
 
     const created = await invokeApp<ApiEnvelope<{ amount: number; proofContentPath: string }>>(app, {
       method: "POST",
-      path: `/api/v1/payments/people/${PERSON_ID}/records`,
+      path: `/api/v1/office/payments/people/${PERSON_ID}/records`,
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}`, "Idempotency-Key": "77777777-7777-4777-8777-777777777777" },
       body: {
         status: "PAID",
@@ -148,7 +148,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     vi.spyOn(PaymentRepository, "updateRecord").mockResolvedValue(makeRawRecord({ status: PaymentStatus.PAID }));
     const patched = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "PATCH",
-      path: `/api/v1/payments/records/${RECORD_ID}`,
+      path: `/api/v1/office/payments/records/${RECORD_ID}`,
       headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
       body: { status: "PAID" },
     });
@@ -199,8 +199,8 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     const supHeaders = { Authorization: `Bearer ${makeToken(supActor)}` };
 
     const [aGet, sPost, aUpload] = await Promise.all([
-      invokeApp<ApiEnvelope>(app, { method: "GET", path: "/api/v1/payments/people", headers: adminHeaders }),
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/payments/people", headers: supHeaders, body: { type: "AGENT", name: "X" } }),
+      invokeApp<ApiEnvelope>(app, { method: "GET", path: "/api/v1/office/payments/people", headers: adminHeaders }),
+      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/payments/people", headers: supHeaders, body: { type: "AGENT", name: "X" } }),
       invokeApp<ApiEnvelope>(app, {
         method: "POST",
         path: "/api/v1/uploads/sessions",
@@ -215,10 +215,10 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
   it("[Validation] Menolak nama kosong & nominal <= 0 dengan 422 VALIDATION_ERROR", async () => {
     const headers = { Authorization: `Bearer ${makeToken(ownerActor)}` };
     const [badName, badAmount] = await Promise.all([
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/payments/people", headers, body: { type: "AGENT", name: "  " } }),
+      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/payments/people", headers, body: { type: "AGENT", name: "  " } }),
       invokeApp<ApiEnvelope>(app, {
         method: "POST",
-        path: `/api/v1/payments/people/${PERSON_ID}/records`,
+        path: `/api/v1/office/payments/people/${PERSON_ID}/records`,
         headers,
         body: { status: "UNPAID", amount: 0, recordDate: "2026-11-20" },
       }),

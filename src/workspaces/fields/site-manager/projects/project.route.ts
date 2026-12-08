@@ -1,0 +1,11 @@
+import { Router } from "express";
+import { ManagerProjectController } from "./project.controller.js";
+import { FieldAreaController } from "./area.controller.js";
+import { FieldDrawingController } from "./drawing.controller.js";
+import { FieldCommsController } from "./comms.controller.js";
+export const fieldProjectRouter = Router();
+fieldProjectRouter.get("/", ManagerProjectController.getProjects);
+fieldProjectRouter.get("/:projectId/areas", FieldAreaController.getAreasByProject);
+fieldProjectRouter.get("/:projectId/drawings", FieldDrawingController.listDrawings);
+fieldProjectRouter.get("/:projectId/comms", FieldCommsController.listEntries);
+fieldProjectRouter.get("/:id", ManagerProjectController.getProjectById);

@@ -1,15 +1,16 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { IncomingMessage, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { Duplex, Readable } from "node:stream";
 import { Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { AuthService } from "../src/features/auth/auth.service.js";
-import { FileRepository } from "../src/features/upload/file.repository.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import * as driveFileAdapter from "../src/utils/storage/drive-file.adapter.js";
+import { AuthService } from "../src/shared/auth/auth.service.js";
+import { FileRepository } from "../src/shared/files/file.repository.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
+import * as driveFileAdapter from "../src/core/storage/drive-file.adapter.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 const STORED_FILE_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -69,7 +70,7 @@ function ownerHeader() {
     name: "Owner Studio",
     jobTitle: "Owner",
   });
-  return { Authorization: `Bearer ${token}` };
+  return { Cookie: `${AUTH_COOKIES.access}=${token}` };
 }
 
 function mockStoredImage() {
@@ -108,8 +109,8 @@ describe("GET /api/v1/files/:storedFileId/content caching & thumbnail", () => {
     const firstRes = await invokeRaw(`/api/v1/files/${STORED_FILE_ID}/content`, ownerHeader());
     expect(firstRes.status).toBe(200);
     expect(firstRes.body).toBe("full-data");
-    expect(firstRes.headers["cache-control"]).toBe("private, max-age=3600");
-    expect(firstRes.headers["vary"]).toBe("Authorization");
+    expect(firstRes.headers["cache-control"]).toBe("private, no-cache, must-revalidate");
+    expect(firstRes.headers["vary"]).toContain("Cookie");
     expect(firstRes.headers["etag"]).toBe(`"${STORED_FILE_ID}-full"`);
     expect(streamSpy).toHaveBeenCalledTimes(1);
 
