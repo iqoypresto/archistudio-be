@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -103,7 +104,7 @@ describe("Penugasan satu area aktif SPV (BR-43)", () => {
     expect(replaceSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("[AC-24.1 / BR-03, BR-09] AreaRepository.findManyByProjectId menyaring penugasan aktif (endDate: null) untuk SUPERVISOR", async () => {
+  it("[AC-24.1 / BR-03, BR-09] AreaRepository.findManyByProjectId menyaring penugasan aktif pada tanggal WIB untuk SUPERVISOR", async () => {
     mockFindManyAreas.mockResolvedValue([]);
     await AreaRepository.findManyByProjectId("proj-1", "user-sup-1");
 
@@ -145,13 +146,13 @@ describe("Penugasan satu area aktif SPV (BR-43)", () => {
     const postRes = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: "/api/v1/office/areas/area-1/assignments",
-      headers: { Authorization: `Bearer ${supToken}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${supToken}` },
       body: { supervisorId: "user-sup-1", effectiveStartDate: "2026-11-15" },
     });
     const getRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
       path: "/api/v1/office/areas/area-1/assignments",
-      headers: { Authorization: `Bearer ${supToken}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${supToken}` },
     });
 
     expect(postRes.status).toBe(403);

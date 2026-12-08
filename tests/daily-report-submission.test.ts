@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ReportStatus, Role, StoragePurpose, StorageTargetType, StoredFileStatus, UploadSessionPhotoStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -44,7 +45,7 @@ function reportBody() {
 
 function fieldHeader(role: Role, userId: string) {
   return {
-    Authorization: `Bearer ${signAccessToken({
+    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
       sid: "a".repeat(64),
       sub: userId,
       role,

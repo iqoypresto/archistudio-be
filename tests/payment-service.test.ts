@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { PayeeType, PaymentStatus, Prisma, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -71,7 +72,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     const createRes = await invokeApp<ApiEnvelope<{ id: string; phone: string | null }>>(app, {
       method: "POST",
       path: "/api/v1/office/payments/people",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { type: "FREELANCE", name: "Budi Drafter" },
     });
     expect(createRes.status).toBe(201);
@@ -106,7 +107,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     >(app, {
       method: "GET",
       path: "/api/v1/office/payments/people?type=FREELANCE",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
     expect(listRes.status).toBe(200);
     expect(listRes.body.data?.[0]?.summary.totalPaid).toBe(1000000);
@@ -127,7 +128,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     const created = await invokeApp<ApiEnvelope<{ amount: number; proofContentPath: string }>>(app, {
       method: "POST",
       path: `/api/v1/office/payments/people/${PERSON_ID}/records`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}`, "Idempotency-Key": "77777777-7777-4777-8777-777777777777" },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}`, "Idempotency-Key": "77777777-7777-4777-8777-777777777777" },
       body: {
         status: "PAID",
         amount: 1500000,
@@ -149,7 +150,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
     const patched = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "PATCH",
       path: `/api/v1/office/payments/records/${RECORD_ID}`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { status: "PAID" },
     });
     expect(patched.status).toBe(200);
@@ -195,8 +196,8 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
   });
 
   it("[AC-17.1 / BR-36] ADMIN & SUPERVISOR ditolak 403 FORBIDDEN pada endpoint pembayaran & sesi upload payment-proof", async () => {
-    const adminHeaders = { Authorization: `Bearer ${makeToken(adminActor)}` };
-    const supHeaders = { Authorization: `Bearer ${makeToken(supActor)}` };
+    const adminHeaders = { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` };
+    const supHeaders = { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` };
 
     const [aGet, sPost, aUpload] = await Promise.all([
       invokeApp<ApiEnvelope>(app, { method: "GET", path: "/api/v1/office/payments/people", headers: adminHeaders }),
@@ -213,7 +214,7 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
   });
 
   it("[Validation] Menolak nama kosong & nominal <= 0 dengan 422 VALIDATION_ERROR", async () => {
-    const headers = { Authorization: `Bearer ${makeToken(ownerActor)}` };
+    const headers = { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` };
     const [badName, badAmount] = await Promise.all([
       invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/payments/people", headers, body: { type: "AGENT", name: "  " } }),
       invokeApp<ApiEnvelope>(app, {

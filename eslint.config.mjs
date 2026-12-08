@@ -8,7 +8,7 @@ export default defineConfig([
     ignores: ["dist/**", "coverage/**", "node_modules/**"],
   },
   {
-    files: ["src/**/*.ts", "tests/**/*.ts", "prisma/**/*.ts"],
+    files: ["src/**/*.ts", "tests/**/*.ts", "prisma/**/*.ts", "scripts/**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       globals: globals.node,
@@ -21,6 +21,11 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["scripts/**/*.cjs"],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node },
   },
   {
     files: ["tests/**/*.ts"],

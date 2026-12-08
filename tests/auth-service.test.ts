@@ -161,13 +161,12 @@ describe("Auth API — Login, Refresh, Logout & BR-04/BR-05", () => {
   it("memproteksi endpoint /me dan mencabut sesi saat logout", async () => {
     const user = buildUser();
     const { accessToken, refreshToken } = await mockAndLogin(user);
-    vi.spyOn(AuthRepository, "findUserById").mockResolvedValue(user);
     const revokeSpy = vi.spyOn(AuthRepository, "revokeRefreshToken").mockResolvedValue({ count: 1 });
 
     const meRes = await invokeApp<ApiEnvelope<{ username: string }>>(app, {
       method: "GET",
       path: "/api/v1/auth/me",
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${accessToken}` },
     });
     expect(meRes.status).toBe(200);
     expect(meRes.body.data?.username).toBe("supervisor1");

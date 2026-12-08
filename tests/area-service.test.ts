@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -294,7 +295,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
       method: "GET",
       path: "/api/v1/office/projects/proj-1/areas",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 
@@ -316,7 +317,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
       method: "GET",
       path: "/api/v1/office/areas/area-1/assignments",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 

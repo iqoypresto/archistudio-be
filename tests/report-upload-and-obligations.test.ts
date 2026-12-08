@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ReportStatus, Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -34,7 +35,7 @@ function fieldHeader(sub: string, role: Role, username: string, name: string, jo
     name,
     jobTitle,
   });
-  return { Authorization: `Bearer ${token}` };
+  return { Cookie: `${AUTH_COOKIES.access}=${token}` };
 }
 
 function supHeader(sub = "sup-1") {
@@ -62,7 +63,7 @@ function mockArea(supervisorId: string, endDate: Date | null = null) {
   });
 }
 
-describe("TASK-06 Upload Google Drive & Progressive Lock", () => {
+describe("Upload Google Drive & Kewajiban Laporan", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();

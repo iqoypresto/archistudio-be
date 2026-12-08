@@ -33,14 +33,6 @@ export class AuthRepository {
     });
   }
 
-  /** Mengambil profil user berdasarkan ID. */
-  static async findUserById(userId: string) {
-    return prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: userAuthSelect,
-    });
-  }
-
   /** Menyimpan hash refresh token baru untuk user. */
   static async createRefreshToken(data: {
     id: string;

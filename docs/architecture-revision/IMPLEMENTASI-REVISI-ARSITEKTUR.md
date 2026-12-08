@@ -1,3 +1,5 @@
+> Snapshot sebelum pembersihan. Status terkini ada di [catatan implementasi aktif](../IMPLEMENTASI-REVISI-ARSITEKTUR.md).
+
 # Implementasi revisi arsitektur — 8 Desember 2026
 
 Status: kode diterapkan pada branch terpisah. Riwayat commit dan push mengikuti Git. Belum deploy atau menerapkan migrasi database.

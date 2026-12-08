@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, ReportStatus, ReportType, Role, StoragePurpose, StorageTargetType, StoredFileStatus, WeatherType } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -19,7 +20,7 @@ const now = new Date("2026-12-01T08:00:00.000Z");
 
 function authHeader(role: Role, sub = "user-1") {
   return {
-    Authorization: `Bearer ${signAccessToken({
+    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
       sid: "b".repeat(64),
       sub,
       role,

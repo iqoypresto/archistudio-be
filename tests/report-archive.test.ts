@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { validate } from "../src/core/http/validate.js";
 import { ReportValidation } from "../src/shared/reporting/report.validation.js";
 import { ReportStatus, Role } from "@prisma/client";
@@ -14,7 +15,7 @@ import { makeReportRecord, TEST_AREA_ID, TEST_PROJECT_ID } from "./helpers/repor
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 const user = { id: "owner", role: Role.OWNER, username: "owner", name: "Owner", jobTitle: "Owner" };
-const headers = (role: Role) => ({ Authorization: `Bearer ${signAccessToken({ sid: "a".repeat(64), ...user, sub: user.id, role })}` });
+const headers = (role: Role) => ({ Cookie: `${AUTH_COOKIES.access}=${signAccessToken({ sid: "a".repeat(64), ...user, sub: user.id, role })}` });
 type Envelope = { data?: { archivedAt: string; status: string }[]; error?: { code: string }; meta?: { totalItems: number } };
 
 function mockArchive() {

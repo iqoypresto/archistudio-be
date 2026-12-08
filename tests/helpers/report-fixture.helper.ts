@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../../src/core/security/cookie.util.js";
 import {
   ProjectStatus,
   ReportStatus,
@@ -17,7 +18,7 @@ export const TEST_STORED_FILE_ID = "66666666-6666-4666-8666-666666666666";
 
 export function makeSupervisorAuthHeader(sub = "sup-1") {
   return {
-    Authorization: `Bearer ${signAccessToken({
+    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
       sid: "a".repeat(64),
       sub,
       role: Role.SUPERVISOR,

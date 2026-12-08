@@ -3,7 +3,7 @@ import { comparePassword, hashTokenSha256 } from "../../core/security/bcrypt.uti
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../../core/security/jwt.util.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
 import { AuthRepository } from "./auth.repository.js";
-import type { AuthUserProfile, LoginBody, LoginResult, LogoutBody, MeProfile, RefreshResult, RefreshTokenBody } from "./auth.type.js";
+import type { AuthUserProfile, LoginBody, LoginResult, RefreshResult, RefreshTokenBody } from "./auth.type.js";
 
 /** Menghitung tanggal kedaluwarsa refresh token dari konfigurasi hari. */
 function buildRefreshExpiryDate(): Date {
@@ -85,16 +85,6 @@ export class AuthService {
     return { loggedOut: true };
   }
 
-  /** Mencabut refresh token saat user logout. */
-  static async logout(body: LogoutBody, userId: string, sessionHash?: string) {
-    const tokenHash = hashTokenSha256(body.refreshToken);
-    if (!sessionHash || verifyRefreshToken(body.refreshToken).sid !== sessionHash) {
-      throw new ResponseError("AUTHENTICATION_REQUIRED");
-    }
-    await AuthRepository.revokeRefreshToken(tokenHash, userId, new Date());
-    return { loggedOut: true };
-  }
-
   /** Memastikan sesi access aktif dan mengambil role terbaru dari database. */
   static async getAccessSession(sessionHash: string): Promise<AuthUserProfile> {
     const session = await AuthRepository.findActiveAccessSession(sessionHash, new Date());
@@ -112,20 +102,4 @@ export class AuthService {
     };
   }
 
-  /** Mengambil profil user aktif saat ini (BR-05). */
-  static async getMe(userId: string): Promise<MeProfile> {
-    const user = await AuthRepository.findUserById(userId);
-    if (!user || !user.isActive || user.deletedAt !== null) {
-      throw new ResponseError("ACCOUNT_INACTIVE");
-    }
-    return {
-      id: user.id,
-      name: user.name,
-      username: user.username,
-      phone: user.phone,
-      role: user.role,
-      jobTitle: user.jobTitle,
-      isActive: user.isActive,
-    };
-  }
 }

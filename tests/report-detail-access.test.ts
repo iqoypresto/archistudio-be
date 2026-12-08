@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { OfficeReportRepository } from "../src/workspaces/office/reports/office-report.repository.js";
 import { ReportStatus, Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +21,7 @@ interface ApiEnvelope<T = Record<string, unknown>> {
 
 function authHeaderFor(role: Role, id = "user-1", name = "Owner Utama") {
   return {
-    Authorization: `Bearer ${signAccessToken({
+    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
       sid: "a".repeat(64),
       sub: id,
       role,

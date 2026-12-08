@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -227,7 +228,7 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
       method: "GET",
       path: "/api/v1/office/projects?page=1&pageSize=10",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 

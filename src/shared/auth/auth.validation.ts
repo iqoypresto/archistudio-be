@@ -12,8 +12,5 @@ export class AuthValidation {
     refresh: z.object({
       refreshToken: z.string().min(1, "Refresh token wajib disertakan."),
     }),
-    logout: z.object({
-      refreshToken: z.string().min(1, "Refresh token wajib disertakan."),
-    }),
   };
 }

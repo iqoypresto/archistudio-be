@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { CommsDirection, ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -89,7 +90,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const createRes = await invokeApp<ApiEnvelope<{ attachmentContentPath: string; createdBy: { id: string } }>>(app, {
       method: "POST",
       path: `/api/v1/office/projects/${PROJ_ID}/comms`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: {
         entryDate: "2026-11-20",
         direction: "INBOUND",
@@ -106,7 +107,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const listRes = await invokeApp<ApiEnvelope<Array<{ attachmentContentPath: string; attachmentUploadedAt: string }>>>(app, {
       method: "GET",
       path: `/api/v1/office/projects/${PROJ_ID}/comms?direction=INBOUND&dateFrom=2026-11-01&dateTo=2026-11-30`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
     expect(listRes.status).toBe(200);
     expect(listRes.body.data?.[0]?.attachmentContentPath).toBe(`/files/${FILE_ID}/content`);
@@ -120,7 +121,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const patchRes = await invokeApp<ApiEnvelope<{ direction: string }>>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-1",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { direction: "OUTBOUND" },
     });
     expect(patchRes.status).toBe(200);
@@ -174,7 +175,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
       const read = await invokeApp<ApiEnvelope>(app, {
         method: "GET",
         path: `/api/v1/${actor.role === Role.SITE_MANAGER ? "fields/site-manager" : actor.role === Role.SUPERVISOR ? "fields/supervisor" : "office"}/projects/${PROJ_ID}/comms`,
-        headers: { Authorization: `Bearer ${makeToken(actor)}` },
+        headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(actor)}` },
       });
       expect(read.status, `${actor.role} dapat membaca Comms`).toBe(200);
     }
@@ -182,7 +183,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const adminCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: `/api/v1/office/projects/${PROJ_ID}/comms`,
-      headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
       body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Koordinasi Logistik" },
     });
     expect(adminCreate.status).toBe(201);
@@ -190,13 +191,13 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const smCreate = await invokeApp<ApiEnvelope>(app, {
         method: "POST",
         path: `/api/v1/office/projects/${PROJ_ID}/comms`,
-        headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+        headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(smActor)}` },
         body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
       });
     const supCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: `/api/v1/office/projects/${PROJ_ID}/comms`,
-      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
       body: { entryDate: "2026-11-20", direction: "OUTBOUND", subject: "Tidak diizinkan" },
     });
     expect([smCreate.status, supCreate.status]).toEqual([403, 403]);
@@ -210,25 +211,25 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const smEditOwn = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-sm",
-      headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(smActor)}` },
       body: { subject: "Update Site Manager" },
     });
     const supEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-sm",
-      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
       body: { subject: "Update Supervisor" },
     });
     const adminEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-sm",
-      headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
       body: { subject: "Update Admin" },
     });
     const ownerEdit = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-sm",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { subject: "Update Owner" },
     });
     expect([smEditOwn.status, supEdit.status]).toEqual([403, 403]);
@@ -241,7 +242,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const supOutScope = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
       path: `/api/v1/fields/supervisor/projects/${PROJ_ID}/comms`,
-      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
     });
     expect(supOutScope.status).toBe(403);
     expect(supOutScope.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
@@ -257,7 +258,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
       }),
     ).rejects.toMatchObject({ code: "PROJECT_ALREADY_COMPLETED", statusCode: 422 });
 
-    const headers = { Authorization: `Bearer ${makeToken(ownerActor)}` };
+    const headers = { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` };
     const [badSubject, badRange] = await Promise.all([
       invokeApp<ApiEnvelope>(app, {
         method: "POST",

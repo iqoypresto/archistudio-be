@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, ReportStatus, Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -33,7 +34,7 @@ const smActor: AuthenticatedUser = { id: SM_ID, role: Role.SITE_MANAGER, usernam
 const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup1", name: "Agus Sup", jobTitle: "Supervisor" };
 
 const authHeader = (actor: AuthenticatedUser) => ({
-  Authorization: `Bearer ${signAccessToken({
+  Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
     sid: "a".repeat(64),
     sub: actor.id,
     role: actor.role,

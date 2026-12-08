@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -65,7 +66,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const res = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "POST",
       path: "/api/v1/office/projects/proj-1/complete",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
 
     expect(res.status).toBe(200);
@@ -83,7 +84,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const res = await invokeApp<ApiEnvelope<{ archivedAt: string }>>(app, {
       method: "POST",
       path: "/api/v1/office/projects/proj-1/archive",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
 
     expect(res.status).toBe(200);
@@ -100,7 +101,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const okRes = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
       method: "POST",
       path: "/api/v1/office/projects/proj-1/restore",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { status: "PERSIAPAN" },
     });
     expect(okRes.status).toBe(200);
@@ -110,7 +111,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const invalidStatus = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: "/api/v1/office/projects/proj-1/restore",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { status: "SELESAI" },
     });
     expect(invalidStatus.status).toBe(422);
@@ -131,7 +132,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const adminRes = await invokeApp<ApiEnvelope<Array<{ id: string; archiveYear: number; archiveType: string }>>>(app, {
       method: "GET",
       path: "/api/v1/office/projects/archive?year=2025",
-      headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
     });
     expect(adminRes.status).toBe(200);
     expect(adminRes.body.data).toHaveLength(1);
@@ -142,14 +143,14 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const supRes = await invokeApp<ApiEnvelope>(app, {
       method: "GET",
       path: "/api/v1/office/projects/archive",
-      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
     });
     expect(supRes.status).toBe(403);
     expect(supRes.body.error?.code).toBe("FORBIDDEN");
   });
 
   it("[AC-22.1 / BR-39] ADMIN ditolak 403 FORBIDDEN untuk complete, archive, dan restore", async () => {
-    const headers = { Authorization: `Bearer ${makeToken(adminActor)}` };
+    const headers = { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` };
     const [cRes, aRes, rRes] = await Promise.all([
       invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/complete", headers }),
       invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/archive", headers }),
@@ -167,7 +168,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
     const invalidCreate = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: "/api/v1/office/projects",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: {
         code: "VLA99",
         name: "Villa Selesai Langsung",

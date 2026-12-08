@@ -14,10 +14,8 @@ import { ResponseError } from "../../src/core/errors/response-error.util.js";
 const authContext = new AsyncLocalStorage<AccessTokenPayload | null>();
 
 function testAccessPayload(headers?: Record<string, string>): AccessTokenPayload | null {
-  const authorization = Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === "authorization")?.[1];
   const cookie = headers?.Cookie ?? headers?.cookie ?? "";
-  const access = authorization?.startsWith("Bearer ") ? authorization.slice(7)
-    : cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${AUTH_COOKIES.access}=`))?.slice(AUTH_COOKIES.access.length + 1);
+  const access = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${AUTH_COOKIES.access}=`))?.slice(AUTH_COOKIES.access.length + 1);
   if (!access) return null;
   try {
     return verifyAccessToken(access);
@@ -108,13 +106,8 @@ export function invokeApp<T = Record<string, unknown>>(
       phone: "",
     };
   });
-  const originalHeaders = options.headers;
   if (options.browserDefaults !== false) {
     const headers = { ...options.headers };
-    const authKey = Object.keys(headers).find((key) => key.toLowerCase() === "authorization");
-    const access = authKey ? headers[authKey]?.replace(/^Bearer /, "") : undefined;
-    if (authKey) delete headers[authKey];
-    if (access) headers.Cookie = `${headers.Cookie ?? ""}; ${AUTH_COOKIES.access}=${access}`;
     const refresh = (headers.Cookie ?? "").split(";").map((part) => part.trim())
       .find((part) => part.startsWith(`${AUTH_COOKIES.refresh}=`))?.slice(AUTH_COOKIES.refresh.length + 1);
     if (!["GET", "HEAD"].includes(options.method)) {
@@ -125,7 +118,7 @@ export function invokeApp<T = Record<string, unknown>>(
     }
     options = { ...options, headers };
   }
-  return authContext.run(testAccessPayload(originalHeaders ?? options.headers), () => new Promise((resolve, reject) => {
+  return authContext.run(testAccessPayload(options.headers), () => new Promise((resolve, reject) => {
     const resSocket = new MemorySocket();
     const { req, payload } = buildIncomingRequest(options);
     const res = new ServerResponse(req);

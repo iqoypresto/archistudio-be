@@ -83,10 +83,12 @@ Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googl
 | Perintah | Deskripsi |
 | :--- | :--- |
 | `npm run dev` | Menjalankan server development dengan hot reload (`tsx watch src/server.ts`). |
-| `npm run build` | Melakukan kompilasi TypeScript ke folder `dist/`. |
+| `npm run build` | Membersihkan `dist/`, lalu mengompilasi source terbaru. |
 | `npm run start` | Menjalankan build produksi dari `dist/src/server.js`. |
+| `npm run clean` | Menghapus output build lokal `dist/` dengan pembatasan path. |
+| `npm run typecheck:scripts` | Memeriksa tipe skrip manual beserta import source-nya, tanpa menjalankannya. |
 | `npm run typecheck` | Menjalankan pemeriksaan tipe TypeScript murni (`tsc --noEmit`). |
-| `npm run lint` | Menjalankan pemeriksaan ESLint pada `src/`, `tests/`, dan `prisma/`. |
+| `npm run lint` | Menjalankan pemeriksaan ESLint pada source, tests, Prisma, dan scripts. |
 | `npm run test` | Menjalankan seluruh test suite unit & integrasi menggunakan Vitest. |
 | `npm run prisma:generate` | Menghasilkan TypeScript Prisma Client berdasarkan `prisma/schema.prisma`. |
 | `npm run prisma:migrate` | Menerapkan migrasi yang sudah ada tanpa reset schema (`prisma migrate deploy`), termasuk untuk Supabase bersama. |
@@ -98,18 +100,13 @@ Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googl
 
 ## 🧪 Pengujian Otomatis
 
-Seluruh modul telah dilindungi oleh **11 test suites (49 test cases)**:
-- `auth-service.test.ts`: Autentikasi, login kredensial, token rotasi, dan pembatalan sesi.
-- `user-service.test.ts`: Proteksi RBAC akun, reset kata sandi, dan status nonaktif.
-- `project-service.test.ts`: Pembuatan proyek, zona waktu IANA, dan hari libur rutin.
-- `area-service.test.ts`: Pergantian supervisor ber-tanggal dan validasi 1 supervisor aktif.
-- `upload-and-lock.test.ts`: Alur upload file dan kalkulasi kunci bertahap.
-- `daily-report-submission.test.ts`: Form laporan harian, cutoff 17:00, dan paraf otomatis.
-- `report-revision.test.ts`: Revisi Owner dengan audit snapshot JSON.
-- `dashboard-service.test.ts`: Kalkulasi ringkasan KPI dan rekap keterlambatan supervisor.
-- `report-unlock.test.ts`: Pembukaan kunci manual area tertunggak > 3 hari.
-- `pdf-export.test.ts`: Pembangunan layout Template Opsi A dan pembuatan file PDF.
-- `date-helper.test.ts`: Helper perhitungan cutoff zona waktu dan hari kerja wajib lapor.
-- `payment-service.test.ts`: Pembayaran Freelance global, proteksi RBAC Owner, dan isolasi dari tipe Agent.
-- `paket-b-office-reports-and-pdf.test.ts`: Daftar tunggal Office Reports (`0 write-on-GET`), alias `/archive` deprecated, dan export PDF 1 laporan (`GET /office/reports/:id/pdf`).
-- `paket-b-agent-payment.test.ts`: Kontrak Agent, kunci permanen nilai kontrak pasca-cicilan pertama, cicilan idempoten + anti-overpay, void beralasan, dan isolasi catatan pribadi Owner.
+Verifikasi terakhir: **32 suite, 146 tes**. Cakupan meliputi autentikasi cookie/CSRF, pencabutan sesi, aturan WIB, urutan laporan tertua, weekly susulan, otorisasi area, transaksi, upload dan ekspor PDF.
+
+- `cookie-security.test.ts`: Cookie-only auth, Origin/CSRF, role terbaru dan sesi yang dicabut.
+- `architecture-business-rules.test.ts`: Batas waktu milidetik, urutan tanggal, weekly susulan dan riwayat SM.
+- `supervisor-assignment-scope.test.ts`: Batas satu area aktif SPV dan penolakan akses di luar scope.
+- `report-upload-and-obligations.test.ts`: Upload foto, penugasan dan kewajiban laporan.
+- `retired-report-endpoints.test.ts`: Endpoint unlock lama tetap tidak tersedia (404).
+- `server-filtering.test.ts`: Filter, urutan, ringkasan dan arsip berasal dari BE.
+
+Lihat [panduan scripts](scripts/README.md), [hasil pembersihan](docs/HASIL-PEMBERSIHAN-REFACTOR.md), dan [indeks dokumen revisi](docs/architecture-revision/README.md).

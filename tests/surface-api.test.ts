@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -26,7 +27,7 @@ function tokenFor(role: Role, id: string): string {
 }
 
 function authorization(actor: AuthenticatedUser): Record<string, string> {
-  return { Authorization: `Bearer ${tokenFor(actor.role, actor.id)}` };
+  return { Cookie: `${AUTH_COOKIES.access}=${tokenFor(actor.role, actor.id)}` };
 }
 
 describe("TASK-22 API surfaces (AC-23.1, BR-03, BR-40)", () => {

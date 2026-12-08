@@ -70,3 +70,9 @@ Sebelum menerapkan: backup/snapshot database, buktikan interpretasi timestamp hi
 
 1. Hak SM membaca area lama setelah penugasannya berakhir: belum diperluas; baca riwayat mensyaratkan penugasan aktif.
 2. Penyelesaian backlog SPV area lama setelah pindah: belum ditentukan. Jangan memindahkan SPV dengan backlog tanpa keputusan operasional; implementasi tidak memindahkan atau menghapus kewajiban historis otomatis.
+
+## Pembersihan setelah revisi arsitektur
+
+Pembersihan yang disetujui pengguna telah dilakukan tanpa menggabungkan kontrak tipe atau controller antar-workspace. Folder scripts tetap tersedia. Output build lama, jalur auth tidak terpakai, hook/API salinan yang tidak dipakai, parameter upload yang diabaikan, dan dependency yatim di lockfile telah dirapikan.
+
+Verifikasi pembersihan: BE 146 tes, FE 76 tes; typecheck, lint, build dan audit terkait lulus. Verifikasi dilakukan sebelum izin commit/push, tanpa perubahan DB. Lihat [laporan pembersihan](HASIL-PEMBERSIHAN-REFACTOR.md) untuk rincian dan batas verifikasi.

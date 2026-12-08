@@ -7,10 +7,10 @@
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
     "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\" \"prisma/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\" \"prisma/**/*.ts\" \"scripts/**/*.ts\" \"scripts/**/*.cjs\"",
     "test": "vitest run",
     "audit:deps": "npm audit --omit=dev",
     "audit:deps:all": "npm audit",
@@ -27,7 +27,9 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "drive:setup-folder": "tsx scripts/create-drive-folder.ts",
     "prisma:seed": "tsx prisma/seed.ts",
-    "audit:boundaries": "node scripts/check-boundaries.cjs"
+    "audit:boundaries": "node scripts/check-boundaries.cjs",
+    "clean": "node scripts/clean-build.cjs",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^6.19.3",
