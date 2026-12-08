@@ -1,11 +1,10 @@
 # Implementasi revisi arsitektur — 8 Desember 2026
 
-Status: kode diterapkan pada branch terpisah. Riwayat commit dan push mengikuti Git. Belum deploy atau menerapkan migrasi database.
+Status saat catatan ditulis: implementasi telah di-merge ke `develop` (BE `a4a8328`, FE `57677bd`). Catatan ini adalah riwayat implementasi; [dokumen kerja aktif](README.md) dan [audit E2E](AUDIT-E2E-2026-12-08.md) memuat status terkini. Belum deploy atau menerapkan migrasi database.
 
 ## Branch dan struktur
 
-- BE: `refactor/backend-architecture-revision`.
-- FE: `refactor/frontend-api-auth-sync`.
+- Branch implementasi asal: BE `refactor/backend-architecture-revision`, FE `refactor/frontend-api-auth-sync`; keduanya telah di-merge ke `develop`.
 - BE: `core/` berisi infrastruktur murni; `shared/` berisi auth, file/upload, reporting, guards dan data bersama; `workspaces/office/`, `workspaces/fields/supervisor/`, `workspaces/fields/site-manager/` berisi use case dan router role.
 - Route → Controller → Service → Repository tetap berlaku. Boundary impor diperiksa ESLint dan `npm run audit:boundaries`; tidak ada shim ke folder fitur lama.
 

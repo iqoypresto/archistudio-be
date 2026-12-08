@@ -1,0 +1,94 @@
+# 05 — Kontrak API yang dimount
+
+Base `/api/v1`; respons JSON umumnya `ResponseHelper` dengan `success`, `message`, `data` dan `meta` bila paginasi. Endpoint file, CSV dan PDF mengirim konten biner/teks. Detail payload, validasi, status dan error harus dibaca dari `*.validation.ts`, controller dan `core/errors/errors.ts`; tabel ini memetakan **route aktif**, bukan seluruh DTO lama.
+
+| Namespace | Endpoint aktif utama | Akses |
+| --- | --- | --- |
+| `/health` | GET | publik |
+| `/auth` | GET `csrf`, POST `login`, POST `refresh`, POST `logout`, GET `me` | `me` butuh sesi |
+| `/files` | GET `/:storedFileId/content` | sesi dan izin target file |
+| `/uploads` | POST `sessions`, GET `sessions/:id`, PUT `sessions/:id/chunks`, POST `sessions/:id/complete`, DELETE `sessions/:id` | sesi dan izin target |
+| `/uploads` | POST `cleanup` | secret job internal; pengecualian CSRF browser |
+| `/office/projects` | GET daftar/detail/archive; POST buat/complete/archive/restore; PATCH detail | Office, mutasi sesuai role |
+| `/office/projects/:projectId/areas`, `/office/areas` | GET area/riwayat; POST area/penugasan SPV/SM; PATCH area | baca Office; mutasi Owner/Admin |
+| `/office/projects/:projectId/{drawings,documents,comms}` | GET/POST dan aksi detail sesuai router; alias `/office/{drawings,documents,comms}` | role/scope per aksi |
+| `/office/reports` | GET daftar, `archive`, `/:id`, `/:id/pdf` | Office |
+| `/office/site-manager/reports` | GET daftar/detail | Office |
+| `/office/dashboard` | GET `summary`, `supervisor-lateness` | Office |
+| `/office/expenses` | GET daftar, weekly-summary, export, detail | Office; export CSV |
+| `/office/exports` | GET `daily-report-pdf`, `monthly-report-pdf`, `monthly-report-summary`, `daily-report-range-pdf` | Office sesuai guard |
+| `/office/payments`, `/office/hr/agents`, `/office/users` | pembayaran Freelance, kontrak/cicilan Agent, akun | role sesuai route; Agent Owner saja |
+| `/fields/supervisor` | GET `home`, `projects` dan subresource, `expenses` dan `reports` | SPV |
+| `/fields/supervisor/reports` | GET `my-obligations`, `my-areas-status`, daftar/detail; POST `upload-sessions`, `submit`; DELETE upload-session | SPV; submit tanggal tertua |
+| `/fields/site-manager` | GET `home`, `projects` dan subresource, `expenses`, `supervisor-reports` | SM |
+| `/fields/site-manager/reports` | GET `obligations`, daftar/detail; POST `weekly`, `urgent` | SM |
+
+Auth memakai cookie, tanpa Bearer fallback. `GET /auth/csrf` memberikan token CSRF JSON; login/refresh memberikan cookie dan profil/status, bukan token mentah JSON. Semua mutasi browser memerlukan `Origin` yang diizinkan dan `X-CSRF-Token`, kecuali cleanup internal. Route lama `/field/*`, `/projects`, `/reports`, `/reports/*/unlock`, dan `/reports/*/revision*` tidak dimount di base API dan harus diperlakukan 404. FE memakai route baru di atas; jangan menebak hanya dari nama metode API client.
+
+Kesalahan penting: `401` untuk sesi tak sah/expired, `403 CSRF_INVALID` atau larangan role/scope, `409 PREVIOUS_REPORT_REQUIRED` bila melompati tanggal laporan tertua. Kode error rinci tetap ditentukan katalog BE. Endpoint revisi laporan **sengaja tidak ada karena fitur dibatalkan**. Ekspor expense bukan file Excel `.xlsx`.
+
+## Amplop respons dan transport
+
+```json
+{"success":true,"message":"...","data":{}}
+```
+
+Daftar berpaginasi menambah `meta: {page,pageSize,totalItems,totalPages,hasNextPage,hasPreviousPage}`; beberapa endpoint menambah ringkasan seperti `tabCounts` atau `summary`. Error JSON berbentuk `{"success":false,"error":{"code":"...","message":"..."}}`, dapat menambah `fields` untuk validasi. PDF, file privat dan CSV memakai content type masing-masing dan tidak dibungkus JSON.
+
+Auth cookie: `GET /auth/csrf` mengembalikan `data.csrfToken`; `POST /auth/login` menerima `{identifier,password}` dan mengembalikan `{user,csrfToken}` sambil menyetel cookie. `POST /auth/refresh` memakai refresh cookie dan mengembalikan `{refreshed:true,csrfToken}`; `POST /auth/logout` mencabut sesi; `GET /auth/me` mengembalikan profil. Token access/refresh tidak dikirim sebagai field JSON dan Bearer tidak didukung. Untuk mutasi browser, kirim `Origin` yang terdaftar dan `X-CSRF-Token`; FE memakai `withCredentials:true`.
+
+## Route Office yang terpasang
+
+Prefix semua baris berikut `/api/v1/office`. Parent router hanya mengizinkan `OWNER` atau `ADMIN`; route tertentu lebih sempit.
+
+| Modul | Method dan path lokal | Catatan akses/fungsi |
+| --- | --- | --- |
+| Project | GET `/projects`, `/projects/archive`, `/projects/:id`; POST `/projects`; PATCH `/projects/:id` | Baca/list Office; buat/ubah Owner/Admin. Filter/arsip ditentukan BE. |
+| Lifecycle project | POST `/projects/:id/complete`, `/projects/:id/archive`, `/projects/:id/restore` | Owner saja. |
+| Area | GET `/projects/:projectId/areas`; POST pada path sama; PATCH `/areas/:areaId`; GET `/areas/:areaId/assignments`; POST `/areas/:areaId/assignments`, `/areas/:areaId/site-manager-assignments` | Baca sesuai scope Office; mutasi Owner/Admin. |
+| Drawing | GET/POST `/projects/:projectId/drawings`; POST `/drawings/:id/archive` | Baca Owner/Admin; buat/arsip Owner. Ada alias router `/drawings`. |
+| Dokumen keluar | GET/POST `/projects/:projectId/documents`; DELETE `/documents/:id` | Owner saja. Ada alias router `/documents`. |
+| Comms | GET/POST `/projects/:projectId/comms`; PATCH `/comms/:id` | Office dapat baca; mutasi sesuai guard Owner/Admin. Ada alias `/comms`. |
+| Laporan SPV | GET `/reports`, `/reports/archive`, `/reports/:id`, `/reports/:id/pdf` | Owner/Admin; tidak ada edit/revisi aktif. |
+| Laporan SM | GET `/site-manager/reports`, `/site-manager/reports/:reportId` | Owner/Admin. |
+| Dashboard | GET `/dashboard/summary`, `/dashboard/supervisor-lateness` | BE menghitung filter, KPI dan ringkasan. |
+| Expense | GET `/expenses`, `/expenses/weekly-summary`, `/expenses/export`, `/expenses/:expenseId` | Owner/Admin membaca/ekspor; POST tidak efektif untuk role Office karena route khusus SPV ditutup parent Office. |
+| Export laporan | GET `/exports/daily-report-pdf`, `/exports/monthly-report-pdf`, `/exports/monthly-report-summary`, `/exports/daily-report-range-pdf` | Owner/Admin; route PDF memakai rate limit. |
+| Freelance payment | GET/POST `/payments/people`, GET/POST `/payments/people/:personId/records`, PATCH `/payments/records/:id` | Owner saja. |
+| Agent payment | GET/POST `/hr/agents`, GET/PATCH `/hr/agents/:agentId`, GET/POST `/hr/agents/:agentId/payments`, POST `/hr/agents/:agentId/payments/:paymentId/void`, GET/POST `/hr/agents/:agentId/notes`, PATCH/DELETE `/hr/agents/:agentId/notes/:noteId` | Owner saja. |
+| Akun | GET/POST `/users`, PATCH `/users/:id`, `/users/:id/reset-password`, `/users/:id/status` | Owner/Admin parent; service memeriksa hak mutasi akun. |
+
+## Route Field yang terpasang
+
+Prefix `/api/v1/fields/supervisor` memerlukan role `SUPERVISOR`; prefix `/api/v1/fields/site-manager` memerlukan `SITE_MANAGER`. Guard service masih memeriksa penugasan dan target spesifik.
+
+| Role | Method dan path lokal | Kontrak penting |
+| --- | --- | --- |
+| SPV | GET `/home`, `/projects`, `/projects/:projectId/areas`, `/projects/:projectId/drawings`, `/projects/:projectId/comms`, `/projects/:id` | Baca data yang ada dalam scope SPV. |
+| SPV | GET `/reports/my-obligations`, `/reports/my-areas-status`, `/reports`, `/reports/:id` | Kewajiban, `nextAllowedReportDate`, `wouldBeLate`, `canCreate`, `blockedReason` berasal dari BE. Daftar dapat berpaginasi. |
+| SPV | POST `/reports/upload-sessions`, DELETE `/reports/upload-sessions/:sessionId`, POST `/reports/submit` | `submit` memerlukan `sessionId`, `areaId`, `reportDate`, `reportType` dan 1–10 foto; BE mengecek urutan tertua lagi. |
+| SPV | GET `/expenses`, `/expenses/weekly-summary`, `/expenses/:expenseId`; POST `/expenses` | Create memerlukan UUID expense, project/area, tanggal, kategori, nominal positif, keterangan dan `proofStoredFileId`. Tidak ada export. |
+| SM | GET `/home`, `/projects`, subresource area/drawing/comms, detail | Baca beberapa area yang ditugaskan. |
+| SM | GET `/reports/obligations`, `/reports`, `/reports/:reportId`; POST `/reports/weekly`, `/reports/urgent` | Weekly menerima `weekStart` hari Senin, untuk minggu sekarang/lampau, dan memeriksa assignment pada Sabtu. Urgent tidak mengisi weekly. Body memiliki blok teks dan foto privat. |
+| SM | GET `/supervisor-reports`, `/supervisor-reports/:id` | Baca laporan SPV dari area aktif, termasuk sebelum assignment dimulai. |
+| SM | GET `/expenses`, `/expenses/weekly-summary`, `/expenses/export`, `/expenses/:expenseId` | Baca scope expense sesuai tanggal assignment; export CSV. |
+
+## Upload, file, dan ekspor CSV
+
+`POST /api/v1/uploads/sessions` membuat sesi file dengan target yang divalidasi; `GET /sessions/:uploadSessionId` membaca status; `PUT /sessions/:uploadSessionId/chunks` menerima `application/octet-stream` dengan batas 4 MiB per request; `POST /complete` finalisasi; `DELETE /sessions/:uploadSessionId` membatalkan. `GET /api/v1/files/:storedFileId/content` memeriksa auth dan scope sebelum menyajikan isi. `POST /api/v1/uploads/cleanup` khusus scheduler dengan `UPLOAD_CLEANUP_TOKEN`, bukan endpoint UI.
+
+Expense export tersedia pada `GET /api/v1/office/expenses/export` dan `GET /api/v1/fields/site-manager/expenses/export`, dengan query `projectId` UUID dan `weekStart` tanggal Senin `YYYY-MM-DD`. BE menulis `Content-Type: text/csv; charset=utf-8` dan `Content-Disposition: attachment; filename="pengeluaran-<weekStart>.csv"`; FE menyimpan Blob dengan ekstensi `.csv`. Baris dibatasi 5.000 dan sel berawalan formula spreadsheet di-escape untuk mengurangi risiko CSV injection.
+
+## Error yang perlu ditangani caller
+
+| Kode | Situasi | Tindakan FE |
+| --- | --- | --- |
+| `AUTHENTICATION_REQUIRED`, `ACCESS_TOKEN_EXPIRED` | Sesi hilang/access habis | Coba refresh sesuai HTTP client; jika gagal terminal, kembali login. |
+| `REFRESH_TOKEN_INVALID`, `ACCOUNT_INACTIVE` | Refresh tak sah atau akun dinonaktifkan | Bersihkan sesi/cache privat; jangan ulang tanpa login. |
+| `CSRF_INVALID` | Token/Origin tidak cocok | HTTP client memperoleh CSRF baru dan mencoba sekali lagi. |
+| `FORBIDDEN`, `AREA_SCOPE_FORBIDDEN` | Role/area tidak diizinkan | Tampilkan penolakan; jangan mengganti keputusan BE dengan UI. |
+| `PREVIOUS_REPORT_REQUIRED` | SPV melompati tanggal wajib tertua | Tampilkan tanggal yang diminta BE, muat ulang obligation. |
+| `SITE_MANAGER_WEEKLY_REPORT_EXISTS` | Weekly area/minggu sudah ada | Muat ulang daftar agar tidak membuat duplikat. |
+| `EXPENSE_EXPORT_TOO_LARGE` | Ekspor lebih dari 5.000 baris | Minta rentang/minggu lebih sempit sesuai pesan API. |
+
+Nama/status seluruh error berada di `src/core/errors/{common,domain}-errors.ts`; tabel ini hanya memilih error yang memengaruhi alur FE utama.

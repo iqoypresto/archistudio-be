@@ -1,0 +1,82 @@
+# 03 — Desain sistem E2E saat ini
+
+```mermaid
+flowchart LR
+  Browser[Next.js FE: UI, form, cache] -->|/api/v1, cookie + CSRF| API[Express BE]
+  API --> Auth[Auth: sesi + akun DB]
+  API --> Role[Router Office / Supervisor / Site Manager]
+  Role --> Policy[Service / policy / guard]
+  Policy --> DB[(PostgreSQL via Prisma pg adapter)]
+  Policy --> Drive[Google Drive privat]
+```
+
+## Batas modul
+
+BE `src/app.ts` memasang Helmet, CORS allowlist, parser JSON, logger, CSRF dan `workspaces/router.ts`. Route memvalidasi/menentukan role, controller memanggil service, service menerapkan business rules dan repository membaca/menulis DB. `core/` tidak bergantung pada workspace; `shared/` dipakai bersama; `workspaces/` memisahkan Office dan dua role lapangan. FE `app/` memetakan route, `core/` mengelola HTTP/auth, `shared/` UI, dan `workspaces/` menyimpan komponen, hook, API serta kontrak per role. FE tidak mengakses DB.
+
+## Auth dan keamanan
+
+Login menghasilkan access JWT dan refresh JWT di cookie HttpOnly. Nama produksi memakai prefix `__Host-`, `Secure`, `SameSite=Lax`, `Path=/`, tanpa Domain. Cookie dev HTTP tanpa prefix/Secure. CSRF signed double-submit dikirim FE dalam `X-CSRF-Token` untuk mutasi, dengan pemeriksaan Origin; `/uploads/cleanup` memakai secret server tersendiri. BE memeriksa session ID JWT terhadap `refresh_tokens.id`, lalu akun aktif/role terbaru dari DB pada tiap request terautentikasi. Refresh mengganti hash pada baris sesi yang sama. Logout/revoke/disable memutus request berikutnya; request yang telanjur berjalan tidak ditarik kembali.
+
+FE menyimpan profil dan CSRF di memori, memakai `withCredentials`, mencoba refresh bersama saat access expired, dan Web Locks antar-tab bila tersedia. Credential lama di `localStorage` dibersihkan; draf formulir bukan credential dan dapat memakai penyimpanan browser. CSP FE sekarang `Content-Security-Policy-Report-Only`, belum enforcement. Cookie HttpOnly tidak mencegah XSS menjalankan aksi dalam sesi aktif. Proteksi file memeriksa auth sebelum respons `304`.
+
+## Data dan aturan
+
+- Semua keputusan deadline memakai `Asia/Jakarta`: SPV harian 17.00, SM weekly Sabtu 18.00. Metadata timezone project tetap dipakai dalam konteks lain seperti foto; tidak menentukan cutoff laporan.
+- BE menghitung kewajiban SPV dan menegakkan tanggal tertua lagi saat transaksi submit. Late tidak memblokir. FE memakai status yang dikirim BE.
+- Weekly SM disimpan per area/minggu, urgent terpisah. Baca laporan SPV historis untuk SM bergantung pada penugasan aktif pada area itu.
+- BE memfilter, mengurutkan dan mengagregasi dashboard, archive, drawing, comms, expense; FE menampilkan DTO.
+- Upload bersama memakai sesi/chunk/finalize, validasi target di BE dan file privat berizin; route cleanup internal terpisah.
+
+## Batas verifikasi
+
+Unit/integration test menggunakan mock untuk sebagian auth, assignment dan transaksi. Belum ada bukti browser HTTPS lintas perangkat, pengujian PostgreSQL konkurensi nyata, cutover FE–BE production, atau upload Google Drive nyata pada audit ini. Lihat [07](07-development-plan.md).
+
+## Alur request dari browser hingga data
+
+1. Browser membuka halaman Next.js. `AuthBootstrap` mencoba `GET /api/v1/auth/me` dan menentukan shell berdasarkan role yang dikembalikan BE.
+2. Modul API workspace memanggil `core/api/http-client.ts` (Axios). Browser menyertakan cookie secara otomatis melalui `withCredentials`.
+3. Untuk POST/PATCH/PUT/DELETE, FE memperoleh CSRF melalui `GET /auth/csrf` jika perlu dan mengirim `X-CSRF-Token`. BE mengecek `Origin` terhadap `CORS_ORIGIN`, cookie pembanding, tanda tangan dan ikatan CSRF ke refresh cookie.
+4. `AuthMiddleware.authenticate` memverifikasi JWT access cookie, membaca sesi aktif beserta akun di DB, dan mengisi `req.user` dari role terbaru. Router menerapkan role; service/repository memeriksa scope area/proyek dan state data.
+5. Controller membungkus data lewat `ResponseHelper`, atau error dikirim oleh error middleware. FE mengolah respons untuk UI; FE tidak menjadi sumber izin atau status akhir.
+
+## Detail siklus auth
+
+| Langkah | Browser/FE | BE/DB |
+| --- | --- | --- |
+| Login | Ambil CSRF, POST identifier dan password; tidak menyimpan token di storage | Cocokkan password, lock/recheck akun, buat sesi hash refresh, kirim cookie access/refresh serta profil dan CSRF JSON. |
+| Request biasa | Cookie ikut otomatis; JavaScript tidak membaca access/refresh | Verifikasi signature dan `sid`, periksa sesi belum revoke/expired dan akun masih aktif; role memakai nilai DB. |
+| Access kedaluwarsa | HTTP client mencoba refresh bersama; Web Locks mengurangi balapan antar-tab bila tersedia | Refresh cookie diverifikasi dan hash lama dibandingkan; hash dirotasi pada ID sesi yang sama, cookie baru dikirim. |
+| Logout | POST dengan CSRF; FE menghapus profil/cache lokal | Revoke refresh session dan hapus cookie. |
+| Disable/reset/ubah role | Sesi FE akan gagal pada request berikutnya | BE mencabut sesi akun; request baru setelah commit ditolak. |
+
+Hash lama yang sudah dirotasi ditolak. Kode saat ini tidak menyimpan seluruh riwayat keluarga refresh untuk otomatis mencabut semua sesi pada reuse token lama. Kegagalan jaringan FE tidak otomatis berarti akun tidak sah; cleanup sesi lokal terjadi pada kesalahan auth terminal.
+
+## Matriks izin efektif
+
+| Operasi | Owner | Admin | SPV | SM |
+| --- | --- | --- | --- | --- |
+| Membaca project/area | Lintas scope Office | Lintas scope Office | Penugasan sendiri | Area yang ditugaskan |
+| Membuat/mengubah project atau area | Sesuai route Office | Sesuai route Office | Tidak | Tidak |
+| Complete/archive/restore project | Ya | Tidak | Tidak | Tidak |
+| Menugaskan SPV/SM | Ya | Ya | Tidak | Tidak |
+| Mengirim harian SPV | Tidak | Tidak | Ya, area/tanggal sah | Tidak |
+| Mengirim weekly/urgent SM | Tidak | Tidak | Tidak | Ya, area sah |
+| Membaca laporan SPV | Ya | Ya | Laporan sesuai scope sendiri | Laporan area yang masih aktif termasuk histori sebelum assignment |
+| Mencatat expense | Tidak | Tidak | Ya, area sendiri | Tidak |
+| Membaca/mengekspor expense | Baca + CSV | Baca + CSV | Baca sendiri, tanpa ekspor | Baca scope, CSV |
+| Pembayaran Freelance/Agent dan dokumen keluar | Sesuai route Owner | Tidak | Tidak | Tidak |
+
+Tabel menyederhanakan guard router; keputusan akhir untuk satu record tetap milik service/repository dan guard file. Contohnya, pembacaan expense SM memakai tanggal transaksi dalam rentang assignment, sedangkan pembacaan laporan SPV historis memakai assignment area yang masih aktif. Perbedaan itu mengikuti keputusan produk.
+
+## Alur laporan dan transaksi
+
+Laporan harian tidak memiliki draft database sebagai tahap bisnis. FE dapat menyimpan draf sementara di `sessionStorage`; foto diunggah melalui sesi privat, lalu submit membuat laporan `SUBMITTED`. BE menghitung tanggal kewajiban dari rentang proyek/assignment dan hari libur rutin, mengambil tanggal tertua, menolak tanggal lain dengan `PREVIOUS_REPORT_REQUIRED`, dan mengecek ulang di transaksi submit. `isLate` dan `submittedAt` dicatat saat pengiriman; keterlambatan bukan alasan menutup submit. Tidak ada pengajuan revisi laporan karena fitur itu dibatalkan.
+
+Weekly SM memakai `weekStart` hari Senin dan Sabtu sebagai hari jatuh tempo. Assignment harus mencakup Sabtu yang dilaporkan. Weekly minggu lalu tetap bisa dikirim dan dihitung terlambat bila melewati Sabtu 18 WIB. Urgent memakai route serta jenis tersendiri dan tidak memenuhi weekly. Ringkasan/dashboard, daftar berfilter, status obligation dan urutan ditentukan BE.
+
+## File privat, caching dan integrasi
+
+Upload umum membuat sesi dan metadata `StoredFile`, mengirim chunk sampai selesai, lalu mengaitkan file ke target yang diotorisasi. URI sesi Drive dienkripsi di DB; token OAuth tetap di BE. File disajikan melalui `/api/v1/files/:storedFileId/content` setelah auth dan pemeriksaan target, bukan URL Drive publik. Cache file memakai `private, no-cache, must-revalidate` dan `Vary: Cookie`; 304 baru boleh setelah izin diperiksa. Cleanup upload memakai route internal dengan secret scheduler.
+
+Produksi disarankan satu origin publik dengan rewrite `/api/*` di Next.js ke BE, HTTPS, origin allowlist yang tepat, dan koordinasi cutover karena sesi Bearer lama tidak kompatibel. CSP FE saat ini baru Report-Only; mengubahnya menjadi enforcement memerlukan pengujian aplikasi dan pihak ketiga yang digunakan.
