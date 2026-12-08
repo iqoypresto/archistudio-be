@@ -1,5 +1,5 @@
-import { env } from "../src/configs/env.config.js";
-import { createDriveApplicationFolder } from "../src/utils/storage/drive-upload.adapter.js";
+import { env } from "../src/core/config/env.config.js";
+import { createDriveApplicationFolder } from "../src/core/storage/drive-upload.adapter.js";
 
 async function main(): Promise<void> {
   if (env.GOOGLE_DRIVE_FOLDER_ID) {

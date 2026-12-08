@@ -1,9 +1,9 @@
 import { StoragePurpose, StorageTargetType, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enrichReportPhotoMetadata } from "../src/features/report/report.metadata.js";
-import { normalizePhotoTakenAt } from "../src/features/report/report.photo-time.js";
-import { StoredFileRepository } from "../src/features/upload/stored-file.repository.js";
-import { StoredFileService } from "../src/features/upload/stored-file.service.js";
+import { enrichReportPhotoMetadata } from "../src/shared/reporting/report.metadata.js";
+import { normalizePhotoTakenAt } from "../src/shared/reporting/report.photo-time.js";
+import { StoredFileRepository } from "../src/shared/files/stored-file.repository.js";
+import { StoredFileService } from "../src/shared/files/stored-file.service.js";
 
 describe("TASK-13 report photo metadata", () => {
   afterEach(() => vi.restoreAllMocks());

@@ -1,21 +1,22 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectDocumentType, ProjectStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { DrawingRepository } from "../src/features/drawing/drawing.repository.js";
-import { DrawingService } from "../src/features/drawing/drawing.service.js";
-import { ProjectDocumentRepository } from "../src/features/project-document/project-document.repository.js";
-import { ProjectDocumentService } from "../src/features/project-document/project-document.service.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { StoredFileService } from "../src/features/upload/stored-file.service.js";
-import { UploadRepository } from "../src/features/upload/upload.repository.js";
-import { UploadService } from "../src/features/upload/upload.service.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import * as driveFileAdapter from "../src/utils/storage/drive-file.adapter.js";
+import { DrawingRepository } from "../src/shared/projects/drawing.repository.js";
+import { DrawingService } from "../src/workspaces/office/projects/drawing.service.js";
+import { ProjectDocumentRepository } from "../src/workspaces/office/projects/project-document.repository.js";
+import { ProjectDocumentService } from "../src/workspaces/office/projects/project-document.service.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { StoredFileService } from "../src/shared/files/stored-file.service.js";
+import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
+import { UploadService } from "../src/shared/uploads/upload.service.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
+import * as driveFileAdapter from "../src/core/storage/drive-file.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -74,16 +75,16 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     const supOk = await invokeApp<ApiEnvelope<Array<{ contentPath: string }>>>(app, {
       method: "GET",
-      path: `/api/v1/projects/${PROJ_ID}/drawings`,
-      headers: { Authorization: `Bearer ${makeToken(supActor)}` },
+      path: `/api/v1/fields/supervisor/projects/${PROJ_ID}/drawings`,
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
     });
     expect(supOk.status).toBe(200);
     expect(supOk.body.data?.[0]?.contentPath).toBe(`/files/${DRAWING_FILE_ID}/content`);
 
     const smOk = await invokeApp<ApiEnvelope<Array<{ contentPath: string }>>>(app, {
       method: "GET",
-      path: `/api/v1/projects/${PROJ_ID}/drawings`,
-      headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+      path: `/api/v1/fields/site-manager/projects/${PROJ_ID}/drawings`,
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(smActor)}` },
     });
     expect(smOk.status).toBe(200);
 
@@ -109,8 +110,8 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     const ownerCreate = await invokeApp<ApiEnvelope<{ id: string }>>(app, {
       method: "POST",
-      path: `/api/v1/projects/${PROJ_ID}/drawings`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      path: `/api/v1/office/projects/${PROJ_ID}/drawings`,
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { storedFileId: DRAWING_FILE_ID },
     });
     expect(ownerCreate.status).toBe(201);
@@ -125,22 +126,22 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
     });
     const archivedRes = await invokeApp<ApiEnvelope<{ archivedAt: string }>>(app, {
       method: "POST",
-      path: "/api/v1/drawings/drw-2/archive",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      path: "/api/v1/office/drawings/drw-2/archive",
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
     expect(archivedRes.status).toBe(200);
 
     const [adminPost, smPost] = await Promise.all([
       invokeApp<ApiEnvelope>(app, {
         method: "POST",
-        path: `/api/v1/projects/${PROJ_ID}/drawings`,
-        headers: { Authorization: `Bearer ${makeToken(adminActor)}` },
+        path: `/api/v1/office/projects/${PROJ_ID}/drawings`,
+        headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
         body: { storedFileId: DRAWING_FILE_ID },
       }),
       invokeApp<ApiEnvelope>(app, {
         method: "POST",
-        path: `/api/v1/projects/${PROJ_ID}/drawings`,
-        headers: { Authorization: `Bearer ${makeToken(smActor)}` },
+        path: `/api/v1/office/projects/${PROJ_ID}/drawings`,
+        headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(smActor)}` },
         body: { storedFileId: DRAWING_FILE_ID },
       }),
     ]);
@@ -190,8 +191,8 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     const createRes = await invokeApp<ApiEnvelope<{ contentPath: string }>>(app, {
       method: "POST",
-      path: `/api/v1/projects/${PROJ_ID}/documents`,
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      path: `/api/v1/office/projects/${PROJ_ID}/documents`,
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { type: "QUOTATION", storedFileId: DOC_FILE_ID },
     });
     expect(createRes.status).toBe(201);
@@ -207,8 +208,8 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     const delRes = await invokeApp<ApiEnvelope<{ deleted: boolean }>>(app, {
       method: "DELETE",
-      path: "/api/v1/documents/doc-1",
-      headers: { Authorization: `Bearer ${makeToken(ownerActor)}` },
+      path: "/api/v1/office/documents/doc-1",
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
     });
     expect(delRes.status).toBe(200);
     expect(queueSpy).toHaveBeenCalledWith("doc-1");
@@ -218,8 +219,8 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
   it("[AC-19.1 / BR-34, BR-12] ADMIN/SUPERVISOR ditolak 403; format/ukuran dokumen invalid & project arsip ditolak", async () => {
     const [adminGet, supDel] = await Promise.all([
-      invokeApp<ApiEnvelope>(app, { method: "GET", path: `/api/v1/projects/${PROJ_ID}/documents`, headers: { Authorization: `Bearer ${makeToken(adminActor)}` } }),
-      invokeApp<ApiEnvelope>(app, { method: "DELETE", path: "/api/v1/documents/doc-1", headers: { Authorization: `Bearer ${makeToken(supActor)}` } }),
+      invokeApp<ApiEnvelope>(app, { method: "GET", path: `/api/v1/office/projects/${PROJ_ID}/documents`, headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` } }),
+      invokeApp<ApiEnvelope>(app, { method: "DELETE", path: "/api/v1/office/documents/doc-1", headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` } }),
     ]);
     expect([adminGet.status, supDel.status]).toEqual([403, 403]);
 

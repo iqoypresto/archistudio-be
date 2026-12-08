@@ -1,14 +1,15 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { AreaRepository } from "../src/features/area/area.repository.js";
-import { AreaService } from "../src/features/area/area.service.js";
-import { UserRepository } from "../src/features/user/user.repository.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { AreaRepository } from "../src/shared/projects/area.repository.js";
+import { AreaService } from "../src/workspaces/office/projects/area.service.js";
+import { UserRepository } from "../src/workspaces/office/members/user.repository.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({
   prisma: {},
 }));
 
@@ -292,9 +293,9 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
 
     const areasRes = await invokeApp<ApiEnvelope<unknown[]>>(app, {
       method: "GET",
-      path: "/api/v1/projects/proj-1/areas",
+      path: "/api/v1/office/projects/proj-1/areas",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 
@@ -314,9 +315,9 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
 
     const historyRes = await invokeApp<ApiEnvelope<unknown[]>>(app, {
       method: "GET",
-      path: "/api/v1/areas/area-1/assignments",
+      path: "/api/v1/office/areas/area-1/assignments",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 

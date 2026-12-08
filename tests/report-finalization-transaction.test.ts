@@ -1,10 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "../src/configs/prisma-client.config.js";
-import { ReportUploadSessionRepository } from "../src/features/report/report-upload-session.repository.js";
+import { prisma } from "../src/core/config/prisma.client.js";
+import { ReportUploadSessionRepository } from "../src/shared/reporting/report-upload-session.repository.js";
 import { makeReportRecord } from "./helpers/report-fixture.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {
   $transaction: vi.fn(), dailyReport: { findUniqueOrThrow: vi.fn() },
 } }));
 

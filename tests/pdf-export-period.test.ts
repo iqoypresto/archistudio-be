@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateMonthlyAreaMetrics, type PeriodProject } from "../src/features/pdf-export/pdf-export-period.helper.js";
-import { PdfExportPeriodService } from "../src/features/pdf-export/pdf-export-period.service.js";
-import { monthlyReportDefinition, rangeReportDefinition } from "../src/features/pdf-export/pdf-export-period.template.js";
-import { exportDailyReportRangePdfQuerySchema, exportMonthlyReportPdfQuerySchema } from "../src/features/pdf-export/pdf-export.validation.js";
+import { calculateMonthlyAreaMetrics, type PeriodProject } from "../src/workspaces/office/pdf-export/pdf-export-period.helper.js";
+import { PdfExportPeriodService } from "../src/workspaces/office/pdf-export/pdf-export-period.service.js";
+import { monthlyReportDefinition, rangeReportDefinition } from "../src/workspaces/office/pdf-export/pdf-export-period.template.js";
+import { exportDailyReportRangePdfQuerySchema, exportMonthlyReportPdfQuerySchema } from "../src/workspaces/office/pdf-export/pdf-export.validation.js";
 
 const project = {
   code: "VLA01", name: "Villa Canggu", startDate: new Date("2026-11-02T00:00:00Z"), endDate: new Date("2026-11-04T00:00:00Z"),

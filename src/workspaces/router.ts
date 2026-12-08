@@ -1,0 +1,14 @@
+import { Router } from "express";
+import { ResponseHelper } from "../core/http/response.helper.js";
+import { authRouter } from "../shared/auth/auth.route.js";
+import { fileRouter } from "../shared/files/file.route.js";
+import { uploadRouter } from "../shared/uploads/upload.route.js";
+import { officeApiRouter } from "./office/office.router.js";
+import { fieldsRouter } from "./fields/fields.router.js";
+export const apiRouter = Router();
+apiRouter.get("/health", (_req, res) => { ResponseHelper.ok(res, "API berjalan.", { status: "ok" }); });
+apiRouter.use("/auth", authRouter);
+apiRouter.use("/files", fileRouter);
+apiRouter.use("/uploads", uploadRouter);
+apiRouter.use("/office", officeApiRouter);
+apiRouter.use("/fields", fieldsRouter);

@@ -1,9 +1,9 @@
 import { Prisma, ProjectStatus, ReportStatus, ReportType, WeatherType } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { prisma } from "../src/configs/prisma-client.config.js";
-import { PdfExportService } from "../src/features/pdf-export/pdf-export.service.js";
-import { ReportArchiveService } from "../src/features/report/report-archive.service.js";
-import { buildTemplateADefinition } from "../src/features/pdf-export/pdf-export.template-a.js";
+import { prisma } from "../src/core/config/prisma.client.js";
+import { PdfExportService } from "../src/workspaces/office/pdf-export/pdf-export.service.js";
+import { ReportArchiveService } from "../src/shared/reporting/report-archive.service.js";
+import { buildTemplateADefinition } from "../src/workspaces/office/pdf-export/pdf-export.template-a.js";
 
 type ProjectWithReportPhotos = Prisma.ProjectGetPayload<{
   include: {

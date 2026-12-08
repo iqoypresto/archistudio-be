@@ -1,7 +1,7 @@
 import { ReportStatus, Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DashboardRepository } from "../src/features/dashboard/dashboard.repository.js";
-import { DashboardService } from "../src/features/dashboard/dashboard.service.js";
+import { DashboardRepository } from "../src/workspaces/office/dashboard/dashboard.repository.js";
+import { DashboardService } from "../src/workspaces/office/dashboard/dashboard.service.js";
 
 describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () => {
   afterEach(() => vi.restoreAllMocks());

@@ -1,10 +1,10 @@
 import "dotenv/config";
-import { prisma } from "../src/configs/prisma-client.config.js";
-import { DashboardRepository } from "../src/features/dashboard/dashboard.repository.js";
-import { PaymentRepository } from "../src/features/payment/payment.repository.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { ReportLockRepository } from "../src/features/report/report-lock.repository.js";
-import { consumeRateLimitBucket } from "../src/utils/rate-limit/rate-limit.repository.js";
+import { prisma } from "../src/core/config/prisma.client.js";
+import { DashboardRepository } from "../src/workspaces/office/dashboard/dashboard.repository.js";
+import { PaymentRepository } from "../src/workspaces/office/freelance-payments/payment.repository.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { ReportObligationRepository } from "../src/workspaces/fields/supervisor/reports/report-obligation.repository.js";
+import { consumeRateLimitBucket } from "../src/core/http/rate-limit.repository.js";
 
 const absentUser = "00000000-0000-0000-0000-000000000000";
 
@@ -13,9 +13,9 @@ try {
   process.stdout.write("projects\n");
   const projects = await ProjectRepository.findManyAndCount({ skip: 0, take: 1, supervisorUserId: absentUser });
   process.stdout.write("assignments\n");
-  const assignments = await ReportLockRepository.findActiveAssignmentsForSupervisor(absentUser);
+  const assignments = await ReportObligationRepository.findActiveAssignmentsForSupervisor(absentUser);
   process.stdout.write("lateReports\n");
-  const lateReports = await ReportLockRepository.findLateReportsForSupervisor(absentUser);
+  const lateReports = await ReportObligationRepository.findLateReportsForSupervisor(absentUser);
   process.stdout.write("dashboardAreas\n");
   const dashboardAreas = await DashboardRepository.findActiveAreasWithDetails();
   process.stdout.write("payment\n");

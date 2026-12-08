@@ -2,19 +2,23 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Socket } from "node:net";
 import { Duplex } from "node:stream";
+import type { Response } from "express";
+import { AUTH_COOKIES, issueCsrfToken } from "../../src/core/security/cookie.util.js";
+import { env } from "../../src/core/config/env.config.js";
 import type { Express } from "express";
 import { vi } from "vitest";
-import { AuthService } from "../../src/features/auth/auth.service.js";
-import { verifyAccessToken, type AccessTokenPayload } from "../../src/utils/auth/jwt.util.js";
-import { ResponseError } from "../../src/utils/errors/response-error.util.js";
+import { AuthService } from "../../src/shared/auth/auth.service.js";
+import { verifyAccessToken, type AccessTokenPayload } from "../../src/core/security/jwt.util.js";
+import { ResponseError } from "../../src/core/errors/response-error.util.js";
 
 const authContext = new AsyncLocalStorage<AccessTokenPayload | null>();
 
 function testAccessPayload(headers?: Record<string, string>): AccessTokenPayload | null {
-  const authorization = Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === "authorization")?.[1];
-  if (!authorization?.startsWith("Bearer ")) return null;
+  const cookie = headers?.Cookie ?? headers?.cookie ?? "";
+  const access = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${AUTH_COOKIES.access}=`))?.slice(AUTH_COOKIES.access.length + 1);
+  if (!access) return null;
   try {
-    return verifyAccessToken(authorization.slice(7));
+    return verifyAccessToken(access);
   } catch {
     return null;
   }
@@ -56,6 +60,8 @@ export interface InvokeAppOptions {
   path: string;
   body?: unknown;
   headers?: Record<string, string>;
+  browserDefaults?: boolean;
+  mockSession?: boolean;
 }
 
 /** Membentuk IncomingMessage in-memory beserta payload JSON bila ada. */
@@ -88,7 +94,7 @@ export function invokeApp<T = Record<string, unknown>>(
   app: Express,
   options: InvokeAppOptions,
 ): Promise<InvokeAppResult<T>> {
-  vi.spyOn(AuthService, "getAccessSession").mockImplementation(async (sessionHash) => {
+  if (options.mockSession !== false) vi.spyOn(AuthService, "getAccessSession").mockImplementation(async (sessionHash) => {
     const payload = authContext.getStore();
     if (!payload || payload.sid !== sessionHash) throw new ResponseError("AUTHENTICATION_REQUIRED");
     return {
@@ -100,6 +106,18 @@ export function invokeApp<T = Record<string, unknown>>(
       phone: "",
     };
   });
+  if (options.browserDefaults !== false) {
+    const headers = { ...options.headers };
+    const refresh = (headers.Cookie ?? "").split(";").map((part) => part.trim())
+      .find((part) => part.startsWith(`${AUTH_COOKIES.refresh}=`))?.slice(AUTH_COOKIES.refresh.length + 1);
+    if (!["GET", "HEAD"].includes(options.method)) {
+      const token = issueCsrfToken({ cookie() {}, setHeader() {} } as unknown as Response, refresh);
+      headers.Cookie = `${headers.Cookie ?? ""}; ${AUTH_COOKIES.csrf}=${token}`;
+      headers["X-CSRF-Token"] ??= token;
+      headers.Origin ??= env.CORS_ORIGIN.split(",")[0]!;
+    }
+    options = { ...options, headers };
+  }
   return authContext.run(testAccessPayload(options.headers), () => new Promise((resolve, reject) => {
     const resSocket = new MemorySocket();
     const { req, payload } = buildIncomingRequest(options);

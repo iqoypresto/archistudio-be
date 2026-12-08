@@ -1,22 +1,22 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, ReportStatus, Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { AreaRepository } from "../src/features/area/area.repository.js";
-import { AreaService } from "../src/features/area/area.service.js";
-import { ProjectService } from "../src/features/project/project.service.js";
-import { assertCanReadReport, buildReportsWhere } from "../src/features/report/report.guard.js";
-import { UploadRepository } from "../src/features/upload/upload.repository.js";
-import { UploadSessionRepository } from "../src/features/upload/upload-session.repository.js";
-import { UserRepository } from "../src/features/user/user.repository.js";
-import type { AuthenticatedUser } from "../src/types/express.d.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
-import * as driveSessionCrypto from "../src/utils/storage/drive-session.crypto.js";
-import * as driveUploadAdapter from "../src/utils/storage/drive-upload.adapter.js";
+import { AreaRepository } from "../src/shared/projects/area.repository.js";
+import { AreaService } from "../src/workspaces/office/projects/area.service.js";
+import { assertCanReadReport, buildReportsWhere } from "../src/shared/reporting/report.guard.js";
+import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
+import { UploadSessionRepository } from "../src/shared/uploads/upload-session.repository.js";
+import { UserRepository } from "../src/workspaces/office/members/user.repository.js";
+import type { AuthenticatedUser } from "../src/core/security/express.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
+import * as driveSessionCrypto from "../src/core/storage/drive-session.crypto.js";
+import * as driveUploadAdapter from "../src/core/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 import { makeReportRecord } from "./helpers/report-fixture.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({ prisma: {} }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
 interface ApiEnvelope<T = unknown> {
   success: boolean;
@@ -34,7 +34,7 @@ const smActor: AuthenticatedUser = { id: SM_ID, role: Role.SITE_MANAGER, usernam
 const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup1", name: "Agus Sup", jobTitle: "Supervisor" };
 
 const authHeader = (actor: AuthenticatedUser) => ({
-  Authorization: `Bearer ${signAccessToken({
+  Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
     sid: "a".repeat(64),
     sub: actor.id,
     role: actor.role,

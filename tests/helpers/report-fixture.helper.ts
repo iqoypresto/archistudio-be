@@ -1,3 +1,4 @@
+import { AUTH_COOKIES } from "../../src/core/security/cookie.util.js";
 import {
   ProjectStatus,
   ReportStatus,
@@ -8,7 +9,7 @@ import {
   StoredFileStatus,
   WeatherType,
 } from "@prisma/client";
-import { signAccessToken } from "../../src/utils/auth/jwt.util.js";
+import { signAccessToken } from "../../src/core/security/jwt.util.js";
 
 export const TEST_AREA_ID = "11111111-1111-4111-8111-111111111111";
 export const TEST_PROJECT_ID = "22222222-2222-4222-8222-222222222222";
@@ -17,7 +18,7 @@ export const TEST_STORED_FILE_ID = "66666666-6666-4666-8666-666666666666";
 
 export function makeSupervisorAuthHeader(sub = "sup-1") {
   return {
-    Authorization: `Bearer ${signAccessToken({
+    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
       sid: "a".repeat(64),
       sub,
       role: Role.SUPERVISOR,

@@ -1,7 +1,7 @@
 import { ProjectStatus } from "@prisma/client";
 import { vi } from "vitest";
-import { ProjectRepository } from "../../src/features/project/project.repository.js";
-import type { ProjectAccessMeta } from "../../src/features/project/project.type.js";
+import { ProjectRepository } from "../../src/shared/projects/project.repository.js";
+import type { ProjectAccessMeta } from "../../src/shared/projects/project.type.js";
 
 export function mockProjectAccessMeta(overrides: Partial<ProjectAccessMeta> = {}) {
   const project: ProjectAccessMeta = {

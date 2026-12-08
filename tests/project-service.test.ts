@@ -1,13 +1,14 @@
+import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ProjectRepository } from "../src/features/project/project.repository.js";
-import { ProjectService } from "../src/features/project/project.service.js";
-import { signAccessToken } from "../src/utils/auth/jwt.util.js";
+import { ProjectRepository } from "../src/shared/projects/project.repository.js";
+import { ProjectService } from "../src/workspaces/office/projects/project.service.js";
+import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 
-vi.mock("../src/configs/prisma-client.config.js", () => ({
+vi.mock("../src/core/config/prisma.client.js", () => ({
   prisma: {},
 }));
 
@@ -186,7 +187,7 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
     expect(archiveSpy).toHaveBeenCalledWith("proj-1", archivedAt);
   });
 
-  it("[API Integration] Endpoint GET /api/v1/projects mengembalikan daftar berpaginasi", async () => {
+  it("[API Integration] Endpoint GET /api/v1/office/projects mengembalikan daftar berpaginasi", async () => {
     const adminToken = signAccessToken({
       sid: "a".repeat(64),
       sub: adminActor.id,
@@ -225,9 +226,9 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
 
     const res = await invokeApp<ApiEnvelope<unknown[]> & { statusCounts?: { all: number; BERJALAN: number; PERSIAPAN: number } }>(app, {
       method: "GET",
-      path: "/api/v1/projects?page=1&pageSize=10",
+      path: "/api/v1/office/projects?page=1&pageSize=10",
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Cookie: `${AUTH_COOKIES.access}=${adminToken}`,
       },
     });
 

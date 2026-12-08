@@ -1,0 +1,21 @@
+{
+  "entry": [
+    "tests/**/*.test.ts",
+    "scripts/**/*.ts"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "prisma/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "ignoreDependencies": [
+    "pg",
+    "@types/pg"
+  ],
+  "ignoreBinaries": [
+    "osv-scanner",
+    "gitleaks",
+    "semgrep"
+  ]
+}

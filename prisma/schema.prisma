@@ -127,9 +127,9 @@ model User {
   role         Role
   jobTitle     String    @default("Supervisor") @map("job_title")
   isActive     Boolean   @default(true) @map("is_active")
-  deletedAt    DateTime? @map("deleted_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   refreshTokens        RefreshToken[]
   supervisorAssigns    AreaAssignment[]      @relation("SupervisorAssignments")
   assignedByRecords    AreaAssignment[]      @relation("AssignedByUser")
@@ -157,9 +157,9 @@ model RefreshToken {
   id        String    @id @default(uuid())
   userId    String    @map("user_id")
   tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id])
   @@index([userId])
   @@map("refresh_tokens")
@@ -183,11 +183,11 @@ model Project {
   status          ProjectStatus @default(PERSIAPAN)
   timezone        String        @default("Asia/Jakarta")     /// Lihat BR-18 & NFR-04
   routineHolidays Int[]         @default([0]) @map("routine_holidays") /// 0=Minggu..6=Sabtu, Lihat BR-11
-  completedAt     DateTime?     @map("completed_at") /// Diisi Owner saat status SELESAI, tahun arsip BR-39
-  archivedAt      DateTime?     @map("archived_at") /// Waktu arsip manual, tahun arsip BR-39
-  deletedAt       DateTime?     @map("deleted_at")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  completedAt     DateTime?     @map("completed_at") @db.Timestamptz(3) /// Diisi Owner saat status SELESAI, tahun arsip BR-39
+  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(3) /// Waktu arsip manual, tahun arsip BR-39
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   areas           Area[]
   drawings        Drawing[]
   documents       ProjectDocument[]
@@ -202,9 +202,9 @@ model Area {
   projectId   String           @map("project_id")
   code        String
   name        String
-  deletedAt   DateTime?        @map("deleted_at")
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   project     Project          @relation(fields: [projectId], references: [id])
   assignments AreaAssignment[]
   siteManagerAssignments SiteManagerAssignment[]
@@ -225,8 +225,8 @@ model AreaAssignment {
   startDate    DateTime  @map("start_date") @db.Date /// Lihat BR-10
   endDate      DateTime? @map("end_date") @db.Date   /// null = aktif, Lihat BR-08 & BR-10
   assignedById String    @map("assigned_by_id")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   area         Area      @relation(fields: [areaId], references: [id])
   supervisor   User      @relation("SupervisorAssignments", fields: [supervisorId], references: [id])
   assignedBy   User      @relation("AssignedByUser", fields: [assignedById], references: [id])
@@ -319,13 +319,13 @@ model DailyReport {
   workerCount      Int?             @map("worker_count")
   noWorkReason     String?          @map("no_work_reason")     /// Lihat BR-19
   locationText     String?          @map("location_text")      /// Lihat BR-16
-  submittedAt      DateTime?        @map("submitted_at")
+  submittedAt      DateTime?        @map("submitted_at") @db.Timestamptz(3)
   isLate           Boolean          @default(false) @map("is_late") /// Lihat BR-18 & BR-21
   signedByName     String?          @map("signed_by_name")     /// Lihat BR-26
   signedByTitle    String?          @map("signed_by_title")    /// Lihat BR-26
-  archivedAt       DateTime?        @map("archived_at")        /// Lihat BR-25
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  archivedAt       DateTime?        @map("archived_at") @db.Timestamptz(3) /// Lihat BR-25
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   area             Area             @relation(fields: [areaId], references: [id])
   supervisor       User             @relation("SupervisorReports", fields: [supervisorId], references: [id])
   photos           ReportPhoto[]
@@ -346,9 +346,9 @@ model ReportUploadSession {
   areaId      String              @map("area_id")
   reportDate  DateTime            @map("report_date") @db.Date
   status      UploadSessionStatus @default(UPLOADING)
-  expiresAt   DateTime            @map("expires_at")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
+  expiresAt   DateTime            @map("expires_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   supervisor  User                @relation(fields: [supervisorId], references: [id])
   area        Area                @relation(fields: [areaId], references: [id])
   photos      ReportUploadSessionPhoto[]
@@ -362,8 +362,8 @@ model ReportUploadSessionPhoto {
   sessionId    String                   @map("session_id")
   storedFileId String                   @unique @map("stored_file_id")
   status       UploadSessionPhotoStatus @default(PENDING)
-  createdAt    DateTime                 @default(now()) @map("created_at")
-  updatedAt    DateTime                 @updatedAt @map("updated_at")
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
   session      ReportUploadSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   storedFile   StoredFile               @relation(fields: [storedFileId], references: [id])
 
@@ -384,9 +384,9 @@ model StoredFile {
   sizeBytes        Int              @map("size_bytes")
   status           StoredFileStatus @default(UPLOADING)
   uploadedById     String           @map("uploaded_by_id")
-  uploadedAt       DateTime?        @map("uploaded_at")
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  uploadedAt       DateTime?        @map("uploaded_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   uploadedBy              User                    @relation(fields: [uploadedById], references: [id])
   uploadSession           DriveUploadSession?
@@ -412,9 +412,9 @@ model DriveUploadSession {
   sessionUriCiphertext String?                 @map("session_uri_ciphertext")
   nextOffsetBytes      Int                     @default(0) @map("next_offset_bytes")
   status               DriveUploadSessionStatus @default(ACTIVE)
-  expiresAt            DateTime                @map("expires_at")
-  createdAt            DateTime                @default(now()) @map("created_at")
-  updatedAt            DateTime                @updatedAt @map("updated_at")
+  expiresAt            DateTime                @map("expires_at") @db.Timestamptz(3)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   storedFile StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Cascade)
 
@@ -428,8 +428,8 @@ model ReportPhoto {
   storedFileId String      @unique @map("stored_file_id")
   caption      String?
   sortOrder    Int         @map("sort_order")
-  takenAt      DateTime?   @map("taken_at")
-  createdAt    DateTime    @default(now()) @map("created_at")
+  takenAt      DateTime?   @map("taken_at") @db.Timestamptz(3)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   report       DailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
   storedFile   StoredFile  @relation(fields: [storedFileId], references: [id])
   @@index([reportId, sortOrder])
@@ -441,7 +441,7 @@ model ReportUnlock {
   unlockedById        String   @map("unlocked_by_id")
   unlockedThroughDate DateTime @map("unlocked_through_date") @db.Date /// Lihat BR-22
   reason              String
-  createdAt           DateTime @default(now()) @map("created_at")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   area                Area     @relation(fields: [areaId], references: [id])
   unlockedBy          User     @relation(fields: [unlockedById], references: [id])
   @@index([areaId, createdAt])
@@ -453,8 +453,8 @@ model ExternalPayee {
   type      PayeeType
   name      String
   phone     String?
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   payments        PaymentRecord[]
   agentContract   AgentContract?
@@ -473,8 +473,8 @@ model PaymentRecord {
   dueDate         DateTime?     @map("due_date") @db.Date
   proofStoredFileId String?     @unique @map("proof_stored_file_id")
   createdById     String        @map("created_by_id")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   payee     ExternalPayee @relation(fields: [payeeId], references: [id])
   createdBy User          @relation(fields: [createdById], references: [id])
@@ -577,7 +577,7 @@ model Drawing {
   id           String    @id @default(uuid())
   projectId    String    @map("project_id")
   storedFileId String    @unique @map("stored_file_id")
-  archivedAt   DateTime? @map("archived_at")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
 
   project    Project    @relation(fields: [projectId], references: [id])
   storedFile StoredFile @relation(fields: [storedFileId], references: [id])
@@ -609,8 +609,8 @@ model CommsEntry {
   attachmentStoredFileId String? @unique @map("attachment_stored_file_id")
   createdById     String        @map("created_by_id")
   updatedById     String?       @map("updated_by_id")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   project   Project @relation(fields: [projectId], references: [id])
   createdBy User    @relation("CommsCreatedBy", fields: [createdById], references: [id])
