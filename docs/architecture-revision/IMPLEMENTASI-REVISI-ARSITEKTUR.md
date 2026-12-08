@@ -1,3 +1,5 @@
+> **Arsip rancangan, bukan kontrak kerja aktif.** Cocokkan dengan `be/docs/README.md`, `02-prd.md` dan `AUDIT-E2E-2026-12-08.md`; beberapa rencana seperti revisi laporan belum menjadi route aktif.
+
 > Snapshot sebelum pembersihan. Status terkini ada di [catatan implementasi aktif](../IMPLEMENTASI-REVISI-ARSITEKTUR.md).
 
 # Implementasi revisi arsitektur — 8 Desember 2026

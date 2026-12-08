@@ -1,3 +1,5 @@
+> **Dokumen historis.** Periksa `docs/README.md` dan spesifikasi aktif `00`–`07` sebelum menggunakannya untuk implementasi; path, auth, alur laporan dan status dapat berubah sesudah dokumen ini dibuat.
+
 # Panduan Uji Manual ArchiStudio — 1 Desember 2026
 
 Panduan ini untuk sesi mencoba aplikasi bersama klien. Centang langkah yang berhasil. Jika hasil berbeda, catat langkah, akun, waktu, dan tangkapan layar; lanjutkan ke langkah berikutnya bila masih memungkinkan.

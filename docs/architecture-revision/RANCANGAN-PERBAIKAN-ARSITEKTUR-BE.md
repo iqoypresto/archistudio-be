@@ -1,3 +1,5 @@
+> **Arsip rancangan, bukan kontrak kerja aktif.** Cocokkan dengan `be/docs/README.md`, `02-prd.md` dan `AUDIT-E2E-2026-12-08.md`; beberapa rencana seperti revisi laporan belum menjadi route aktif.
+
 # Rancangan Perbaikan Arsitektur BE dan Sinkronisasi FE — Revisi 2
 
 > **Tanggal:** 8 Desember 2026  
