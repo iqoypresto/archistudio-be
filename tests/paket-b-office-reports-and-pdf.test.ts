@@ -1,135 +1,20 @@
-import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
-import { ProjectStatus, ReportStatus, ReportType, Role, StoragePurpose, StorageTargetType, StoredFileStatus, WeatherType } from "@prisma/client";
+import { REPORT_ID, authHeader, makeListRecord, makeDetailRecord } from "./helpers/office-report-pdf.fixture.js";
+vi.mock("../src/core/pdf/pdf-artifact.service.js", () => ({
+  cachedPdf: async (_source: unknown, filename: string, build: (signal: AbortSignal) => Promise<Buffer>) =>
+    ({ filename, buffer: await build(AbortSignal.timeout(15_000)) }),
+}));
+import { Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
 import { OfficeReportRepository } from "../src/workspaces/office/reports/office-report.repository.js";
 import { sanitizeReportPdfFilename } from "../src/workspaces/office/pdf-export/single-report-pdf.service.js";
 import { ReportArchiveService } from "../src/shared/reporting/report-archive.service.js";
-import { signAccessToken } from "../src/core/security/jwt.util.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 vi.mock("../src/core/http/rate-limit.repository.js", () => ({
   consumeRateLimitBucket: vi.fn().mockResolvedValue({ hits: 1, resetAt: new Date(Date.now() + 3_600_000) }),
 }));
-
-const REPORT_ID = "44444444-4444-4444-8444-444444444444";
-const AREA_ID = "11111111-1111-4111-8111-111111111111";
-const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
-const now = new Date("2026-12-01T08:00:00.000Z");
-
-function authHeader(role: Role, sub = "user-1") {
-  return {
-    Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
-      sid: "b".repeat(64),
-      sub,
-      role,
-      username: role.toLowerCase(),
-      name: role,
-      jobTitle: role,
-    })}`,
-  };
-}
-
-function makeListRecord(overrides?: Partial<{ archivedAt: Date | null }>) {
-  return {
-    id: REPORT_ID,
-    reportNumber: "LH/CLIENT26/A/20261201",
-    reportDate: new Date("2026-12-01T00:00:00.000Z"),
-    reportType: ReportType.WORK,
-    status: ReportStatus.SUBMITTED,
-    isLate: true,
-    submittedAt: now,
-    archivedAt: overrides?.archivedAt ?? new Date("2026-12-02T00:00:00.000Z"),
-    signedByName: "Budi Supervisor",
-    signedByTitle: "Supervisor",
-    area: {
-      id: AREA_ID,
-      code: "A",
-      name: "Struktur",
-      project: {
-        id: PROJECT_ID,
-        code: "CLIENT26",
-        name: "Renovasi Kantor",
-        timezone: "Asia/Jakarta",
-        status: ProjectStatus.BERJALAN,
-        archivedAt: null,
-      },
-    },
-    supervisor: { id: "sup-1", name: "Budi Supervisor", jobTitle: "Supervisor", role: Role.SUPERVISOR },
-    _count: { photos: 2 },
-  };
-}
-
-function makeDetailRecord() {
-  return {
-    id: REPORT_ID,
-    reportNumber: "LH/CLIENT26/A/20261201",
-    areaId: AREA_ID,
-    supervisorId: "sup-1",
-    reportDate: new Date("2026-12-01T00:00:00.000Z"),
-    reportType: ReportType.WORK,
-    status: ReportStatus.SUBMITTED,
-    progressText: "Pemasangan rangka plafon lantai 2 selesai 80%.",
-    obstaclesText: "Tidak ada kendala berarti.",
-    tomorrowPlanText: "Lanjut penutupan gypsum.",
-    weather: WeatherType.CERAH,
-    workerCount: 7,
-    noWorkReason: null,
-    locationText: "Lantai 2 Sayap Barat",
-    submittedAt: now,
-    isLate: false,
-    signedByName: "Budi Supervisor",
-    signedByTitle: "Supervisor",
-    archivedAt: null,
-    createdAt: now,
-    updatedAt: now,
-    area: {
-      id: AREA_ID,
-      code: "A",
-      name: "Struktur",
-      deletedAt: null,
-      project: {
-        id: PROJECT_ID,
-        code: "CLIENT26",
-        name: "Renovasi Kantor",
-        location: "Jakarta Selatan",
-        clientName: "PT Klien",
-        timezone: "Asia/Jakarta",
-        status: ProjectStatus.BERJALAN,
-        archivedAt: null,
-        deletedAt: null,
-      },
-    },
-    supervisor: { id: "sup-1", name: "Budi Supervisor", jobTitle: "Supervisor", role: Role.SUPERVISOR },
-    photos: [] as Array<{
-      id: string;
-      reportId: string;
-      storedFileId: string;
-      caption: string | null;
-      sortOrder: number;
-      takenAt: Date | null;
-      createdAt: Date;
-      storedFile: {
-        id: string;
-        driveFileId: string | null;
-        driveFolderId: string;
-        purpose: StoragePurpose;
-        targetType: StorageTargetType;
-        targetId: string;
-        targetQualifier: string | null;
-        fileName: string;
-        mimeType: string;
-        sizeBytes: number;
-        status: StoredFileStatus;
-        uploadedById: string;
-        uploadedAt: Date | null;
-        createdAt: Date;
-        updatedAt: Date;
-      };
-    }>,
-  };
-}
 
 describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12)", () => {
   afterEach(() => vi.restoreAllMocks());

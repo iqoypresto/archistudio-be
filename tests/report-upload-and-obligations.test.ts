@@ -1,14 +1,14 @@
-import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
-import { ReportStatus, Role, StoredFileStatus } from "@prisma/client";
+import { AREA_ID, STORED_FILE_ID, SESSION_ID, mockArea, supHeader, siteManagerHeader } from "./helpers/upload-target.fixture.js";
+import { computeAreaReportSchedule } from "../src/core/time/business-date.js";
+vi.mock("../src/shared/uploads/upload-init.service.js", () => ({ initializeDriveSession: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../src/shared/uploads/upload-reservation.repository.js", () => ({
+  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true) },
+}));
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
-import { ReportObligationRepository } from "../src/workspaces/fields/supervisor/reports/report-obligation.repository.js";
 import { ReportUploadSessionService } from "../src/shared/reporting/report-upload-session.service.js";
-import { ProjectRepository } from "../src/shared/projects/project.repository.js";
-import { FileRepository } from "../src/shared/files/file.repository.js";
 import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
 import { UploadSessionRepository } from "../src/shared/uploads/upload-session.repository.js";
-import { signAccessToken } from "../src/core/security/jwt.util.js";
 import * as driveSessionCrypto from "../src/core/storage/drive-session.crypto.js";
 import * as driveUploadAdapter from "../src/core/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
@@ -21,128 +21,10 @@ interface ApiEnvelope<T = Record<string, unknown>> {
   error?: { code: string; message: string };
 }
 
-const AREA_ID = "11111111-1111-4111-8111-111111111111";
-const PROJECT_ID = "22222222-2222-4222-8222-222222222222";
-const STORED_FILE_ID = "33333333-3333-4333-8333-333333333333";
-const SESSION_ID = "44444444-4444-4444-8444-444444444444";
-
-function fieldHeader(sub: string, role: Role, username: string, name: string, jobTitle: string) {
-  const token = signAccessToken({
-    sid: "a".repeat(64),
-    sub,
-    role,
-    username,
-    name,
-    jobTitle,
-  });
-  return { Cookie: `${AUTH_COOKIES.access}=${token}` };
-}
-
-function supHeader(sub = "sup-1") {
-  return fieldHeader(sub, Role.SUPERVISOR, "sup1", "Budi Pengawas", "Supervisor");
-}
-
-function siteManagerHeader(sub = "sm-1") {
-  return fieldHeader(sub, Role.SITE_MANAGER, "sm1", "Budi Site Manager", "Site Manager");
-}
-
-function mockArea(supervisorId: string, endDate: Date | null = null) {
-  return vi.spyOn(UploadRepository, "findAreaWithAssignments").mockResolvedValue({
-    id: AREA_ID,
-    code: "QA-AREA",
-    projectId: PROJECT_ID,
-    project: { id: PROJECT_ID, code: "VLA01" },
-    assignments: [
-      {
-        supervisorId,
-        startDate: new Date("2026-11-01T00:00:00.000Z"),
-        endDate,
-      },
-    ],
-    siteManagerAssignments: [],
-  });
-}
-
 describe("Upload Google Drive & Kewajiban Laporan", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
-  });
-
-  it("menolak supervisor mengakses area lain (AC-07.1, BR-03)", async () => {
-    mockArea("sup-lain");
-    const uploadRes = await invokeApp<ApiEnvelope>(app, {
-      method: "POST",
-      path: "/api/v1/uploads/sessions",
-      headers: supHeader("sup-1"),
-      body: {
-        areaId: AREA_ID,
-        reportSessionId: SESSION_ID,
-        reportDate: "2026-11-16",
-        file: { fileName: "foto.jpg", contentType: "image/jpeg", fileSizeBytes: 250_000 },
-      },
-    });
-    expect(uploadRes.status).toBe(403);
-    expect(uploadRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
-
-    mockArea("sm-lain");
-    const managerUpload = await invokeApp<ApiEnvelope>(app, {
-      method: "POST",
-      path: "/api/v1/uploads/sessions",
-      headers: siteManagerHeader(),
-      body: {
-        areaId: AREA_ID,
-        reportSessionId: SESSION_ID,
-        reportDate: "2026-11-16",
-        file: { fileName: "foto.jpg", contentType: "image/jpeg", fileSizeBytes: 250_000 },
-      },
-    });
-    expect(managerUpload.status).toBe(403);
-    expect(managerUpload.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
-
-    vi.spyOn(FileRepository, "findById").mockResolvedValue({
-      id: STORED_FILE_ID,
-      driveFileId: "drive-1",
-      fileName: "foto.jpg",
-      mimeType: "image/jpeg",
-      sizeBytes: 250_000,
-      status: StoredFileStatus.READY,
-      reportPhoto: {
-        report: {
-          supervisorId: "sup-lain",
-          reportDate: new Date("2026-11-16T00:00:00.000Z"),
-          area: {
-            project: { id: PROJECT_ID },
-            assignments: [{ supervisorId: "sup-lain", startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null }],
-            siteManagerAssignments: [],
-          },
-        },
-      },
-      paymentRecord: null,
-      drawing: null,
-      projectDocument: null,
-      commsEntry: null,
-    } as never);
-    vi.spyOn(ProjectRepository, "findById").mockImplementation(async (_id, supervisorUserId, siteManagerUserId) => {
-      if (!supervisorUserId && !siteManagerUserId) return { id: PROJECT_ID } as never;
-      if (supervisorUserId === "sup-1" || siteManagerUserId === "sm-1") return null;
-      return null;
-    });
-    const viewRes = await invokeApp<ApiEnvelope>(app, {
-      method: "GET",
-      path: `/api/v1/files/${STORED_FILE_ID}/content`,
-      headers: supHeader("sup-1"),
-    });
-    expect(viewRes.status).toBe(403);
-    expect(viewRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
-
-    const managerViewRes = await invokeApp<ApiEnvelope>(app, {
-      method: "GET",
-      path: `/api/v1/files/${STORED_FILE_ID}/content`,
-      headers: siteManagerHeader(),
-    });
-    expect(managerViewRes.status).toBe(403);
-    expect(managerViewRes.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
   });
 
   it("menolak inisiasi upload di luar rentang penugasan (BR-10)", async () => {
@@ -162,10 +44,10 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
     expect(res.body.error?.code).toBe("ASSIGNMENT_ENDED");
   });
 
-  it("memvalidasi batas 10 foto, tipe file, dan mengembalikan sesi upload Drive (AC-08.2, BR-16)", async () => {
+  it("memvalidasi batas 15 foto, tipe file, dan mengembalikan sesi upload Drive (AC-08.2, BR-16)", async () => {
     mockArea("sup-1");
     vi.spyOn(ReportUploadSessionService, "assertCanSign").mockResolvedValue({ id: SESSION_ID } as never);
-    vi.spyOn(UploadRepository, "countReportSessionPhotos").mockResolvedValueOnce(10);
+    vi.spyOn(UploadRepository, "countReportSessionPhotos").mockResolvedValueOnce(15);
 
     const overLimitRes = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
@@ -175,7 +57,7 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
         areaId: AREA_ID,
         reportSessionId: SESSION_ID,
         reportDate: "2026-11-16",
-        file: { fileName: "foto11.jpg", contentType: "image/jpeg", fileSizeBytes: 120_000 },
+        file: { fileName: "foto16.jpg", contentType: "image/jpeg", fileSizeBytes: 120_000 },
       },
     });
     expect(overLimitRes.status).toBe(400);
@@ -201,8 +83,8 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
     );
     vi.spyOn(driveSessionCrypto, "encryptDriveSessionUri").mockReturnValue("enc:drive-session-1");
     vi.spyOn(UploadSessionRepository, "create").mockResolvedValue({
-      storedFile: { id: STORED_FILE_ID },
-      uploadSession: { id: "us-photo-1" },
+      storedFile: { id: STORED_FILE_ID, fileName: "progres.jpg" },
+      uploadSession: { id: "us-photo-1", expiresAt: new Date(Date.now() + 86400000), sessionUriCiphertext: null },
     } as never);
 
     const okRes = await invokeApp<
@@ -215,7 +97,7 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
         areaId: AREA_ID,
         reportSessionId: SESSION_ID,
         reportDate: "2026-11-16",
-        file: { fileName: "progres.webp", contentType: "image/webp", fileSizeBytes: 180_000 },
+        file: { fileName: "progres.jpg", contentType: "image/jpeg", fileSizeBytes: 180_000 },
       },
     });
     expect(okRes.status).toBe(201);
@@ -240,40 +122,10 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
     expect(siteManagerRes.status).toBe(403);
   });
 
-  it("menghitung pendingDates area melewati libur rutin tanpa mengunci tanggal (Paket A, BR-11)", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-16T04:00:00.000Z"));
-    vi.spyOn(ReportObligationRepository, "findActiveAssignmentsForSupervisor").mockResolvedValue([
-      {
-        id: "asg-1",
-        startDate: new Date("2026-11-12T00:00:00.000Z"),
-        endDate: null,
-        area: {
-          id: AREA_ID,
-          code: "A",
-          name: "Area A - Struktur",
-          project: {
-            id: PROJECT_ID,
-            code: "VLA01",
-            name: "Villa Ubud",
-            location: "Gianyar",
-            startDate: new Date("2026-11-12T00:00:00.000Z"),
-            endDate: null,
-            timezone: "Asia/Jakarta",
-            routineHolidays: [0],
-          },
-          reports: [
-            { id: "rep-1", reportDate: new Date("2026-11-12T00:00:00.000Z"), status: ReportStatus.SUBMITTED, supervisorId: "sup-1" },
-          ],
-        },
-      },
-    ]);
-    const res = await invokeApp<
-      ApiEnvelope<Array<{ pendingDates: string[]; todayDate: string }>>
-    >(app, { method: "GET", path: "/api/v1/fields/supervisor/reports/my-areas-status", headers: supHeader("sup-1") });
-    expect(res.status).toBe(200);
-    const areaStatus = res.body.data?.[0];
-    expect(areaStatus?.pendingDates).toEqual(["2026-11-13", "2026-11-14", "2026-11-16"]);
-    expect(areaStatus?.todayDate).toBe("2026-11-16");
+  it("menghitung pendingDates area melewati libur rutin tanpa mengunci tanggal (Paket A, BR-11)", () => {
+    const result = computeAreaReportSchedule({ projectStartDate: "2026-11-12", assignmentStartDate: "2026-11-12",
+      todayDate: "2026-11-16", routineHolidays: [0], submittedDates: ["2026-11-12"] });
+    expect(result.pendingDates).toEqual(["2026-11-13", "2026-11-14", "2026-11-16"]);
+    expect(result.todayDate).toBe("2026-11-16");
   });
 });

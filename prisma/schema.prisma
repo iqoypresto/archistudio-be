@@ -388,6 +388,7 @@ model StoredFile {
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  imageResult             UploadImageResult?
   uploadedBy              User                    @relation(fields: [uploadedById], references: [id])
   uploadSession           DriveUploadSession?
   reportUploadSessionPhoto ReportUploadSessionPhoto?
@@ -619,4 +620,31 @@ model CommsEntry {
 
   @@index([projectId, direction, entryDate])
   @@map("comms_entries")
+}
+
+// Maintenance/image/PDF operational state. Accessed with parameterized repository SQL.
+model RuntimeLease {
+  key String @id
+  token String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt], map: "runtime_leases_expiry_idx")
+  @@map("runtime_leases")
+}
+model UploadImageResult {
+  contentMd5 String @map("content_md5")
+  storedFileId String @id @map("stored_file_id")
+  sizeBytes Int @map("size_bytes")
+  mimeType String @map("mime_type")
+  fileName String @map("file_name")
+  storedFile StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Cascade)
+  @@map("upload_image_results")
+}
+model PdfArtifact {
+  key String @id
+  driveFileId String? @map("drive_file_id")
+  sessionUriCiphertext String? @map("session_uri_ciphertext")
+  sizeBytes Int @map("size_bytes")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt], map: "pdf_artifacts_expiry_idx")
+  @@map("pdf_artifacts")
 }

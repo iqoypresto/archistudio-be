@@ -1,7 +1,8 @@
 import { fetchProjectAndAreas } from "./pdf-export.repository.js";
 import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
-import { loadPdfMake } from "../../../core/pdf/pdfmake.loader.js";
+import { cachedPdf } from "../../../core/pdf/pdf-artifact.service.js";
+import { renderPdf } from "../../../core/pdf/pdf-renderer.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
@@ -10,12 +11,12 @@ import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
 type AreaWithReports = NonNullable<Awaited<ReturnType<typeof fetchProjectAndAreas>>>["areas"][number];
 
 
-async function mapAreaReport(area: AreaWithReports): Promise<PdfAreaReportData> {
+async function mapAreaReport(area: AreaWithReports, signal: AbortSignal): Promise<PdfAreaReportData> {
   const report = area.reports[0];
   if (!report) {
     return { areaCode: area.code, areaName: area.name, hasReport: false, photos: [] };
   }
-  const photos = await mapPdfPhotos(report.photos);
+  const photos = await mapPdfPhotos(report.photos, 2, signal);
   return {
     areaCode: area.code,
     areaName: area.name,
@@ -67,15 +68,14 @@ export class PdfExportService {
       });
     }
 
+    const cleanDate = dateStr.replace(/-/g, "");
+    return cachedPdf({ project, dateStr }, `LH-${project.code}-${cleanDate}.pdf`, async (signal) => {
     const exportAreas = project.areas.filter((area) => requiredAreas.some((required) => required.id === area.id));
     assertPdfPhotoBudget(exportAreas.flatMap((area) => area.reports.flatMap((report) =>
       report.photos.map((photo) => photo.storedFile),
     )));
 
-    const areasData: PdfAreaReportData[] = [];
-    for (const a of exportAreas) {
-      areasData.push(await mapAreaReport(a));
-    }
+    const areasData = await Promise.all(exportAreas.map((area) => mapAreaReport(area, signal)));
 
     const docData: PdfDocumentData = {
       projectCode: project.code,
@@ -88,14 +88,7 @@ export class PdfExportService {
     };
 
     const docDef = buildTemplateADefinition(docData);
-    const pdfmake = await loadPdfMake();
-    const pdfDoc = pdfmake.createPdf(docDef);
-    const buffer = await pdfDoc.getBuffer();
-    const cleanDate = dateStr.replace(/-/g, "");
-
-    return {
-      filename: `LH-${project.code}-${cleanDate}.pdf`,
-      buffer,
-    };
+    return renderPdf(docDef, signal);
+    });
   }
 }

@@ -12,6 +12,7 @@ const adapter = globalForPrisma.adapter ?? new PrismaPg(
   {
     connectionString: env.DATABASE_URL,
     max: env.PG_POOL_MAX,
+    statement_timeout: 10_000,
     idleTimeoutMillis: env.PG_POOL_IDLE_TIMEOUT_MS,
     connectionTimeoutMillis: env.PG_POOL_CONNECTION_TIMEOUT_MS,
     application_name: "archistudio-api",

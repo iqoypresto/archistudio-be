@@ -1,6 +1,6 @@
 # 00 — Konfigurasi proyek aktif
 
-Status 8 Desember 2026. Repositori Git terpisah berada di `be/` (Express 5, TypeScript, Prisma 6, PostgreSQL) dan `fe/` (Next.js 16 App Router, React 19, TypeScript). Workspace induk dan `docs/` di induk bukan bagian dari kedua repo Git. `package-lock.json` adalah acuan versi terpasang; klaim lama bahwa seluruh dependency `latest` tidak berlaku.
+Status source 9 Desember 2026, perubahan unggah/laporan pada branch `fix/upload-report-hardening`. Repositori Git terpisah berada di `be/` (Express 5, TypeScript, Prisma 6, PostgreSQL) dan `fe/` (Next.js 16 App Router, React 19, TypeScript). Workspace induk dan `docs/` di induk bukan bagian dari kedua repo Git. `package-lock.json` adalah acuan versi terpasang; klaim lama bahwa seluruh dependency `latest` tidak berlaku.
 
 ## Struktur dan aturan
 
@@ -24,7 +24,7 @@ Folder `scripts/` digunakan untuk development/audit; baca README folder tersebut
 | BE | `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS` | Pool pg singleton per proses; nilai default runtime ada di `src/core/config/env.config.ts`. |
 | BE | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_DAYS` | Tanda tangan dan umur token. Produksi menolak secret default, secret sama, atau secret kurang dari 32 karakter. Default source: access 15 menit, refresh 30 hari. |
 | BE | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_DRIVE_FOLDER_ID`, `FILE_SESSION_ENCRYPTION_KEY` | Akses server ke Drive privat dan enkripsi URI sesi upload. |
-| BE | `UPLOAD_CLEANUP_TOKEN` | Secret untuk `POST /api/v1/uploads/cleanup` oleh scheduler, bukan credential browser. |
+| BE | `UPLOAD_CLEANUP_TOKEN` | Secret server-to-server legacy untuk `POST /api/v1/uploads/cleanup`, bukan credential browser. Maintenance Owner memakai cookie + CSRF; tidak memerlukan cron baru. |
 | FE | `NEXT_PUBLIC_API_URL`, `API_PROXY_TARGET` | URL API yang dipakai browser (disarankan relatif `/api/v1`) dan tujuan proxy hanya di server Next.js. |
 
 Nilai pada `.env.example` adalah contoh development. Source BE memiliki default lokal agar tes bisa berjalan, tetapi mode production menolak default penting; jangan memakai contoh sebagai kredensial production. Jangan menyalin `.env.local` atau hasil output audit yang berisi token ke dokumen.
@@ -47,3 +47,9 @@ Nilai pada `.env.example` adalah contoh development. Source BE memiliki default 
 ## Tata kelola dokumen dan Git
 
 `be/docs` dan `fe/docs` adalah dokumen tim yang ikut Git. Folder `docs` pada workspace induk berada di luar kedua repo dan berperan sebagai arsip kerja. Setiap perubahan keputusan produk harus menyebut tanggal/sumber keputusan, mengubah PRD, desain, kontrak dan skenario uji yang relevan, lalu disalin ke kedua repo bila lintas sistem. Riwayat lama dipertahankan untuk penelusuran, tetapi diberi label arsip agar tidak diperlakukan sebagai pekerjaan aktif.
+
+## Pembaruan unggah/laporan — 9 Desember 2026
+
+Dependency gambar BE: `sharp` dan `heic-decode`, sudah tercatat di package/lockfile. Host harus mendukung worker_threads dan binary sharp yang sesuai platform; tidak memasang dependency ini di FE. Konfigurasi baru tidak memerlukan env production tambahan. `UPLOAD_TEST_DATABASE_URL` hanya untuk script PostgreSQL uji lokal, bukan konfigurasi runtime.
+
+Migrasi integritas `202612090001_upload_integrity` diperlukan sebelum menjalankan kode baru. `prisma:migrate` menerapkan **semua** migrasi tertunda; periksa status dan migrasi UTC lama sebelum memilih target. Agen hanya menguji PostgreSQL lokal sementara; status migrasi operasional belum diverifikasi. Pengujian manual ditunda oleh pengguna. Lihat [implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md) dan [rencana uji tim](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).

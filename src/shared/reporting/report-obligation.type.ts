@@ -41,6 +41,7 @@ export interface SupervisorReportWorkItem {
 }
 
 export interface ListMyReportWorkItemsQuery {
+  search?: string;
   status: SupervisorReportWorkFilter;
   page: number;
   pageSize: number;

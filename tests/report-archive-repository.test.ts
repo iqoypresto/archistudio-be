@@ -39,7 +39,7 @@ describe("BR-25 — kondisi atomik dan pembaca data historis", () => {
     await ReportRepository.findAreaContextForSubmit("area-a");
     const context = vi.mocked(prisma.area.findFirst).mock.calls[0]?.[0];
     expect(context?.select?.reports).not.toHaveProperty("where.archivedAt");
-    expect(REPORT_DETAIL_INCLUDE.area.select.reports.where).toEqual({ status: "SUBMITTED" });
+    expect(REPORT_DETAIL_INCLUDE.area.select).not.toHaveProperty("reports");
     await DashboardRepository.findSubmittedReportsForLateness({});
     expect(vi.mocked(prisma.dailyReport.findMany).mock.calls[0]?.[0]?.where).not.toHaveProperty("archivedAt");
     await fetchProjectAndAreas("project-a", new Date("2026-11-16"));

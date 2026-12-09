@@ -1,15 +1,13 @@
+import { UploadCleanerRepository } from "../uploads/upload-cleaner.repository.js";
+import { DriveStorageCleanupService } from "../uploads/drive-storage-cleanup.service.js";
 import { UploadSessionStatus } from "@prisma/client";
 import type { AuthenticatedUser } from "../../core/security/express.js";
-import { logger } from "../../core/config/logger.config.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
-import { cancelAndDeleteDriveUpload } from "../../core/storage/drive-cleanup.adapter.js";
-import { decryptDriveSessionUri } from "../../core/storage/drive-session.crypto.js";
 import { ReportUploadSessionRepository } from "./report-upload-session.repository.js";
 import { ReportRepository } from "./report.repository.js";
 import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
 
 const SESSION_HOURS = 24;
-const CLEANUP_BATCH = 25;
 
 export class ReportUploadSessionService {
   static create(input: { areaId: string; reportDate: string }, user: AuthenticatedUser) {
@@ -17,7 +15,7 @@ export class ReportUploadSessionService {
   }
 
   private static async createForAssignedArea(input: { areaId: string; reportDate: string }, user: AuthenticatedUser) {
-    const area = await ReportRepository.findAreaContextForSubmit(input.areaId);
+    const area = await ReportRepository.findAreaContextForSubmit(input.areaId, input.reportDate, user.id);
     if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
     assertReportSubmissionAllowed(area, user.id, input.reportDate, new Date());
     if (area.reports.some((report) => report.reportDate.toISOString().slice(0, 10) === input.reportDate)) {
@@ -49,61 +47,14 @@ export class ReportUploadSessionService {
     }
     if (status === UploadSessionStatus.CLEANED) return { cancelled: true, photosDeleted: 0, cleanupPending: false };
 
-    const photos = await ReportUploadSessionRepository.findPendingPhotos(sessionId);
-    let photosDeleted = 0;
-    let failures = 0;
-    for (const photo of photos) {
-      try {
-        const file = photo.storedFile;
-        const encryptedUri = file.uploadSession?.sessionUriCiphertext;
-        await cancelAndDeleteDriveUpload({
-          sessionUri: encryptedUri ? decryptDriveSessionUri(encryptedUri) : null,
-          driveFileId: file.driveFileId,
-          sizeBytes: file.sizeBytes,
-        });
-        await ReportUploadSessionRepository.markPhotoDeleted(photo.id, file.id);
-        photosDeleted += 1;
-      } catch (error) {
-        await ReportUploadSessionRepository.markFileDeletePending(photo.storedFile.id);
-        logger.warn("Cancelled report photo cleanup is pending", { storedFileId: photo.storedFile.id, error });
-        failures += 1;
-      }
-    }
-    if (!failures) await ReportUploadSessionRepository.markCleaned(sessionId);
-    return { cancelled: true, photosDeleted, cleanupPending: failures > 0 };
+    const result = await DriveStorageCleanupService.cleanupExpiredAndPending(sessionId);
+    const cleanupPending = await UploadCleanerRepository.hasPendingForSession(sessionId);
+    if (!cleanupPending) await ReportUploadSessionRepository.markCleaned(sessionId);
+    return { cancelled: true, photosDeleted: result.filesDeleted, cleanupPending };
   }
 
   static async cleanupExpired(): Promise<{ sessions: number; photosDeleted: number; failures: number }> {
-    const batches = await ReportUploadSessionRepository.cleanupBatch(new Date(), CLEANUP_BATCH);
-    let photosDeleted = 0;
-    let failures = 0;
-    for (const batch of batches) {
-      let batchFailures = 0;
-      for (const photo of batch.photos) {
-        try {
-          const file = photo.storedFile;
-          const sessionUri = file.uploadSession?.sessionUriCiphertext;
-          await cancelAndDeleteDriveUpload({
-            sessionUri: sessionUri ? decryptDriveSessionUri(sessionUri) : null,
-            driveFileId: file.driveFileId,
-            sizeBytes: file.sizeBytes,
-          });
-          await ReportUploadSessionRepository.markPhotoDeleted(photo.id, file.id);
-          photosDeleted += 1;
-        } catch (error) {
-          await ReportUploadSessionRepository.markFileDeletePending(photo.storedFile.id);
-          logger.warn("Expired report photo cleanup is pending", { storedFileId: photo.storedFile.id, error });
-          failures += 1;
-          batchFailures += 1;
-        }
-      }
-      if (!batchFailures && batch.sessionStatus !== "COMMITTED") {
-        await ReportUploadSessionRepository.markCleaned(batch.sessionId);
-      }
-    }
-    await ReportUploadSessionRepository.purgeOldCompleted(
-      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-    );
-    return { sessions: batches.length, photosDeleted, failures };
+    const result = await DriveStorageCleanupService.cleanupExpiredAndPending();
+    return { sessions: 0, photosDeleted: result.filesDeleted, failures: result.failures };
   }
 }

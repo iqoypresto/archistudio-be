@@ -1,6 +1,6 @@
 # 07 — Status pekerjaan, gate dan tindak lanjut
 
-Status kode: kedua repo pada `develop` saat audit 8 Desember 2026. Implementasi arsitektur dan pembersihan sudah di-merge. Dokumen sinkronisasi ini baru tersedia bagi tim setelah commit masing-masing repo di-push. Hindari menganggap status dokumen lama “rencana” sebagai pekerjaan yang belum dimulai atau seluruh AC lama sebagai sudah selesai.
+Status source: perbaikan unggah/laporan pada branch `fix/upload-report-hardening` di kedua repo, 9 Desember 2026. Implementasi arsitektur dan pembersihan sudah di-merge. Dokumen sinkronisasi ini baru tersedia bagi tim setelah commit masing-masing repo di-push. Hindari menganggap status dokumen lama “rencana” sebagai pekerjaan yang belum dimulai atau seluruh AC lama sebagai sudah selesai.
 
 | Area | Status | Langkah berikutnya |
 | --- | --- | --- |
@@ -20,13 +20,13 @@ Status kode: kedua repo pada `develop` saat audit 8 Desember 2026. Implementasi 
 3. Uji HTTP/browser dengan origin HTTPS, akun tiap role, sesi, CSRF, upload, file privat, serta data historis. Jalankan DB staging sebelum migrasi production.
 4. Update kedua `docs/` pada commit masing-masing repo. Periksa `git status` agar dokumen yang sebelumnya untracked benar-benar dilacak; push hanya setelah commit.
 
-Tes pada audit ini: BE 146/146 dan FE 76/76 lulus. Ini tidak mencakup PostgreSQL nyata, Google Drive nyata atau browser production.
+Tes terbaru: BE 164/164 (38 file) dan FE 78/78 (20 suite) lulus; typecheck/lint/build kedua aplikasi dan typecheck scripts BE lulus. Tes konkurensi PostgreSQL lokal juga lulus, tetapi Google Drive/staging/browser production belum diuji.
 
 ## Arti tiga tingkat verifikasi
 
 | Tingkat | Yang telah/perlu dijalankan | Apa yang dapat disimpulkan |
 | --- | --- | --- |
-| Pemeriksaan source dan tes otomatis | 146 test BE, 76 test FE; typecheck, lint, boundary, build | Fungsi yang diuji dan kompilasi bekerja dalam lingkungan test. Beberapa DB/Drive/transaksi diganti mock. |
+| Pemeriksaan source dan tes otomatis | 164 test BE, 78 test FE; typecheck, lint, build; boundary BE diperiksa terpisah | Fungsi yang diuji dan kompilasi bekerja dalam lingkungan test. Beberapa DB/Drive/transaksi diganti mock. |
 | Uji E2E pada staging | Browser membuka FE melalui HTTPS, memakai BE staging, PostgreSQL dan Google Drive yang dikonfigurasi | Alur pengguna nyata melewati cookie, CSRF, upload, DB dan file; kesalahan integrasi yang tidak terlihat pada mock dapat ditemukan. **Belum dilakukan dalam audit ini.** |
 | Pengamatan production | Rilis terkendali, log/error/performa, backup dan rollback siap | Perilaku setelah deployment dan data nyata diketahui. **Belum dilakukan.** |
 
@@ -54,7 +54,7 @@ Jalankan dengan data uji terisolasi. Simpan waktu WIB, role, area, request/respo
 1. **Dokumen dan kode:** PRD, API, UI, schema, tes dan README di kedua repo konsisten. Revisi laporan SPV ditandai dibatalkan, bukan backlog.
 2. **Database:** nilai historis UTC diverifikasi, backup dan rollback siap, migrasi 41 kolom diuji di staging dan disetujui sebelum `npm run prisma:migrate` terhadap target rilis.
 3. **Security:** HTTPS/satu origin/CORS/CSRF/cookie diuji di browser, secret production berbeda dan tidak default, script development serta akses audit diperiksa; CSP Report-Only dievaluasi sebelum enforcement.
-4. **Integrasi:** E2E-01 sampai E2E-10 dicatat; temuan kritis diperbaiki dan diuji ulang. Google Drive, cache file dan cleanup scheduler memakai konfigurasi produksi yang tervalidasi.
+4. **Integrasi:** E2E-01 sampai E2E-10 dicatat; temuan kritis diperbaiki dan diuji ulang. Google Drive, cache privat dan pemicu maintenance Owner memakai konfigurasi target yang tervalidasi; inventaris cron eksternal lama sebelum cutover.
 5. **Rilis:** deploy FE–BE terkoordinasi karena Bearer lama tidak cocok dengan cookie baru; pengguna lama perlu login ulang. Pantau error/auth/upload, dan gunakan rollback yang disiapkan bila terjadi kegagalan.
 
 ## Status keputusan produk terbuka
@@ -62,3 +62,17 @@ Jalankan dengan data uji terisolasi. Simpan waktu WIB, role, area, request/respo
 - Akses SM setelah penugasan berakhir dan backlog SPV setelah pindah area belum memiliki keputusan. Jangan mengubah service berdasarkan asumsi.
 - Revisi expense tidak berada dalam kode aktif. Status kebutuhannya tidak disimpulkan dari pembatalan revisi **laporan**; butuh keputusan terpisah hanya jika akan dikerjakan.
 - Permintaan `.xlsx` juga belum ada; kode sengaja mengirim `.csv`. Mengganti format berarti perubahan kontrak BE, UI FE, tes dan dokumen.
+
+## Checkpoint unggah/laporan — 9 Desember 2026
+
+| Pekerjaan | Status dan tindak lanjut |
+| --- | --- |
+| Sembilan kelompok perbaikan | Kode BE/FE selesai: pembatalan aman, format+normalisasi sebelum READY, 15 foto atomik, logout privat, lock/retry, PDF cache/worker, query SQL, maintenance Owner. Rincian di [implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md). |
+| Pengujian otomatis | 164 BE + 78 FE, typecheck/lint/build lulus. PostgreSQL lokal: 16 reservasi → 15 sukses/1 ditolak, submit/cancel dan cross-module attachment/delete aman, perubahan scope menunggu lock, query kewajiban diuji dengan 999 histori. Database uji dihentikan/dihapus. |
+| Git | Perubahan dibawa ke branch `fix/upload-report-hardening` masing-masing repo. Tidak merge otomatis ke develop; BE/FE harus direview sebagai pasangan. |
+| Migrasi upload | SQL `202612090001_upload_integrity` tersedia. Agen tidak menerapkan migrasi operasional; pengguna perlu mencatat hasil/status aktual. `migrate deploy` mencakup semua migrasi pending termasuk UTC lama, sehingga tinjau keseluruhannya. |
+| Uji manual | Pengguna memilih menguji nanti; semua UM-01–UM-15 pada [rencana uji](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md) masih belum dijalankan. Ini gate rilis, bukan gate penyimpanan commit. |
+| Operasional | Smoke test Supabase pooler, binary worker/sharp host, cache cold/hit, Drive dan backlog cleanup belum diukur di staging. Tidak membuat cron baru; role Developer belum dibuat. |
+| Dependency | Empat advisory HIGH pada rantai tooling Prisma sudah ada sebelum dependency gambar baru; evaluasi upgrade terpisah tanpa audit fix mayor otomatis. |
+
+Lanjutkan pekerjaan dari checklist ini; jangan memakai checkpoint 5/8 Desember untuk menyimpulkan fitur perbaikan masih belum dibuat atau telah diuji production. Tidak ada janji waktu cleanup tanpa pemicu Owner/cancel.

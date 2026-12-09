@@ -3,7 +3,7 @@ import { ResponseError } from "../../core/errors/response-error.util.js";
 export const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
 export const APP_SESSION_HOURS = 24;
 const ALLOWED_MIME: Record<StoragePurpose, string[]> = {
-  REPORT_PHOTO: ["image/jpeg", "image/png", "image/webp"],
+  REPORT_PHOTO: ["image/jpeg", "image/png", "image/heic", "image/heif"],
   PAYMENT_PROOF: ["image/jpeg", "image/png"],
   DRAWING: ["image/jpeg", "image/png", "image/webp"],
   PROJECT_DOCUMENT: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],

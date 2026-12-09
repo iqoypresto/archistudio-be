@@ -1,9 +1,11 @@
+import { normalizeImage } from "../../../core/storage/image-normalizer.js";
 import type { StoredFile } from "@prisma/client";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { downloadDriveFileBuffer } from "../../../core/storage/drive-file.adapter.js";
 import type { PdfPhotoItem } from "./pdf-export.type.js";
 
-const MAX_PDF_PHOTO_BYTES = 25 * 1024 * 1024;
+const MAX_PDF_SOURCE_BYTES = 128 * 5 * 1024 * 1024;
+const MAX_PDF_PHOTOS = 128;
 const MAX_PHOTO_PIXELS = 16_000_000;
 const PHOTO_DOWNLOAD_CONCURRENCY = 3;
 
@@ -18,7 +20,7 @@ type ImageDimensions = { width: number; height: number };
 
 export function assertPdfPhotoBudget(files: { sizeBytes: number }[]): void {
   const totalBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0);
-  if (files.some((file) => file.sizeBytes <= 0) || totalBytes > MAX_PDF_PHOTO_BYTES) {
+  if (files.length > MAX_PDF_PHOTOS || files.some((file) => file.sizeBytes <= 0 || file.sizeBytes > 5 * 1024 * 1024) || totalBytes > MAX_PDF_SOURCE_BYTES) {
     throw new ResponseError("PDF_EXPORT_TOO_LARGE");
   }
 }
@@ -26,6 +28,7 @@ export function assertPdfPhotoBudget(files: { sizeBytes: number }[]): void {
 export async function mapPdfPhotos(
   photos: PdfPhotoSource[],
   concurrency = PHOTO_DOWNLOAD_CONCURRENCY,
+  signal?: AbortSignal,
 ): Promise<PdfPhotoItem[]> {
   assertPdfPhotoBudget(photos.map((photo) => photo.storedFile));
   const result = new Array<PdfPhotoItem>(photos.length);
@@ -41,7 +44,7 @@ export async function mapPdfPhotos(
         caption: photo.caption,
         sortOrder: photo.sortOrder,
         takenAt: photo.takenAt?.toISOString() ?? null,
-        dataUrl: await toPdfPhotoDataUrl(photo.storedFile),
+        dataUrl: await schedulePhoto(() => toPdfPhotoDataUrl(photo.storedFile, signal), signal),
       };
     }
   }));
@@ -50,13 +53,16 @@ export async function mapPdfPhotos(
 
 async function toPdfPhotoDataUrl(
   file: Pick<StoredFile, "driveFileId" | "mimeType" | "sizeBytes">,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (!file.driveFileId) throw new ResponseError("PDF_PHOTO_UNAVAILABLE");
   try {
-    const bytes = await downloadDriveFileBuffer(file.driveFileId, file.sizeBytes);
+    const bytes = await downloadDriveFileBuffer(file.driveFileId, file.sizeBytes, signal);
     if (bytes.byteLength !== file.sizeBytes) throw new ResponseError("PDF_PHOTO_UNAVAILABLE");
-    assertPhotoPixelBudget(bytes, file.mimeType);
-    return `data:${file.mimeType};base64,${bytes.toString("base64")}`;
+    const normalized = await normalizeImage(bytes, file.mimeType, true, signal);
+    assertPhotoPixelBudget(normalized, "image/jpeg");
+    signal?.throwIfAborted();
+    return `data:image/jpeg;base64,${normalized.toString("base64")}`;
   } catch (error) {
     if (error instanceof ResponseError) throw error;
     throw new ResponseError("PDF_PHOTO_UNAVAILABLE");
@@ -114,4 +120,17 @@ function webpDimensions(bytes: Buffer): ImageDimensions | null {
     return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
   }
   return null;
+}
+
+let activePhotos = 0;
+const photoWaiters: Array<() => void> = [];
+async function schedulePhoto<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (photoWaiters.length >= 256) throw new ResponseError("PDF_EXPORT_TOO_LARGE");
+  if (activePhotos >= 2) await new Promise<void>((resolve) => photoWaiters.push(resolve));
+  else activePhotos += 1;
+  try { signal?.throwIfAborted(); return await operation(); }
+  finally {
+    const next = photoWaiters.shift();
+    if (next) next(); else activePhotos -= 1;
+  }
 }

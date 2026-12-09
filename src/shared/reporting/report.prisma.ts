@@ -1,4 +1,4 @@
-import { Prisma, ReportStatus, type ReportType, type WeatherType } from "@prisma/client";
+import { Prisma, type ReportType, type WeatherType } from "@prisma/client";
 import type { ReportPhotoInput } from "./report.type.js";
 
 export const REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSelect>()({
@@ -47,10 +47,6 @@ export const REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportInclude>
       },
       assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
       siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } },
-      reports: {
-        where: { status: ReportStatus.SUBMITTED },
-        select: { reportDate: true },
-      },
     },
   },
   supervisor: { select: { id: true, name: true, jobTitle: true, role: true } },

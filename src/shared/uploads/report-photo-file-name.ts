@@ -5,6 +5,7 @@ function safeCode(value: string): string {
 }
 
 function extensionFor(contentType: string): string {
+  if (contentType === "image/heic" || contentType === "image/heif") return "heic";
   if (contentType === "image/png") return "png";
   if (contentType === "image/webp") return "webp";
   return "jpg";

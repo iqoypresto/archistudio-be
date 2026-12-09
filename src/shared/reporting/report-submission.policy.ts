@@ -6,6 +6,7 @@ import { assertAssignmentOnDate } from "./report.guard.js";
 import { toIsoDateOnly } from "./report.helper.js";
 
 export interface ReportSubmissionArea {
+  nextRequiredReportDate?: string | null;
   project: {
     id: string;
     code: string;
@@ -29,6 +30,11 @@ export function assertReportSubmissionAllowed(
 ) {
   assertProjectAcceptsDate(area.project, reportDate, now);
   const assignment = assertAssignmentOnDate(area.assignments, supervisorId, reportDate);
+  if ("nextRequiredReportDate" in area) {
+    if (area.nextRequiredReportDate !== reportDate) throw new ResponseError("PREVIOUS_REPORT_REQUIRED",
+      area.nextRequiredReportDate ? `Selesaikan laporan tanggal ${area.nextRequiredReportDate} terlebih dahulu.` : "Tidak ada kewajiban laporan untuk tanggal tersebut.");
+    return assignment;
+  }
   const schedule = computeAreaReportSchedule({
     projectStartDate: toIsoDateOnly(area.project.startDate),
     projectEndDate: area.project.endDate ? toIsoDateOnly(area.project.endDate) : null,

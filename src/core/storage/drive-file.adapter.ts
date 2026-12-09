@@ -4,7 +4,7 @@ import { ResponseError } from "../errors/response-error.util.js";
 import { driveRequest } from "./drive-api.client.js";
 import type { DriveFileMetadata } from "./drive-upload.adapter.js";
 
-const FILE_FIELDS = "id,name,mimeType,size,parents";
+const FILE_FIELDS = "id,name,mimeType,size,parents,md5Checksum";
 const THUMBNAIL_TIMEOUT_MS = 10_000;
 
 interface DriveThumbnailMetadata {
@@ -34,9 +34,9 @@ function parseContentLength(value: string | null): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export async function getDriveFileMetadata(fileId: string): Promise<DriveFileMetadata> {
+export async function getDriveFileMetadata(fileId: string, signal?: AbortSignal): Promise<DriveFileMetadata> {
   const response = await driveRequest(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${FILE_FIELDS}&supportsAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${FILE_FIELDS}&supportsAllDrives=true`, { signal },
   );
   if (!response.ok) throw new ResponseError("STORAGE_UNAVAILABLE");
   return (await response.json()) as DriveFileMetadata;
@@ -94,9 +94,9 @@ export async function streamDriveThumbnail(
   return { body: stream, mimeType, sizeBytes: parseContentLength(thumbResponse.headers.get("content-length")) };
 }
 
-export async function downloadDriveFileBuffer(fileId: string, maxBytes: number): Promise<Buffer> {
+export async function downloadDriveFileBuffer(fileId: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
   const response = await driveRequest(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { signal },
   );
   if (!response.ok) throw new ResponseError("STORAGE_UNAVAILABLE");
   const contentLength = parseContentLength(response.headers.get("content-length"));
@@ -126,10 +126,10 @@ export async function downloadDriveFileBuffer(fileId: string, maxBytes: number):
   return Buffer.concat(chunks, totalBytes);
 }
 
-export async function deleteDriveFile(fileId: string): Promise<void> {
+export async function deleteDriveFile(fileId: string, signal?: AbortSignal): Promise<void> {
   const response = await driveRequest(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
-    { method: "DELETE" },
+    { method: "DELETE", signal },
   );
   if (!response.ok && response.status !== 404) throw new ResponseError("STORAGE_UNAVAILABLE");
 }

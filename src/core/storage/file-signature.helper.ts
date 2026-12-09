@@ -1,4 +1,11 @@
+function isHeif(bytes: Buffer): boolean {
+  if (bytes.length < 16 || bytes.toString("ascii", 4, 8) !== "ftyp") return false;
+  const brands = bytes.toString("ascii", 8, Math.min(bytes.length, 64));
+  return /heic|heix|hevc|hevx|mif1|msf1/.test(brands);
+}
 const SIGNATURES: Record<string, (bytes: Buffer) => boolean> = {
+  "image/heic": isHeif,
+  "image/heif": isHeif,
   "image/jpeg": (bytes) => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
   "image/png": (bytes) => bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
   "image/webp": (bytes) => bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP",

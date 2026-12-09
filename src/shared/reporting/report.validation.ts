@@ -22,7 +22,7 @@ const reportSearchSchema = z
 const photoInputSchema = z.object({
   storedFileId: z.string().uuid("ID file foto tidak valid."),
   caption: z.string().trim().max(250).nullable().optional(),
-  sortOrder: z.number().int().nonnegative(),
+  sortOrder: z.number().int().min(0).max(14),
   takenAt: z.string().trim().max(40).nullable().optional(),
 });
 
@@ -35,7 +35,7 @@ const reportContentSchema = z.object({
   workerCount: z.number().int().nonnegative().nullable().optional(),
   noWorkReason: z.string().trim().nullable().optional(),
   locationText: z.string().trim().max(250).nullable().optional(),
-  photos: z.array(photoInputSchema).max(10).optional(),
+  photos: z.array(photoInputSchema).max(15).optional(),
 });
 
 export class ReportValidation {
@@ -93,7 +93,10 @@ export class ReportValidation {
       areaId: z.string().uuid(),
       reportDate: z.iso.date(),
       reportType: z.nativeEnum(ReportType),
-      photos: z.array(photoInputSchema).min(1).max(10),
+      photos: z.array(photoInputSchema).min(1).max(15).refine((photos) =>
+        new Set(photos.map((photo) => photo.storedFileId)).size === photos.length &&
+        new Set(photos.map((photo) => photo.sortOrder)).size === photos.length,
+      "Foto atau urutan foto tidak boleh duplikat."),
     }),
   };
 }

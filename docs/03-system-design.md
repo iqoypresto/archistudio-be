@@ -30,7 +30,7 @@ FE menyimpan profil dan CSRF di memori, memakai `withCredentials`, mencoba refre
 
 ## Batas verifikasi
 
-Unit/integration test menggunakan mock untuk sebagian auth, assignment dan transaksi. Belum ada bukti browser HTTPS lintas perangkat, pengujian PostgreSQL konkurensi nyata, cutover FE–BE production, atau upload Google Drive nyata pada audit ini. Lihat [07](07-development-plan.md).
+Unit/integration test menggunakan mock untuk sebagian auth, assignment dan transaksi. Belum ada bukti browser HTTPS lintas perangkat, cutover FE–BE production, atau upload Google Drive nyata pada audit ini. Lihat [07](07-development-plan.md).
 
 ## Alur request dari browser hingga data
 
@@ -47,7 +47,7 @@ Unit/integration test menggunakan mock untuk sebagian auth, assignment dan trans
 | Login | Ambil CSRF, POST identifier dan password; tidak menyimpan token di storage | Cocokkan password, lock/recheck akun, buat sesi hash refresh, kirim cookie access/refresh serta profil dan CSRF JSON. |
 | Request biasa | Cookie ikut otomatis; JavaScript tidak membaca access/refresh | Verifikasi signature dan `sid`, periksa sesi belum revoke/expired dan akun masih aktif; role memakai nilai DB. |
 | Access kedaluwarsa | HTTP client mencoba refresh bersama; Web Locks mengurangi balapan antar-tab bila tersedia | Refresh cookie diverifikasi dan hash lama dibandingkan; hash dirotasi pada ID sesi yang sama, cookie baru dikirim. |
-| Logout | POST dengan CSRF; FE menghapus profil/cache lokal | Revoke refresh session dan hapus cookie. |
+| Logout | POST dengan CSRF; FE menghapus profil, draft privat, cache/URL lokal, membatalkan upload dan menyiarkan logout antartab | Revoke refresh session dan hapus cookie. |
 | Disable/reset/ubah role | Sesi FE akan gagal pada request berikutnya | BE mencabut sesi akun; request baru setelah commit ditolak. |
 
 Hash lama yang sudah dirotasi ditolak. Kode saat ini tidak menyimpan seluruh riwayat keluarga refresh untuk otomatis mencabut semua sesi pada reuse token lama. Kegagalan jaringan FE tidak otomatis berarti akun tidak sah; cleanup sesi lokal terjadi pada kesalahan auth terminal.
@@ -77,6 +77,18 @@ Weekly SM memakai `weekStart` hari Senin dan Sabtu sebagai hari jatuh tempo. Ass
 
 ## File privat, caching dan integrasi
 
-Upload umum membuat sesi dan metadata `StoredFile`, mengirim chunk sampai selesai, lalu mengaitkan file ke target yang diotorisasi. URI sesi Drive dienkripsi di DB; token OAuth tetap di BE. File disajikan melalui `/api/v1/files/:storedFileId/content` setelah auth dan pemeriksaan target, bukan URL Drive publik. Cache file memakai `private, no-cache, must-revalidate` dan `Vary: Cookie`; 304 baru boleh setelah izin diperiksa. Cleanup upload memakai route internal dengan secret scheduler.
+Upload umum membuat sesi dan metadata `StoredFile`, mengirim chunk sampai selesai, lalu mengaitkan file ke target yang diotorisasi. URI sesi Drive dienkripsi di DB; token OAuth tetap di BE. File disajikan melalui `/api/v1/files/:storedFileId/content` setelah auth dan pemeriksaan target, bukan URL Drive publik. Cache file memakai `private, no-cache, must-revalidate` dan `Vary: Cookie`; 304 baru boleh setelah izin diperiksa. Cleanup dipicu lewat POST maintenance Owner setelah Dashboard tampil, dengan cookie+CSRF. Route secret server-to-server lama tetap ada; tidak dibuat cron baru.
 
 Produksi disarankan satu origin publik dengan rewrite `/api/*` di Next.js ke BE, HTTPS, origin allowlist yang tepat, dan koordinasi cutover karena sesi Bearer lama tidak kompatibel. CSP FE saat ini baru Report-Only; mengubahnya menjadi enforcement memerlukan pengujian aplikasi dan pihak ketiga yang digunakan.
+
+## Protokol integritas unggah dan finalisasi — 9 Desember 2026
+
+Reservasi memakai lock akun `FOR NO KEY UPDATE`, lalu sesi induk: hitung kuota, catat StoredFile/sesi Drive/slot foto **sebelum** I/O Drive. requestId UUID opsional membantu pengulangan init. Completion memakai lease file, verifikasi metadata dan decoder worker; intent checksum/metadata dicatat sebelum PATCH pada Drive ID yang sama. READY diterbitkan dalam transaksi setelah pemeriksaan status induk/file; checksum intent memulihkan PATCH sukses yang acknowledgement DB-nya gagal.
+
+Finalisasi ReadCommitted memakai urutan proyek FOR SHARE → area FOR UPDATE → sesi → file terurut. Attachment, insert laporan, dan COMMITTED atomik; update status/timestamp dan jumlah row harus cocok. Retry maksimal tiga percobaan dengan jitter hanya untuk transaksi aborted P2034/40001/40P01; tidak memasukkan I/O Drive. Transaksi dibatasi maxWait 2 detik/timeout 10 detik. Tidak memakai session-level advisory lock. Trigger assignment membuat writer lain ikut mengunci area; trigger file mencegah attachment berstatus selain READY/terpakai dan perubahan status file terikat menjadi non-READY.
+
+Pembatalan mengklaim state sebelum cleaner berjalan. Cleaner mengambil lease file yang sama dengan completion, lock dan periksa ulang semua referensi, klaim DELETE_PENDING, lalu hapus berdasarkan ID/URI registry. Kegagalan tetap pending. Lease database memakai waktu DB/token dan dapat pulih sesudah expiry tanpa koneksi sesi tetap.
+
+PDF mengotorisasi dan membaca sumber sebelum cache. Key sumber+versi template, registry privat tujuh hari, deadline 60 detik sesudah source query, dua pekerjaan foto global dan satu decoder/renderer per instance. Resource worker JS heap bukan batas absolut alokasi native. Cleanup Owner terpisah, cooldown 15 menit, budget I/O 20 detik, batch maksimal lima upload dan dua PDF; tanpa kunjungan Owner atau cancel, pekerjaan dapat tertunda. Detail kapasitas lengkap ada pada [implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).
+
+Tes PostgreSQL lokal membuktikan kuota paralel, scope lock, submit/cancel dan integritas file lintas modul; bukan bukti E2E Drive, Supabase pooler staging atau performa produksi. Tidak ada deployment operasional oleh agen.

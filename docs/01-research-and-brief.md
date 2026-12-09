@@ -48,3 +48,15 @@ Contoh perjalanan kerja: Owner membuat proyek dan area, menugaskan SPV dan SM, k
 3. Spesifikasi lama pernah menyebut revisi expense. Percakapan ini hanya memastikan pembatalan **revisi laporan**. Karena alur expense aktif tidak memiliki endpoint revisi, kebutuhan revisi expense perlu keputusan tersendiri bila ingin kembali dibahas.
 
 Keputusan yang belum ada tidak boleh disulap menjadi aturan hanya untuk menutup checklist. Perubahan berikutnya perlu dicatat bersama alasan, dampak FE/BE, dan kriteria penerimaan.
+
+## Keputusan unggah/laporan disetujui 9 Desember 2026
+
+- Laporan foto harian yang dibahas milik SPV; laporan SM dan upload Drawing/Comms memiliki purpose dan aturan tersendiri.
+- SPV maksimal 15 foto baru JPG/JPEG/PNG/HEIC/HEIF. Validasi isi dan konversi dilakukan sebelum READY melalui completion yang sudah ada. WebP historis tetap didukung saat ekspor.
+- Laporan SUBMITTED tidak direvisi/dibatalkan. Pembatalan hanya pada foto/upload/form sebelum tersimpan. Dua konfirmasi existing dipertahankan.
+- Isian sementara dan cache privat dibersihkan saat logout/ganti akun; draft lokal bukan penyimpanan permanen lintas akun.
+- Transaksi singkat dengan row lock, constraint dan conditional update menggantikan Serializable pada finalisasi setelah tes konkurensi lokal. Tidak menggunakan advisory lock level sesi; retry transaksi yang dibatalkan tetap terbatas.
+- PDF tetap di backend, dengan cache privat, worker dan batas sumber/waktu. Optimasi query meliputi baris, rentang, agregasi dan paginasi DB.
+- Cleanup sementara tanpa cron baru: POST terpisah setelah Dashboard Owner tampil, cooldown/batch/lease dan pemeriksaan referensi. Role Developer/layar maintenance hanya catatan diskusi tim, belum menjadi fitur.
+
+Rincian keputusan D-01–D-11 ada pada [rancangan](RANCANGAN-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md). [Catatan implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md) menyatakan batas aktual dan hasil pengujian; pengujian manual masih belum dilakukan.

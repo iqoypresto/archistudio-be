@@ -67,3 +67,13 @@ Contoh label: weekly untuk Sabtu 5 Desember yang dikirim Senin 7 Desember tetap 
 ## Batas desain dan verifikasi visual
 
 Dokumen ini mendeskripsikan route/alur yang ada di source. Ukuran target sentuh, kontras, safe area, responsivitas nyata, pembaca layar dan perilaku offline perlu diperiksa pada browser/perangkat. Hasil test Node dan build halaman tidak mengukur kualitas visual. Perubahan visual baru sebaiknya dicatat dengan screenshot, route, viewport dan hasil uji manual.
+
+## Penyesuaian unggah dan sesi privat — 9 Desember 2026
+
+Form SPV mempertahankan summary langkah 3 dan satu modal kirim. Tidak menambah revisi/approval/konfirmasi lain. Pilihan baru maksimal 15 foto JPG/JPEG/PNG/HEIC/HEIF; input accept eksplisit. JPEG/PNG memakai kompresor browser existing, HEIC dikirim untuk konversi BE dan dapat menampilkan placeholder sebelum tersedia JPEG. HEIC sumber >5 MiB ditolak awal. Dua worker upload membatasi request; completion menunggu validasi/normalisasi sebelum foto dianggap siap.
+
+Draft sessionStorage memakai userId+area+tanggal serta payload userId. Key lama tidak dipulihkan lintas akun. Logout/auth terminal/pergantian user memusatkan penghapusan draft/cache/URL lokal dan abort upload; generation guard mengabaikan hasil async sesi lama. Event storage menyiarkan logout ke tab lain. Menghapus access/refresh cookie saja tidak cukup untuk membersihkan state formulir privat.
+
+Dashboard Owner menjalankan `useOwnerMaintenance` sesudah data utama siap, pada requestAnimationFrame terpisah. Request POST memakai CSRF; error diabaikan untuk menjaga dashboard. Admin tidak memicu maintenance. Tidak dibuat halaman/role Developer; gagasan itu hanya catatan tim.
+
+Ekspor PDF tetap backend: gambar preview browser tidak menjadi sumber langsung PDF. FE menunggu Blob (timeout 75 detik), memperlihatkan error ekspor ketika sumber gagal dan memberi pengguna kesempatan memperkecil rentang atau mencoba kembali. Cache PDF sumber sama berada privat di backend. Skenario browser masih **belum dijalankan**, lihat [UM-01–UM-15](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).

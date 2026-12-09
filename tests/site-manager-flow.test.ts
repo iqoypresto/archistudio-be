@@ -1,3 +1,7 @@
+vi.mock("../src/shared/uploads/upload-init.service.js", () => ({ initializeDriveSession: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../src/shared/uploads/upload-reservation.repository.js", () => ({
+  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true) },
+}));
 import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, ReportStatus, Role } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -98,8 +102,8 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
     vi.spyOn(driveUploadAdapter, "createDriveUploadSession").mockResolvedValue("https://www.googleapis.com/upload/drive/v3/files?upload_id=session-1");
     vi.spyOn(driveSessionCrypto, "encryptDriveSessionUri").mockReturnValue("enc:session-1");
     vi.spyOn(UploadSessionRepository, "create").mockResolvedValue({
-      storedFile: { id: "sf-comms-1" },
-      uploadSession: { id: "us-comms-1" },
+      storedFile: { id: "sf-comms-1", fileName: "comms.pdf" },
+      uploadSession: { id: "us-comms-1", expiresAt: new Date(Date.now() + 86400000), sessionUriCiphertext: null },
     } as never);
 
     const [ownerRes, adminRes, smRes, supRes] = await Promise.all([

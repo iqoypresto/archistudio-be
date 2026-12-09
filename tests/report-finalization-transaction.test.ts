@@ -25,6 +25,7 @@ const input = {
 
 function transactionFixture() {
   return {
+    $queryRaw: vi.fn().mockResolvedValue([{ date: record.reportDate.toISOString().slice(0, 10), projectId: "project", id: "area" }]),
     area: { findFirst: vi.fn().mockResolvedValue({ ...record.area, reports: [] }) },
     reportUploadSession: {
       findUniqueOrThrow: vi.fn().mockResolvedValue({
@@ -32,10 +33,10 @@ function transactionFixture() {
         supervisorId: record.supervisorId, reportDate: record.reportDate,
         photos: record.photos.map((photo) => ({ ...photo, status: "PENDING" })),
       }),
-      update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     dailyReport: { create: vi.fn().mockResolvedValue({ id: record.id }) },
-    reportUploadSessionPhoto: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    reportUploadSessionPhoto: { findMany: vi.fn().mockResolvedValue([{ sessionId }]), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
 }
 
@@ -51,11 +52,11 @@ describe("Report finalization transaction", () => {
       );
       expect(prisma.dailyReport.findUniqueOrThrow).not.toHaveBeenCalled();
       expect(tx.reportUploadSessionPhoto.updateMany).toHaveBeenCalledWith({
-        where: { sessionId, storedFileId: { in: [input.report.photos[0]!.storedFileId] } },
+        where: { sessionId, storedFileId: { in: [input.report.photos[0]!.storedFileId] }, status: "PENDING" },
         data: { status: "ATTACHED" },
       });
-      expect(tx.reportUploadSession.update).toHaveBeenCalledWith({
-        where: { id: sessionId }, data: { status: "COMMITTED" },
+      expect(tx.reportUploadSession.updateMany).toHaveBeenCalledWith({
+        where: { id: sessionId, status: "FINALIZING", updatedAt: leaseAt }, data: { status: "COMMITTED" },
       });
       committed = true;
       return result;
@@ -68,7 +69,7 @@ describe("Report finalization transaction", () => {
     expect(tx.dailyReport.create.mock.calls[0]?.[0]).toMatchObject({ select: { id: true } });
     expect(tx.dailyReport.create.mock.calls[0]?.[0]).not.toHaveProperty("include");
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: "Serializable", maxWait: 5_000, timeout: 30_000,
+      isolationLevel: "ReadCommitted", maxWait: 2_000, timeout: 10_000,
     });
   });
 
@@ -79,7 +80,7 @@ describe("Report finalization transaction", () => {
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
       (callback as (tx: Prisma.TransactionClient) => Promise<unknown>)(tx as unknown as Prisma.TransactionClient));
     await expect(ReportUploadSessionRepository.finalizeAndCreateReport(input)).rejects.toThrow(failure);
-    expect(tx.reportUploadSession.update).not.toHaveBeenCalled();
+    expect(tx.reportUploadSession.updateMany).not.toHaveBeenCalled();
     expect(prisma.dailyReport.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 
