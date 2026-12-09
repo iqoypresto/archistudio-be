@@ -113,6 +113,7 @@ export class FileService {
     if (file.siteManagerReportPhoto) {
       return FileService.assertSiteManagerReportRead(file.siteManagerReportPhoto.report, user);
     }
+    if (file.expensePhoto) return FileService.assertExpenseRead(file.expensePhoto.expense, user);
     if (file.expenseProof) {
       return FileService.assertExpenseRead(file.expenseProof, user);
     }

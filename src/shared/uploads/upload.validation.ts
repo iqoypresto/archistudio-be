@@ -1,5 +1,6 @@
 import { ProjectDocumentType } from "@prisma/client";
 import { z } from "zod";
+import { expenseDateSchema } from "../finance/expense-date.validation.js";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const fileSchema = z.object({
@@ -20,7 +21,7 @@ export class UploadValidation {
     }),
     fieldAttachmentSession: z.discriminatedUnion("purpose", [
       z.object({ purpose: z.literal("site-manager-report-photo"), areaId: z.string().uuid(), reportId: z.string().uuid(), file: fileSchema }),
-      z.object({ purpose: z.literal("expense-proof"), areaId: z.string().uuid(), projectId: z.string().uuid(), expenseId: z.string().uuid(), expenseDate: z.iso.date(), file: fileSchema }),
+      z.object({ purpose: z.literal("expense-proof"), areaId: z.string().uuid(), projectId: z.string().uuid(), expenseId: z.string().uuid(), expenseDate: expenseDateSchema, file: fileSchema }),
     ]),
     officeSession: z.discriminatedUnion("purpose", [
       z.object({ purpose: z.literal("report-photo"), reportId: z.string().uuid(), file: fileSchema }),

@@ -142,3 +142,25 @@ Selama cooldown/lease global 15 menit, respons dapat `skipped:true`. Angka files
 | `PDF_PHOTO_UNAVAILABLE` | Foto/render belum dapat diproses; ekspor tidak dinyatakan lengkap. |
 
 PDF tetap biner `application/pdf`; otorisasi/query sumber mendahului cache privat tujuh hari. Maksimal 128 sumber, 5 MiB per sumber, hasil 25 MiB; budget 60 detik sesudah query sumber, timeout FE 75 detik. Cache hit mengunduh PDF jadi, bukan menjalankan ulang renderer. Format/kuota modul SM/Drawing/Comms tidak disamakan dengan foto SPV. Lihat [batas aktual](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).
+
+## Delta SPV — 9 Desember 2026
+
+Semua path berikut di bawah `/api/v1/fields/supervisor`, autentikasi/role SPV tetap wajib.
+
+| Endpoint | Kontrak aktif |
+| --- | --- |
+| GET `/home` | Mengganti `weeklySummary` dengan `assignmentSummary: {onTime:number,late:number,missing:number}`. Seluruh penugasan area/project aktif, sampai hari ini WIB; hari libur/tanggal mendatang dikecualikan. `reportTasks` tetap tersedia. |
+| GET `/expenses/context` | `{active:null atau {project:{id,code,name},area:{id,code,name},startsOn,endsOn},history:[{project,area}]}`. History hanya pasangan yang punya expense milik actor; active tidak diulang di history. Ganda -> 409 CONFLICT. |
+| GET `/expenses` | Filter existing `projectId`, `areaId`, `dateFrom`, `dateTo`, `page`, `pageSize`; pemilik SPV selalu sesi. FE mengirim Senin–Minggu yang sama dengan summary. |
+| GET `/expenses/weekly-summary` | `projectId` dan `weekStart` wajib; `areaId` opsional ditambahkan. Pemilik SPV dari sesi, agregasi sebelum respons. |
+| POST `/expenses` | `expenseId`, category, expenseDate, amount, description, proofStoredFileId. `projectId`/`areaId` kini opsional sebagai assertion kompatibilitas; server menentukan konteks aktif dan menolak mismatch. |
+
+Upload `expense-proof` tetap memakai areaId/projectId/expenseId/expenseDate agar metadata file terikat target. BE memeriksa konteks aktif dengan resolver yang sama. Create memeriksa kembali scope dalam transaksi, file READY/purpose/target/uploader, dan ID payload identik untuk retry. Tanggal sebelum assignment aktif ditolak 403 AREA_SCOPE_FORBIDDEN; tanggal mendatang memakai REPORT_DATE_IN_FUTURE; assignment ganda/payload ID berbeda isi -> 409 CONFLICT. Detail/file privat tetap melalui guard pemilik/role. Endpoint Office/SM dan format ekspor CSV tidak diganti. FE dan BE harus dirilis sebagai pasangan karena perubahan respons Home.
+
+## Validasi tanggal pengeluaran SPV
+
+Create expense dan sesi unggah `expense-proof` menolak tanggal mendatang dengan HTTP 422 VALIDATION_ERROR, berdasarkan tanggal kalender Asia/Jakarta pada setiap request. Service dan guard transaksi tetap memeriksa REPORT_DATE_IN_FUTURE. Tanggal sebelumnya tetap mengikuti batas penugasan. Lihat [REVISI-MODAL-DAN-TANGGAL-SPV-2026-12-09.md](REVISI-MODAL-DAN-TANGGAL-SPV-2026-12-09.md).
+
+## Bukti pengeluaran 1–10
+
+Create expense menerima `proofStoredFileIds` opsional berisi 1–10 UUID unik dan terurut. `proofStoredFileId` tetap wajib sebagai bukti utama dan harus sama dengan ID pertama. Payload lama tanpa array tetap berarti satu bukti. Semua file wajib READY dengan pemilik, target expense dan area yang sesuai. Respons memuat `proofPhotos: [{ storedFileId, sortOrder, contentPath }]`; field bukti utama lama tetap tersedia. Retry expense ID/payload identik idempotent; perubahan daftar/order dengan ID sama menghasilkan CONFLICT. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).

@@ -109,3 +109,7 @@ Kriteria berikut melengkapi US-07..09, US-15/16, US-28..31 dan kebutuhan integri
 | UL-07 | Maintenance Owner terpisah dari dashboard, hanya menghapus kandidat registry yang telah diperiksa ulang | POST ber-CSRF, cooldown 15 menit, batch lima upload/dua PDF, budget I/O 20 detik; tanpa cron baru, waktu cleanup tidak dijamin tanpa pemicu. |
 
 Seluruh hasil browser/Drive dan aktivasi environment masih terbuka dalam [rencana uji manual](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).
+
+## Perbaikan SPV disetujui 9 Desember 2026
+
+US-28 dan US-34/35 diperinci pada [rancangan SPV](RANCANGAN-PERBAIKAN-SPV-2026-12-09.md). Home menampilkan Tepat Waktu/Terlambat/Belum Dikirim selama penugasan pada area/project aktif; hitungan seluruhnya BE, termasuk kewajiban hari ini dan minggu sebelumnya. Pengeluaran baru hanya untuk assignment aktif dan tanggal yang tercakup; riwayat milik sendiri tetap tersedia per project/area/minggu. Caption foto menggunakan modal; filter daftar laporan dihapus, filter Riwayat tetap. Uji manual SM ditangani pengguna.

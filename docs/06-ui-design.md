@@ -77,3 +77,24 @@ Draft sessionStorage memakai userId+area+tanggal serta payload userId. Key lama 
 Dashboard Owner menjalankan `useOwnerMaintenance` sesudah data utama siap, pada requestAnimationFrame terpisah. Request POST memakai CSRF; error diabaikan untuk menjaga dashboard. Admin tidak memicu maintenance. Tidak dibuat halaman/role Developer; gagasan itu hanya catatan tim.
 
 Ekspor PDF tetap backend: gambar preview browser tidak menjadi sumber langsung PDF. FE menunggu Blob (timeout 75 detik), memperlihatkan error ekspor ketika sumber gagal dan memberi pengguna kesempatan memperkecil rentang atau mencoba kembali. Cache PDF sumber sama berada privat di backend. Skenario browser masih **belum dijalankan**, lihat [UM-01–UM-15](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).
+
+## Delta layar SPV — 9 Desember 2026
+
+- Home: Ringkasan Laporan selama penugasan aktif; label Tepat Waktu/Terlambat/Belum Dikirim, angka dari BE.
+- Reports list: tanpa filter, refresh/pagination tetap. Riwayat mempertahankan filter dan memakai AsyncStateView.
+- Reports new: status selebar thumbnail, caption pada PhotoCaptionDialog (foto utuh, textarea, simpan/batal). Viewer SPV juga dipakai bukti keuangan dan gambar project.
+- Detail riwayat: tombol kembali konten dihapus; header back tetap.
+- Finance: SupervisorPageLayout; chart/total tengah, rincian kiri, kartu kategori, info dan bukti bertema SPV. Area/minggu/page berada dalam URL.
+- Route baru `/fields/supervisor/finance/new`: form satu halaman, project/area readonly, kategori/tanggal/nominal/keterangan/bukti; sukses kembali ke minggu transaksi. Tanpa stepper.
+- AsyncStateView memakai skeleton per konten, termasuk finance/form/project/detail/files/history. Auth bootstrap tidak membuat skeleton navigasi bawah; shell mempertahankan navigasi saat loading data.
+- Token portal pada `supervisor-ui.css`; Dialog/Select/Sheet SPV memakai tema tersebut. RadioGroup/Progress menggunakan Base UI dalam direktori shadcn existing.
+
+Lihat [uji manual](UJI-MANUAL-SPV-2026-12-09.md); pemeriksaan visual/browser dan SM 15 foto belum dijalankan agen.
+
+## Perapian lanjutan SPV
+
+Home tanpa catatan penjelas dan ikon metrik. Foto tanpa placeholder caption kosong; caption ada maksimal dua baris. Finance memakai kartu project/area, tanpa judul/info tambahan. Form baru memiliki padding ekstra, input rupiah dengan separator tampilan, picker foto yang jelas, serta modal konfirmasi dan animasi uploading/saving/success/failed. Nilai uang tetap digit integer pada RHF/API. Success hanya setelah save BE; navigasi manual melalui Lihat Riwayat Pengeluaran. Reduced motion aktif.
+
+## SPV — tanggal dan navigasi form
+
+Tiga picker memakai SupervisorDatePicker DD/MM/YYYY (API ISO). Back menutup overlay atau meminta konfirmasi meninggalkan form berisi data. Bukti pengeluaran 1–10 dengan status per foto. Input file hidden tidak mengambil lebar halaman. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).

@@ -3,7 +3,7 @@ import { ResponseError } from "../../core/errors/response-error.util.js";
 
 /** BR-43: lock supervisor before reading overlap, with consistent area locking by callers. */
 export async function assertSupervisorAvailable(tx: Prisma.TransactionClient, supervisorId: string, start: Date, excludeAreaId?: string) {
-  await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${supervisorId}, 0))`);
+  await tx.$queryRaw(Prisma.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${supervisorId}, 0))`);
   const conflict = await tx.areaAssignment.findFirst({ where: {
     supervisorId, ...(excludeAreaId ? { areaId: { not: excludeAreaId } } : {}),
     OR: [{ endDate: null }, { endDate: { gte: start } }],

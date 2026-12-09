@@ -92,3 +92,11 @@ Pembatalan mengklaim state sebelum cleaner berjalan. Cleaner mengambil lease fil
 PDF mengotorisasi dan membaca sumber sebelum cache. Key sumber+versi template, registry privat tujuh hari, deadline 60 detik sesudah source query, dua pekerjaan foto global dan satu decoder/renderer per instance. Resource worker JS heap bukan batas absolut alokasi native. Cleanup Owner terpisah, cooldown 15 menit, budget I/O 20 detik, batch maksimal lima upload dan dua PDF; tanpa kunjungan Owner atau cancel, pekerjaan dapat tertunda. Detail kapasitas lengkap ada pada [implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).
 
 Tes PostgreSQL lokal membuktikan kuota paralel, scope lock, submit/cancel dan integritas file lintas modul; bukan bukti E2E Drive, Supabase pooler staging atau performa produksi. Tidak ada deployment operasional oleh agen.
+
+## Konteks SPV dan transaksi expense — 9 Desember 2026
+
+Home memakai agregasi SQL kalender assignment aktif; FE membaca `assignmentSummary` tanpa menghitung pending. Expense memiliki endpoint konteks khusus SPV. Service menentukan konteks create dari sesi/assignment; repository memeriksa kembali assignment di transaksi dengan advisory lock supervisor, lock project/area dan file bukti. Payload create identik dengan ID existing menghasilkan record existing; isi berbeda konflik. List/count/summary memakai scope actor. List tidak mengambil riwayat penugasan Site Manager. Portal SPV memiliki tema lokal agar tidak bergantung pada ancestor shell.
+
+## Audit query SPV lanjutan
+
+Prisma Client menjadi default. ProjectReadRepository memakai predicate relasi assignment aktif langsung tanpa SELECT ID pendahulu. UploadImageResult findUnique/upsert, RuntimeLease release deleteMany, dan cleanup RateLimitBucket deleteMany menggantikan SQL sederhana. Kalender laporan, row/advisory locks, atomic counter dan conditional lease claim tetap hybrid SQL berparameter. [Pemetaan E2E dan alasan per query](AUDIT-QUERY-SPV-2026-12-09.md). Tidak ada perubahan schema/dependency.

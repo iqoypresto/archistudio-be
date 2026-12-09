@@ -302,6 +302,7 @@ model Expense {
   @@index([areaId, expenseDate, category])
   @@index([projectId, expenseDate])
   @@map("expenses")
+  proofs ExpenseProof[]
 }
 
 model DailyReport {
@@ -398,6 +399,7 @@ model StoredFile {
   projectDocument         ProjectDocument?
   commsEntry              CommsEntry?
   siteManagerReportPhoto  SiteManagerReportPhoto?
+  expensePhoto            ExpenseProof?
   expenseProof            Expense?
   agentPayment            AgentPayment?
 
@@ -647,4 +649,15 @@ model PdfArtifact {
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
   @@index([expiresAt], map: "pdf_artifacts_expiry_idx")
   @@map("pdf_artifacts")
+}
+
+model ExpenseProof {
+  id String @id @default(uuid())
+  expenseId String @map("expense_id")
+  storedFileId String @unique @map("stored_file_id")
+  sortOrder Int @map("sort_order")
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  file StoredFile @relation(fields: [storedFileId], references: [id])
+  @@unique([expenseId, sortOrder])
+  @@map("expense_proofs")
 }

@@ -21,7 +21,7 @@ export class UploadCleanerRepository {
         { reportUploadSessionPhoto: { is: { status: "PENDING", session: { is: { expiresAt: { lte: now } } } } } },
       ],
       reportPhoto: null, siteManagerReportPhoto: null, drawing: null, projectDocument: null,
-      commsEntry: null, paymentRecord: null, expenseProof: null, agentPayment: null,
+      commsEntry: null, paymentRecord: null, expensePhoto: null, expenseProof: null, agentPayment: null,
     }, select: { id: true }, take: limit, orderBy: { updatedAt: "asc" } });
   }
 

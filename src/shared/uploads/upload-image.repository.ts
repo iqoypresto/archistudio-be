@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { lockUploadFiles } from "./upload-lock.repository.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
@@ -7,16 +6,14 @@ export interface ImageResult { sizeBytes: number; mimeType: string; fileName: st
 
 export class UploadImageRepository {
   static async find(id: string): Promise<ImageResult | null> {
-    const rows = await prisma.$queryRaw<ImageResult[]>(Prisma.sql`SELECT size_bytes AS "sizeBytes",
-      mime_type AS "mimeType", file_name AS "fileName", content_md5 AS "contentMd5" FROM upload_image_results WHERE stored_file_id = ${id}`);
-    return rows[0] ?? null;
+    return prisma.uploadImageResult.findUnique({ where: { storedFileId: id },
+      select: { sizeBytes: true, mimeType: true, fileName: true, contentMd5: true } });
   }
 
   static async record(id: string, result: ImageResult) {
-    await prisma.$executeRaw(Prisma.sql`INSERT INTO upload_image_results
-      (stored_file_id, size_bytes, mime_type, file_name, content_md5) VALUES (${id}, ${result.sizeBytes}, ${result.mimeType}, ${result.fileName}, ${result.contentMd5})
-      ON CONFLICT (stored_file_id) DO UPDATE SET size_bytes = EXCLUDED.size_bytes,
-      mime_type = EXCLUDED.mime_type, file_name = EXCLUDED.file_name, content_md5 = EXCLUDED.content_md5`);
+    await prisma.uploadImageResult.upsert({ where: { storedFileId: id },
+      create: { storedFileId: id, ...result }, update: result,
+      select: { storedFileId: true } });
   }
 
   static ready(id: string, result: ImageResult) {

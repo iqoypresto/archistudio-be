@@ -19,9 +19,7 @@ function hashBucketKey(scope: string, subject: string): string {
 async function cleanExpiredBuckets(now: Date): Promise<void> {
   if (now.getTime() - lastCleanupAt < 60_000) return;
   lastCleanupAt = now.getTime();
-  await prisma.$executeRaw(Prisma.sql`
-    DELETE FROM "rate_limit_buckets" WHERE "expires_at" <= ${now}
-  `);
+  await prisma.rateLimitBucket.deleteMany({ where: { expiresAt: { lte: now } } });
 }
 
 /** Atomically increments a shared PostgreSQL fixed-window counter. */

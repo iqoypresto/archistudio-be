@@ -7,6 +7,7 @@ export const DOMAIN_REFERENCE_SELECT = Prisma.validator<Prisma.StoredFileSelect>
   projectDocument: { select: { id: true } },
   commsEntry: { select: { id: true } },
   siteManagerReportPhoto: { select: { id: true } },
+  expensePhoto: { select: { id: true } },
   expenseProof: { select: { id: true } },
   agentPayment: { select: { id: true } },
 });
@@ -34,7 +35,7 @@ export function buildExpiredStoredFileWhere(now: Date): Prisma.StoredFileWhereIn
     projectDocument: null,
     commsEntry: null,
     siteManagerReportPhoto: null,
-    expenseProof: null,
+    expensePhoto: null, expenseProof: null,
     agentPayment: null,
   };
 }
@@ -49,7 +50,7 @@ export function hasAnyDomainReference(
     file?.projectDocument ||
     file?.commsEntry ||
     file?.siteManagerReportPhoto ||
-    file?.expenseProof ||
+    file?.expensePhoto || file?.expenseProof ||
     file?.agentPayment,
   );
 }

@@ -100,7 +100,7 @@ Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googl
 
 ## 🧪 Pengujian Otomatis
 
-Verifikasi terakhir: **38 file, 164 tes** (9 Desember 2026). Cakupan meliputi autentikasi cookie/CSRF, pencabutan sesi, aturan WIB, urutan laporan tertua, weekly susulan, otorisasi area, transaksi, upload dan ekspor PDF.
+Verifikasi terakhir: **46 file, 199 tes** (9 Desember 2026). Cakupan meliputi autentikasi cookie/CSRF, pencabutan sesi, aturan WIB, urutan laporan tertua, weekly susulan, otorisasi area, transaksi, upload dan ekspor PDF.
 
 - `cookie-security.test.ts`: Cookie-only auth, Origin/CSRF, role terbaru dan sesi yang dicabut.
 - `architecture-business-rules.test.ts`: Batas waktu milidetik, urutan tanggal, weekly susulan dan riwayat SM.
@@ -118,3 +118,7 @@ SPV maksimal **15 foto** JPG/JPEG/PNG/HEIC/HEIF; isi didekode sebelum READY dan 
 Untuk checkout baru: `npm ci`, periksa target serta **seluruh** migrasi pending (`npm exec prisma migrate status`), tinjau backup/gate UTC, lalu `npm run prisma:generate` dan `npm run prisma:migrate` pada target yang disepakati. Migrasi `202612090001_upload_integrity` harus terpasang sebelum kode baru dijalankan. Jangan seed/reset untuk pembaruan ini. Deploy host harus mendukung worker_threads dan binary sharp sesuai platform.
 
 BE/FE typecheck, lint, build dan tes lulus; race PostgreSQL lokal juga lulus. **Manual browser/Drive staging belum dijalankan** dan status migrasi operasional belum diverifikasi. Baca [indeks tim](docs/README.md), [implementasi lengkap](docs/IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md), [cleanup](docs/report-upload-cleanup.md) dan [checklist uji](docs/UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).
+
+## Paket SPV — 9 Desember 2026
+
+Baca [catatan rilis tim](docs/CATATAN-RILIS-SPV-2026-12-09.md) untuk Home, laporan/riwayat, keuangan, tiga picker DD/MM/YYYY, perlindungan Back, batas 10 bukti, hasil pengujian dan urutan deployment pasangan FE–BE. Migrasi/backfill database terhubung sudah terverifikasi; lingkungan lain tetap harus menjalankan migrasi yang diperlukan. Uji manual akun/perangkat nyata dicatat terpisah.

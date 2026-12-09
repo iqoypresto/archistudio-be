@@ -13,6 +13,6 @@ export class RuntimeLeaseRepository {
   }
 
   static async release(key: string, token: string) {
-    await prisma.$executeRaw(Prisma.sql`DELETE FROM runtime_leases WHERE key = ${key} AND token = ${token}`);
+    await prisma.runtimeLease.deleteMany({ where: { key, token } });
   }
 }

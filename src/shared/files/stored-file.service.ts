@@ -26,7 +26,7 @@ export class StoredFileService {
     return Boolean(
       file?.reportPhoto || file?.paymentRecord || file?.drawing ||
       file?.projectDocument || file?.commsEntry ||
-      file?.siteManagerReportPhoto || file?.expenseProof || file?.agentPayment,
+      file?.siteManagerReportPhoto || file?.expensePhoto || file?.expenseProof || file?.agentPayment,
     );
   }
 }

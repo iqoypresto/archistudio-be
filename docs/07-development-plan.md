@@ -1,6 +1,6 @@
 # 07 — Status pekerjaan, gate dan tindak lanjut
 
-Status source: perbaikan unggah/laporan pada branch `fix/upload-report-hardening` di kedua repo, 9 Desember 2026. Implementasi arsitektur dan pembersihan sudah di-merge. Dokumen sinkronisasi ini baru tersedia bagi tim setelah commit masing-masing repo di-push. Hindari menganggap status dokumen lama “rencana” sebagai pekerjaan yang belum dimulai atau seluruh AC lama sebagai sudah selesai.
+Baseline audit sebelum paket SPV terbaru: perbaikan unggah/laporan pada branch `fix/upload-report-hardening` di kedua repo, 9 Desember 2026. Implementasi arsitektur dan pembersihan sudah di-merge. Dokumen sinkronisasi ini baru tersedia bagi tim setelah commit masing-masing repo di-push. Hindari menganggap status dokumen lama “rencana” sebagai pekerjaan yang belum dimulai atau seluruh AC lama sebagai sudah selesai.
 
 | Area | Status | Langkah berikutnya |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Status source: perbaikan unggah/laporan pada branch `fix/upload-report-hardening
 3. Uji HTTP/browser dengan origin HTTPS, akun tiap role, sesi, CSRF, upload, file privat, serta data historis. Jalankan DB staging sebelum migrasi production.
 4. Update kedua `docs/` pada commit masing-masing repo. Periksa `git status` agar dokumen yang sebelumnya untracked benar-benar dilacak; push hanya setelah commit.
 
-Tes terbaru: BE 164/164 (38 file) dan FE 78/78 (20 suite) lulus; typecheck/lint/build kedua aplikasi dan typecheck scripts BE lulus. Tes konkurensi PostgreSQL lokal juga lulus, tetapi Google Drive/staging/browser production belum diuji.
+Tes baseline audit: BE 164/164 (38 file) dan FE 78/78 (20 suite) lulus; typecheck/lint/build kedua aplikasi dan typecheck scripts BE lulus. Tes konkurensi PostgreSQL lokal juga lulus, tetapi Google Drive/staging/browser production belum diuji.
 
 ## Arti tiga tingkat verifikasi
 
@@ -70,9 +70,17 @@ Jalankan dengan data uji terisolasi. Simpan waktu WIB, role, area, request/respo
 | Sembilan kelompok perbaikan | Kode BE/FE selesai: pembatalan aman, format+normalisasi sebelum READY, 15 foto atomik, logout privat, lock/retry, PDF cache/worker, query SQL, maintenance Owner. Rincian di [implementasi](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md). |
 | Pengujian otomatis | 164 BE + 78 FE, typecheck/lint/build lulus. PostgreSQL lokal: 16 reservasi → 15 sukses/1 ditolak, submit/cancel dan cross-module attachment/delete aman, perubahan scope menunggu lock, query kewajiban diuji dengan 999 histori. Database uji dihentikan/dihapus. |
 | Git | Perubahan dibawa ke branch `fix/upload-report-hardening` masing-masing repo. Tidak merge otomatis ke develop; BE/FE harus direview sebagai pasangan. |
-| Migrasi upload | SQL `202612090001_upload_integrity` tersedia. Agen tidak menerapkan migrasi operasional; pengguna perlu mencatat hasil/status aktual. `migrate deploy` mencakup semua migrasi pending termasuk UTC lama, sehingga tinjau keseluruhannya. |
+| Migrasi upload/bukti | Database terhubung telah diverifikasi tanpa migrasi pending, termasuk integritas upload dan `20261209150000_expense_multiple_proofs`. Backfill bukti lama lengkap. Pada lingkungan lain, tinjau seluruh migrasi pending sebelum deployment. |
 | Uji manual | Pengguna memilih menguji nanti; semua UM-01–UM-15 pada [rencana uji](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md) masih belum dijalankan. Ini gate rilis, bukan gate penyimpanan commit. |
 | Operasional | Smoke test Supabase pooler, binary worker/sharp host, cache cold/hit, Drive dan backlog cleanup belum diukur di staging. Tidak membuat cron baru; role Developer belum dibuat. |
 | Dependency | Empat advisory HIGH pada rantai tooling Prisma sudah ada sebelum dependency gambar baru; evaluasi upgrade terpisah tanpa audit fix mayor otomatis. |
 
 Lanjutkan pekerjaan dari checklist ini; jangan memakai checkpoint 5/8 Desember untuk menyimpulkan fitur perbaikan masih belum dibuat atau telah diuji production. Tidak ada janji waktu cleanup tanpa pemicu Owner/cancel.
+
+## Paket SPV — 9 Desember 2026 (persetujuan terbaru)
+
+Eksekusi solo E2E pada working tree develop. [Rancangan disetujui](RANCANGAN-PERBAIKAN-SPV-2026-12-09.md), hasil teknis pada [catatan implementasi](IMPLEMENTASI-PERBAIKAN-SPV-2026-12-09.md), dan [uji manual](UJI-MANUAL-SPV-2026-12-09.md). Perbaikan Home, modal foto, viewer/portal, finance/new, scope dan async states telah diimplementasikan. Tidak ada commit/push/deploy atau migrasi baru oleh agen. Pengguna akan menjalankan uji manual SPV/SM sendiri; jangan menandai gate browser/Drive sebagai lulus berdasarkan unit test.
+
+## Lanjutan SPV
+
+Implementasi tanggal/back/viewport dan batch bukti selesai di kode. Migrasi expense_proofs dan backfill database terhubung telah diverifikasi lewat SELECT: 10/10 catatan memiliki bukti utama, tanpa migrasi pending. Pengujian transaksi baru/perangkat nyata masih mengikuti checklist manual. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).

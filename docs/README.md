@@ -1,6 +1,6 @@
 # Dokumentasi kerja tim — ArchiStudio
 
-Status source 9 Desember 2026: perbaikan unggah/laporan berada di branch `fix/upload-report-hardening` pada BE dan FE, di atas baseline dokumentasi yang telah digabung ke develop. Kedua repo berdiri sendiri; kontrak `00–07` dan dokumen perbaikan disalin identik agar seluruh tim memperoleh keputusan yang sama. Belum merge/deploy; uji manual ditunda dan status migrasi operasional belum diverifikasi.
+Status terbaru 9 Desember 2026: paket perbaikan SPV telah diimplementasikan pada working tree `develop` BE dan FE, tanpa commit/push/deploy oleh agen. Kedua repo menyimpan kontrak, rancangan, hasil verifikasi, dan panduan manual di docs masing-masing. Uji manual SPV/SM akan dijalankan pengguna; hasil otomatis dan DB baca saja dipisahkan dari hasil browser.
 
 | Dokumen aktif | Kegunaan |
 | --- | --- |
@@ -31,3 +31,17 @@ Sumber kebenaran saat konflik: keputusan produk terbaru pengguna → source dan 
 | [Runbook cleanup](report-upload-cleanup.md) | POST Owner, cooldown/batch/lease, perlindungan referensi dan konsekuensi tanpa cron. |
 
 Audit 8 Desember dan catatan implementasi arsitektur sebelumnya adalah snapshot historis. Untuk unggah/laporan, keputusan 9 Desember dan kontrak `00–07` yang diperbarui menggantikan kuota 10/cleanup terjadwal pada dokumen lama. Role Developer tetap hanya catatan diskusi tim.
+
+## Paket SPV terbaru — 9 Desember 2026
+
+Paket perubahan SPV pada branch `develop` mengikuti persetujuan terbaru. Baca [rancangan](RANCANGAN-PERBAIKAN-SPV-2026-12-09.md), [hasil implementasi/verifikasi](IMPLEMENTASI-PERBAIKAN-SPV-2026-12-09.md), dan [uji manual pengguna](UJI-MANUAL-SPV-2026-12-09.md). Bagian historis di atas mencatat branch/status pada saat ditulis.
+
+Audit lanjutan: [Query SPV E2E dan keputusan Prisma/hybrid](AUDIT-QUERY-SPV-2026-12-09.md).
+
+Revisi terbaru: [Persiapan bukti pengeluaran, modal dan redirect SPV](REVISI-BUKTI-PENGELUARAN-SPV-2026-12-09.md).
+
+Revisi lanjutan: [Modal responsif dan validasi tanggal pengeluaran](REVISI-MODAL-DAN-TANGGAL-SPV-2026-12-09.md).
+
+Terbaru: [Tanggal DD/MM/YYYY, Back perangkat dan 10 bukti SPV](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md) — migrasi/backfill database terhubung sudah terverifikasi; uji manual tetap terpisah.
+
+Status tim dan langkah deployment: [Catatan rilis SPV 9 Desember 2026](CATATAN-RILIS-SPV-2026-12-09.md).

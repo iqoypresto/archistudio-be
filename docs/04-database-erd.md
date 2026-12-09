@@ -92,3 +92,11 @@ Migrasi `202612090001_upload_integrity` membuat tiga tabel/index tersebut dan fu
 Batas 15 tidak diwakili CHECK jumlah lintas row: reservasi menghitung di bawah row lock sesi, request/finalisasi memvalidasi kembali. SQL trigger/constraint ini berada di luar kemampuan penuh Prisma DSL; jangan mengganti migrate deploy dengan db push atau hanya generate schema dan menganggap integritas sudah terpasang.
 
 Pengujian terisolasi membuat schema dari Prisma pada database anak lokal, menerapkan bagian fungsi/trigger migrasi, lalu menjalankan race nyata. Ini **bukan** uji deploy seluruh riwayat migrasi terhadap salinan data operasional. Sebelum rilis tinjau status seluruh migrasi tertunda, backup, termasuk gate UTC di atas; jalankan generate dan migrate deploy pada target staging yang disepakati. Status DB operasional belum diverifikasi oleh agen.
+
+## Perbaikan SPV — 9 Desember 2026
+
+Tidak ada perubahan schema/migrasi baru untuk paket ini. Query menggunakan tabel dan indeks existing. Ringkasan Home menghitung kalender aktif melalui generate_series; expense tetap menyimpan BIGINT rupiah, FK project/area/pemilik dan proof. Pengecekan assignment diulang di transaksi create. Skrip `check-supervisor-summary-fixtures.ts` menggunakan SELECT/CTE saja dan tidak mengubah schema/data. Gate migrasi lain yang sudah ada tetap terpisah.
+
+## ExpenseProof (migrasi terverifikasi pada database terhubung)
+
+Expense 1:N ExpenseProof; StoredFile 1:0..1 ExpenseProof. Field: id, expenseId (FK cascade), storedFileId (FK unik), sortOrder (0–9), unik (expenseId, sortOrder). Kolom Expense.proofStoredFileId tetap untuk kompatibilitas; migrasi backfill bukti lama ke urutan 0. Seluruh referensi attachment ikut pemeriksaan akses dan cleanup. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).

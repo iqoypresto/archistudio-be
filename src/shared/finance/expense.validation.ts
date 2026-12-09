@@ -1,20 +1,22 @@
 import { ExpenseCategory } from "@prisma/client";
 import { z } from "zod";
+import { expenseDateSchema } from "./expense-date.validation.js";
 
 const dateOnly = z.iso.date();
 const common = z.object({
-  projectId: z.string().uuid(), areaId: z.string().uuid(), category: z.nativeEnum(ExpenseCategory),
-  expenseDate: dateOnly, amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), category: z.nativeEnum(ExpenseCategory),
+  expenseDate: expenseDateSchema, amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   description: z.string().trim().min(1).max(2000), proofStoredFileId: z.string().uuid(),
+  proofStoredFileIds: z.array(z.string().uuid()).min(1).max(10).refine(ids => new Set(ids).size === ids.length, "Bukti foto tidak boleh duplikat.").optional(),
 });
 
 export class ExpenseValidation {
   static readonly PARAMS = { expenseId: z.object({ expenseId: z.string().uuid() }) };
   static readonly QUERY = {
     list: z.object({ projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), dateFrom: dateOnly.optional(), dateTo: dateOnly.optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }),
-    summary: z.object({ projectId: z.string().uuid(), weekStart: dateOnly }),
+    summary: z.object({ projectId: z.string().uuid(), areaId: z.string().uuid().optional(), weekStart: dateOnly }),
   };
   static readonly BODY = {
-    create: common.extend({ expenseId: z.string().uuid() }),
+    create: common.extend({ expenseId: z.string().uuid() }).refine(body => !body.proofStoredFileIds || body.proofStoredFileIds[0] === body.proofStoredFileId, { path: ["proofStoredFileIds"], message: "Bukti utama harus sesuai foto pertama." }),
   };
 }

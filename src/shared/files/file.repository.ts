@@ -26,6 +26,10 @@ export class FileRepository {
           submittedAt: true,
           area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
         } } } },
+        expensePhoto: { select: { expense: { select: {
+          supervisorId: true, expenseDate: true,
+          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+        } } } },
         expenseProof: { select: {
           supervisorId: true, expenseDate: true,
           area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
