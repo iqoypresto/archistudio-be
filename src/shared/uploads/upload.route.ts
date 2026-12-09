@@ -1,3 +1,5 @@
+import { limitUploadConcurrency } from "./upload-concurrency.middleware.js";
+import { OwnerMaintenanceController } from "./owner-maintenance.controller.js";
 import { UploadCleanupController } from "./upload-cleanup.controller.js";
 import { authorizeUploadCleanup } from "./upload-cleanup.middleware.js";
 import { Role } from "@prisma/client";
@@ -11,12 +13,16 @@ uploadRouter.post("/cleanup", authorizeUploadCleanup, UploadCleanupController.cl
 uploadRouter.use(AuthMiddleware.authenticate);
 uploadRouter.use(AuthMiddleware.authorizeRoles(Role.OWNER, Role.ADMIN, Role.SITE_MANAGER, Role.SUPERVISOR));
 
+uploadRouter.post("/maintenance/cleanup", AuthMiddleware.authorizeRoles(Role.OWNER), OwnerMaintenanceController.cleanup);
+
 uploadRouter.post("/sessions", RateLimitMiddleware.uploadSession, UploadController.createSession);
 uploadRouter.get("/sessions/:uploadSessionId", UploadController.getStatus);
 uploadRouter.put(
   "/sessions/:uploadSessionId/chunks",
+  limitUploadConcurrency,
+  RateLimitMiddleware.uploadChunk,
   express.raw({ type: "application/octet-stream", limit: "4mb" }),
   UploadController.uploadChunk,
 );
-uploadRouter.post("/sessions/:uploadSessionId/complete", UploadController.complete);
+uploadRouter.post("/sessions/:uploadSessionId/complete", limitUploadConcurrency, UploadController.complete);
 uploadRouter.delete("/sessions/:uploadSessionId", UploadController.cancel);

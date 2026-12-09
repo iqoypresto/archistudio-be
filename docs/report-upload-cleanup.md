@@ -1,40 +1,33 @@
-# Pembersihan Sesi Foto Laporan
+# Cleanup upload dan cache PDF tanpa cron
 
-## Tujuan
+Diperbarui 9 Desember 2026. Implementasi memerlukan migrasi `202612090001_upload_integrity`.
 
-`ReportUploadSession` mengelola file yang diunggah langsung sebelum laporan dikirim. Session tidak membuat laporan `DRAFT`; hanya laporan SUBMITTED yang dibuat ketika endpoint submit berhasil. Pengguna mengonfirmasi tidak ada catatan draft lama di database.
+## Pemicu browser
 
-## Siklus session
+`POST /api/v1/uploads/maintenance/cleanup` dipanggil terpisah setelah Dashboard Owner menampilkan data utama. Hanya OWNER, dengan cookie autentikasi dan CSRF yang sama dengan mutasi aplikasi lainnya. Tidak ada secret server yang dikirim ke browser. Error maintenance tidak menggagalkan Dashboard.
 
-- FE membuat session saat Supervisor memasuki langkah Foto atau sebelum upload pertama, bukan ketika menekan Kirim.
-- Session dibatasi untuk satu Supervisor, area, dan tanggal laporan. Masa aktif awal 24 jam; masa berlaku diperpanjang saat signed upload URL baru diminta.
-- Setiap storage key dicatat sebelum signed URL dikembalikan. Key memiliki prefix project/area/tanggal/supervisor/session.
-- Foto upload baru bermula sebagai `PENDING`. Setelah server memvalidasi submit, satu transaksi membuat laporan SUBMITTED, mengaitkan metadata foto ke laporan, menandai foto session sebagai `ATTACHED`, dan session sebagai `COMMITTED`.
-- Cleaner mengklaim session `UPLOADING`/`FINALIZING` yang kedaluwarsa menjadi `CLEANUP_PENDING`, menghapus foto pending secara idempoten, dan menandai foto sebagai `DELETED`. Foto `ATTACHED` tidak pernah dihapus.
-- Foto pending dari session committed dibersihkan setelah masa retry habis. Session `CLEANED`/`COMMITTED` berumur 30 hari dihapus dari database; record foto laporan dan objek foto yang sudah terkait tidak ikut terhapus.
+Lease/cooldown global disimpan di database selama 15 menit. Satu pemicu mengerjakan maksimal 5 file upload dengan deadline I/O 20 detik. Bila masih ada waktu, maksimal 2 artefak PDF kedaluwarsa dibersihkan. Lease per file/cache mencegah proses ganda lintas instance; proses yang mati dapat dipulihkan setelah lease usang.
 
-## Pembatalan upload
+## Aturan keselamatan
 
-- Supervisor dapat membatalkan session aktif melalui `DELETE /api/v1/reports/upload-sessions/:sessionId`. Endpoint mengubah session ke `CLEANUP_PENDING`, menghapus foto pending dari Drive, lalu menandai metadata foto sebagai `DELETED` dan file sebagai tombstone.
-- Jika penghapusan Drive gagal, foto tetap pending dan cleaner akan mencoba lagi. File yang sudah dibatalkan tetapi masih perlu direkonsiliasi Drive disimpan sebagai `DELETE_PENDING`; endpoint cleanup yang sama menjalankan `DriveStorageCleanupService` untuk menyelesaikannya.
-- FE membatalkan request chunk saat pengguna memilih keluar. Saat tab ditutup atau dimuat ulang, FE mengirim permintaan DELETE `keepalive` sebagai upaya terbaik; browser atau jaringan dapat menghentikan request tersebut, sehingga cleaner kedaluwarsa tetap menjadi jalur pemulihan.
-- Submit yang sudah masuk status `FINALIZING` atau `COMMITTED` tidak dapat dibatalkan melalui endpoint ini. Foto yang sudah `ATTACHED` tetap dipertahankan.
+- Backend memilih kandidat dari registry, bukan ID yang diminta browser.
+- Kandidat hanya file batal/kedaluwarsa/pending deletion yang tidak memiliki referensi bisnis.
+- Lock sesi induk dan file, pemeriksaan ulang referensi, dan klaim DELETE_PENDING dilakukan sebelum penghapusan Drive.
+- Trigger attachment/status menjaga seluruh modul: laporan SPV/SM, Drawing, Comms, dokumen, pengeluaran, dan pembayaran. Trigger penugasan berkoordinasi dengan lock finalisasi laporan.
+- File ATTACHED/terikat laporan terkirim tidak dihapus meskipun sesi upload asal tua.
+- Penghapusan memakai Drive file ID atau URI resumable terenkripsi dari registry, bukan nama atau penyapuan folder.
+- Kegagalan Drive tetap pending untuk retry. Pembatalan eksplisit memakai service cleanup yang sama dan cakupan sesi sendiri.
+- Sesi CLEANUP_PENDING baru menjadi CLEANED setelah seluruh file terkait DELETED. Metadata sesi selesai dapat dipangkas setelah 30 hari; file laporan tetap terikat dan dipertahankan.
+- Cache PDF memiliki registry tersendiri dan lease. Isi cache tetap privat, dan sesi upload artefak dicatat sebelum byte dikirim agar kegagalan dapat dibersihkan.
 
-## Nama file foto laporan
+## Jalur server-to-server lama
 
-Nama asli dari perangkat tidak dipakai untuk foto laporan. Backend membuat nama konsisten berbentuk `RPT-{KODE_PROYEK}-{KODE_AREA}-{YYYYMMDD}-P{URUTAN}-{ID6}.{ext}`, misalnya `RPT-PRJ01-A03-20261127-P02-8F3A1C.jpg`. Ekstensi mengikuti MIME tervalidasi, dan enam karakter acak mencegah benturan nama. UUID `storedFileId` tetap menjadi identitas utama pada relasi database.
+Route yang masih ada: `POST /api/v1/uploads/cleanup`, dengan `x-upload-cleanup-token`; bukan `/api/v1/reports/upload-sessions/cleanup`. Route lama menjalankan cleaner terbatas yang sama dan bukan alasan membuat cron baru. Browser Owner menggunakan endpoint maintenance ber-CSRF di atas.
 
-## Scheduler hosting
+Konfigurasi cron eksternal hosting belum diakses. Inventaris dan hentikan pemicu lama yang digantikan saat deployment. Tidak ada cron baru di repository. Tanpa kunjungan Owner/pembatalan eksplisit, cleanup dapat tertunda; ini konsekuensi desain tanpa scheduler yang disetujui sementara.
 
-Set secret `UPLOAD_CLEANUP_TOKEN` (minimal 32 karakter) pada environment backend dan scheduler. Panggil endpoint berikut minimal sekali per jam dengan metode POST dan header `x-upload-cleanup-token`. Endpoint memproses paling banyak 25 session per panggilan; panggil berulang bila antrean perlu dikuras.
+## Format dan kuota
 
-`POST /api/v1/reports/upload-sessions/cleanup`
+Laporan SPV 1–15 foto JPG/JPEG/PNG/HEIC/HEIF pada pilihan baru. Maksimal sumber 5 MiB, 25 juta piksel, worker 15 detik, satu decoder aktif per instance dengan antrean maksimal 8; hasil JPEG maksimal 1 MiB dan sisi maksimum 1600 piksel, orientasi dinormalisasi dan transparansi diratakan putih. Foto historis WebP tetap ditangani oleh PDF. Aturan dokumen Comms/Word/Excel tetap terpisah.
 
-Jangan masukkan token ke query string atau log. Endpoint menolak request bila secret belum dikonfigurasi. Scheduler tidak dijalankan di dalam proses Express agar kompatibel dengan serverless.
-
-## Migrasi schema
-
-- Pertahankan tabel upload session dan enum status karena upload foto pada langkah Foto memerlukannya.
-- Ubah siklus laporan agar schema/API tidak menyimpan draft: `ReportStatus` hanya bernilai `SUBMITTED`, status default menjadi `SUBMITTED`, dan timestamp/paraf submit wajib.
-- Pengguna memastikan tidak ada catatan draft lama. Migrasi tidak memindahkan atau menghapus row draft; penyesuaian enum dapat dilakukan tanpa konversi data draft. Jalankan melalui Human Gate migrasi database proyek.
-- Pastikan versi FE/BE yang dirilis sejalan: FE mengirim `sessionId` ketika minta signed URL dan pada `POST /reports/submit`; BE menolak upload session yang tidak dimiliki, kedaluwarsa, atau tidak cocok area/tanggal.
+Role Developer belum dibuat; usulan maintenance melalui role itu hanya bahan diskusi tim.

@@ -1,3 +1,8 @@
+import { lockSubmissionScope } from "./report-scope-lock.repository.js";
+import { ResponseError } from "../../core/errors/response-error.util.js";
+import { submissionContext } from "./report-schedule.repository.js";
+import { retryTransaction } from "../../core/database/transaction-retry.js";
+import { lockReportUpload, lockUploadFiles } from "../uploads/upload-lock.repository.js";
 import { Prisma, StoredFileStatus, StoragePurpose, StorageTargetType, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
@@ -15,21 +20,12 @@ static async finalizeAndCreateReport(input: {
     };
   }) {
     const storedFileIds = input.report.photos.map((photo) => photo.storedFileId);
-    const created = await prisma.$transaction(async (tx) => {
-      const area = await tx.area.findFirst({
-        where: { id: input.report.areaId, deletedAt: null, project: { deletedAt: null } },
-        select: {
-          id: true,
-          project: {
-            select: {
-              id: true, code: true, startDate: true, endDate: true, status: true,
-              archivedAt: true, timezone: true, routineHolidays: true,
-            },
-          },
-          assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
-          reports: { select: { reportDate: true, status: true } },
-        },
-      });
+    const created = await retryTransaction(() => prisma.$transaction(async (tx) => {
+      if (!await lockSubmissionScope(tx, input.report.areaId)) return null;
+      await lockReportUpload(tx, input.sessionId);
+      await lockUploadFiles(tx, storedFileIds);
+      const area = await submissionContext(tx, input.report.areaId,
+        input.report.reportDate.toISOString().slice(0, 10), input.report.supervisorId);
       if (!area) return null;
       assertReportSubmissionAllowed(
         area,
@@ -51,7 +47,7 @@ static async finalizeAndCreateReport(input: {
         item.storedFile.status === StoredFileStatus.READY && item.storedFile.purpose === StoragePurpose.REPORT_PHOTO &&
         item.storedFile.uploadedById === input.report.supervisorId &&
         item.storedFile.targetType === StorageTargetType.REPORT_UPLOAD_SESSION && item.storedFile.targetId === input.sessionId);
-      if (!storedFileIds.length || storedFileIds.some((id) => !validPhotos.some((item) => item.storedFileId === id))) {
+      if (!storedFileIds.length || storedFileIds.length > 15 || new Set(storedFileIds).size !== storedFileIds.length || storedFileIds.some((id) => !validPhotos.some((item) => item.storedFileId === id))) {
         return null;
       }
       const created = await tx.dailyReport.create({
@@ -65,17 +61,21 @@ static async finalizeAndCreateReport(input: {
           signedByTitle: input.report.signedByTitle,
         }, select: { id: true },
       });
-      await tx.reportUploadSessionPhoto.updateMany({
-        where: { sessionId: input.sessionId, storedFileId: { in: storedFileIds } }, data: { status: UploadSessionPhotoStatus.ATTACHED },
+      const attached = await tx.reportUploadSessionPhoto.updateMany({
+        where: { sessionId: input.sessionId, storedFileId: { in: storedFileIds }, status: "PENDING" }, data: { status: UploadSessionPhotoStatus.ATTACHED },
       });
-      await tx.reportUploadSession.update({ where: { id: input.sessionId }, data: { status: UploadSessionStatus.COMMITTED } });
+      if (attached.count !== storedFileIds.length) throw new ResponseError("INVALID_FILE_REFERENCE");
+      const committed = await tx.reportUploadSession.updateMany({ where: {
+        id: input.sessionId, status: "FINALIZING", updatedAt: input.finalizingAt,
+      }, data: { status: UploadSessionStatus.COMMITTED } });
+      if (committed.count !== 1) throw new ResponseError("UPLOAD_SESSION_FINALIZING");
       return created;
     }, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      // Remote database round trips can exceed Prisma's default five seconds.
-      maxWait: 5_000,
-      timeout: 30_000,
-    });
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      // Bounded transaction; external I/O is excluded and P2034 retries are limited.
+      maxWait: 2_000,
+      timeout: 10_000,
+    }));
     if (!created) return null;
     // Read response-only relations after commit so they cannot expire the write transaction.
     return prisma.dailyReport.findUniqueOrThrow({

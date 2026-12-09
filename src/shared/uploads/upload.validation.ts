@@ -2,8 +2,8 @@ import { ProjectDocumentType } from "@prisma/client";
 import { z } from "zod";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 const fileSchema = z.object({
+  requestId: z.string().uuid().optional(),
   fileName: z.string().trim().min(1).max(255),
   contentType: z.string().trim().min(1).max(160),
   fileSizeBytes: z.number().int().positive().max(MAX_FILE_BYTES),
@@ -14,13 +14,13 @@ export class UploadValidation {
     fieldSession: z.object({
       reportSessionId: z.string().uuid(),
       areaId: z.string().uuid(),
-      reportDate: z.string().regex(DATE_YYYY_MM_DD),
-      photoOrder: z.number().int().min(1).max(10).default(1),
+      reportDate: z.iso.date(),
+      photoOrder: z.number().int().min(1).max(15).default(1),
       file: fileSchema,
     }),
     fieldAttachmentSession: z.discriminatedUnion("purpose", [
       z.object({ purpose: z.literal("site-manager-report-photo"), areaId: z.string().uuid(), reportId: z.string().uuid(), file: fileSchema }),
-      z.object({ purpose: z.literal("expense-proof"), areaId: z.string().uuid(), projectId: z.string().uuid(), expenseId: z.string().uuid(), expenseDate: z.string().regex(DATE_YYYY_MM_DD), file: fileSchema }),
+      z.object({ purpose: z.literal("expense-proof"), areaId: z.string().uuid(), projectId: z.string().uuid(), expenseId: z.string().uuid(), expenseDate: z.iso.date(), file: fileSchema }),
     ]),
     officeSession: z.discriminatedUnion("purpose", [
       z.object({ purpose: z.literal("report-photo"), reportId: z.string().uuid(), file: fileSchema }),

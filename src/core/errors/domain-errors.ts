@@ -33,7 +33,7 @@ SUPERVISOR_NOT_ACTIVE: {
 INVALID_PHOTO_COUNT: {
     code: "INVALID_PHOTO_COUNT",
     status: StatusCodes.BAD_REQUEST,
-    message: "Jumlah foto laporan harus antara 1 sampai 10 foto.",
+    message: "Jumlah foto laporan harus antara 1 sampai 15 foto.",
   },
 NO_WORK_REASON_OR_PHOTO_REQUIRED: {
     code: "NO_WORK_REASON_OR_PHOTO_REQUIRED",

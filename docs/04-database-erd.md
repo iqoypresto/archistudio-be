@@ -66,3 +66,29 @@ Migrasi `20261207150000_remove_report_and_expense_revisions` menghapus tabel/kol
 2. Jalankan SQL migrasi pada salinan staging yang memakai schema dan contoh data nyata yang dianonimkan. Bandingkan instan epoch sebelum/sesudah untuk nilai normal, NULL dan nilai pada batas hari.
 3. Periksa default, indeks, query rentang, serta hasil serialisasi API. Pastikan kolom `DATE` dan timestamptz lama tidak bergeser.
 4. Jalankan cutover FE–BE/migrasi sesuai urutan deployment yang disetujui. Catat hasil dan rollback. Audit source ini **tidak** menjalankan langkah 1–4.
+
+## Model dan migrasi integritas unggah — 9 Desember 2026
+
+```mermaid
+erDiagram
+  ReportUploadSession ||--o{ ReportUploadSessionPhoto : reserves
+  StoredFile ||--o| ReportUploadSessionPhoto : staged_photo
+  StoredFile ||--o| UploadImageResult : normalization_intent
+```
+
+| Model / tabel | Field dan integritas | Tanggung jawab |
+| --- | --- | --- |
+| `RuntimeLease` / `runtime_leases` | `key` PK, `token`, `expiresAt` timestamptz(3); indeks expiry | Lease init/file/PDF dan cooldown global. Claim memakai DB now serta conditional upsert; release harus token yang sama. Tidak mempunyai FK ke data bisnis. |
+| `UploadImageResult` / `upload_image_results` | `storedFileId` PK/FK cascade ke StoredFile, `contentMd5`, `fileName`, `mimeType`, `sizeBytes > 0` | Intent sebelum media PATCH. MD5 dipakai untuk rekonsiliasi hasil Drive, bukan password atau kredensial. |
+| `PdfArtifact` / `pdf_artifacts` | `key` PK, `driveFileId?`, `sessionUriCiphertext?`, `sizeBytes > 0`, `expiresAt` timestamptz(3); indeks expiry | Registry artefak privat. Reserve sebelum upload byte; completion mengisi file ID, mengosongkan URI, expiry tujuh hari. |
+
+Migrasi `202612090001_upload_integrity` membuat tiga tabel/index tersebut dan fungsi/trigger PostgreSQL berikut; tidak menghapus data bisnis:
+
+- `app_file_is_linked` memeriksa delapan referensi: report_photos, site_manager_report_photos, drawings, project_documents, comms_entries, expenses, payment_records, agent_payments.
+- `app_guard_file_attachment` mengunci StoredFile sebelum attachment insert/pergantian file ID, mengharuskan READY dan belum terikat, serta memperbarui updated_at untuk koordinasi snapshot. Kolom FK tidak berubah saat update metadata tidak diperiksa sebagai attachment baru.
+- `app_guard_linked_file_status` melarang perubahan status file terikat ke non-READY. Service cleaner tetap wajib memeriksa scope/referensi, bukan mengandalkan trigger saja.
+- `app_lock_assignment_area` mengunci area secara terurut saat INSERT/UPDATE/DELETE area_assignments agar berkoordinasi dengan finalisasi. Unique `(areaId,reportDate)` dan constraint lama tetap berlaku.
+
+Batas 15 tidak diwakili CHECK jumlah lintas row: reservasi menghitung di bawah row lock sesi, request/finalisasi memvalidasi kembali. SQL trigger/constraint ini berada di luar kemampuan penuh Prisma DSL; jangan mengganti migrate deploy dengan db push atau hanya generate schema dan menganggap integritas sudah terpasang.
+
+Pengujian terisolasi membuat schema dari Prisma pada database anak lokal, menerapkan bagian fungsi/trigger migrasi, lalu menjalankan race nyata. Ini **bukan** uji deploy seluruh riwayat migrasi terhadap salinan data operasional. Sebelum rilis tinjau status seluruh migrasi tertunda, backup, termasuk gate UTC di atas; jalankan generate dan migrate deploy pada target staging yang disepakati. Status DB operasional belum diverifikasi oleh agen.

@@ -18,3 +18,17 @@ Jalankan perintah dari direktori `be`. `npm run typecheck:scripts` dan `npm run 
 Wrapper yang mengganti password akun Site Manager untuk audit telah dihapus. Pengujian SM berikutnya harus memakai akun uji yang memang disiapkan.
 
 Sebelum production: tinjau kredensial/default pengujian, script yang menulis DB, isi deployment dan kebutuhan akses. Pembersihan source ini tidak menyatakan aplikasi siap production. Tidak ada script smoke, seed, migrasi atau setup Drive yang dijalankan selama pembersihan.
+
+## Verifikasi konkurensi upload/laporan
+
+`verify-upload-concurrency.ts` dengan helper `upload-concurrency-lock-check.ts` hanya untuk PostgreSQL lokal uji. Script mensyaratkan `UPLOAD_TEST_DATABASE_URL` ber-host localhost/127.0.0.1 dan nama database `upload_audit_*`; akun uji harus boleh CREATE/DROP DATABASE. Script membuat database anak acak, membentuk schema Prisma lalu menerapkan fungsi/trigger integritas dari migrasi upload, menjalankan race dan fixture historis, serta menjatuhkan database anak di finally. Tidak memuat URL operasional dari `.env` dan tidak mengakses Drive. Jika proses dimatikan paksa, operator perlu memeriksa sisa database anak pada instance uji.
+
+Contoh PowerShell dari folder BE, setelah menyediakan PostgreSQL lokal sementara sendiri:
+
+```powershell
+$env:UPLOAD_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55439/upload_audit_manual'
+node --import tsx scripts/verify-upload-concurrency.ts
+Remove-Item Env:UPLOAD_TEST_DATABASE_URL
+```
+
+URL ini hanya contoh instance uji. Server sementara milik agen sudah dihentikan/dihapus; script tidak memulai server PostgreSQL dan tidak menguji seluruh riwayat migrasi operasional. Jalankan hanya setelah izin operasi database uji tersedia. Hasil checkpoint: 16 reservasi menghasilkan 15 sukses, submit/cancel dan attachment/delete aman, scope lock serta query pada 999 histori terverifikasi. Bukti rinci ada pada [implementasi](../docs/IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).

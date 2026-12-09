@@ -15,7 +15,7 @@ import { ReportUploadSessionRepository } from "../../../../shared/reporting/repo
 
 export class ReportDirectService {
   static async submit(body: SubmitNewBody, user: AuthenticatedUser) {
-    const area = await ReportRepository.findAreaContextForSubmit(body.areaId);
+    const area = await ReportRepository.findAreaContextForSubmit(body.areaId, body.reportDate, user.id);
     if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
     const existing = area.reports.find((report) => toIsoDateOnly(report.reportDate) === body.reportDate);
     if (existing?.status === ReportStatus.SUBMITTED && existing.supervisorId === user.id) {

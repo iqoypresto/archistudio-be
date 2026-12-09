@@ -1,6 +1,6 @@
 # 02 — PRD dan status implementasi E2E
 
-Status dibandingkan dengan source BE/FE `develop` pada 8 Desember 2026. Ini adalah kebutuhan **dan** status implementasinya; `Ada di kode` tidak berarti sudah diuji di browser atau production. ID `BR-*` lama dipertahankan sebagai rujukan keputusan; katalog rinci historis berada di `be/docs/architecture-revision/02-prd.md` dan dapat memuat aturan yang kemudian dibatalkan.
+Status dibandingkan dengan source BE/FE pada branch `fix/upload-report-hardening`, 9 Desember 2026. Ini adalah kebutuhan **dan** status implementasinya; `Ada di kode` tidak berarti sudah diuji di browser atau production. ID `BR-*` lama dipertahankan sebagai rujukan keputusan; katalog rinci historis berada di `be/docs/architecture-revision/02-prd.md` dan dapat memuat aturan yang kemudian dibatalkan.
 
 | Kebutuhan / rujukan | Perilaku yang disetujui | Status kode saat audit |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ ID mempertahankan keterlacakan ke PRD lama, tetapi deskripsi di bawah mengikuti 
 | Kelompok | Kebutuhan kerja | Bukti/gate |
 | --- | --- | --- |
 | Auth dan privasi | Credential hanya ke BE; cookie HttpOnly; CSRF untuk mutasi; izin dinilai per request | Source dan tes otomatis ada; HTTPS browser/multi perangkat perlu E2E staging. |
-| Integritas laporan | Satu laporan per area/tanggal; foto dan isi valid; tanggal tertua harus dipenuhi; late tetap bisa dikirim | Guard, transaksi dan constraint ada; race DB nyata perlu diuji. |
+| Integritas laporan | Satu laporan per area/tanggal; foto dan isi valid; tanggal tertua harus dipenuhi; late tetap bisa dikirim | Guard, transaksi dan constraint ada; kuota paralel, submit/cancel, dan attachment/delete sudah diuji PostgreSQL lokal. E2E staging belum dilakukan. |
 | Integritas assignment | Area tidak memiliki penugasan aktif ganda; SPV tidak memegang dua area aktif; histori tidak hilang | Guard transaksi/indeks parsial ada; uji konkurensi nyata perlu dilakukan. |
 | Privasi file | File Drive tidak publik; unduh dan cache bersyarat melewati otorisasi | Route dan test ada; pengujian Drive dan cache browser nyata perlu. |
 | Performa | Filter, pagination, agregasi dan status ditentukan BE; pool DB tidak dibuat per request | Struktur source ada; angka latensi/query production belum diukur pada audit ini. |
@@ -93,3 +93,19 @@ ID mempertahankan keterlacakan ke PRD lama, tetapi deskripsi di bawah mengikuti 
 | File privat | Pengguna tanpa sesi atau di luar scope meminta isi file | BE menolak, termasuk saat browser mengirim header cache bersyarat. |
 
 Kriteria di tabel merupakan target perilaku; keberadaan source/test mock tidak menyatakan skenario sudah dieksekusi pada browser dan database production. Rencana uji lingkungan nyata ada di [07](07-development-plan.md).
+
+## Kriteria unggah/laporan — keputusan 9 Desember 2026
+
+Kriteria berikut melengkapi US-07..09, US-15/16, US-28..31 dan kebutuhan integritas/privasi/performa. Label `UL-*` adalah identitas checklist perubahan ini, bukan penomoran ulang BR historis.
+
+| ID | Kriteria penerimaan | Bukti dan batas |
+| --- | --- | --- |
+| UL-01 | SPV dapat mengirim 1–15 foto JPG/JPEG/PNG/HEIC/HEIF; WebP baru ditolak, WebP lama tetap dapat diekspor | Validasi FE/BE, reservasi atomik dan finalisasi; tes format/15/16/duplikat ada. SM tetap 20, dokumen memiliki policy sendiri. |
+| UL-02 | Isi gambar benar-benar didekode/normalisasi sebelum READY, bukan ditunda ke PDF | Completion existing, sumber maksimal 5 MiB/25 juta piksel, JPEG hasil maksimal 1 MiB/sisi 1600; tes HEIC nyata dan MIME/korup ada. |
+| UL-03 | Pembatalan sebelum commit dan cleanup tidak menghapus file yang sudah terikat bisnis | Lock/status bersyarat + trigger seluruh referensi file; tes PostgreSQL submit/cancel dan Drawing attach/delete pada dua urutan lulus. Tidak membuat laporan terkirim bisa dibatalkan. |
+| UL-04 | Dua konfirmasi existing cukup; logout tidak meninggalkan draft/cache akun lama di FE | Step 3 + modal tetap; key draft per pengguna, auth generation/abort dan logout antartab; tes lifecycle ada, browser manual belum. |
+| UL-05 | PDF privat dapat digunakan ulang bila sumber sama, tidak melewati otorisasi, tidak menyatakan ekspor lengkap bila foto gagal | Cache sumber+template tujuh hari; limit 128 foto/25 MiB hasil, deadline dan worker; tes cache/renderer ada, Drive staging belum. |
+| UL-06 | Daftar kewajiban dan submit tidak perlu memuat semua laporan historis | SQL tanggal tujuan, kewajiban tertua, paginasi/count/filter dan kalender; fixture lokal 999 laporan terverifikasi, bukan benchmark produksi. |
+| UL-07 | Maintenance Owner terpisah dari dashboard, hanya menghapus kandidat registry yang telah diperiksa ulang | POST ber-CSRF, cooldown 15 menit, batch lima upload/dua PDF, budget I/O 20 detik; tanpa cron baru, waktu cleanup tidak dijamin tanpa pemicu. |
+
+Seluruh hasil browser/Drive dan aktivasi environment masih terbuka dalam [rencana uji manual](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).

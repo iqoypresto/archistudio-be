@@ -1,5 +1,7 @@
+import { Prisma } from "@prisma/client";
+import { ResponseError } from "../../core/errors/response-error.util.js";
 import { ReportFinalizeRepository } from "./report-finalize.repository.js";
-import { DriveUploadSessionStatus, StoredFileStatus, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
+import { UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 
 
@@ -7,7 +9,14 @@ import { prisma } from "../../core/config/prisma.client.js";
 
 export class ReportUploadSessionRepository extends ReportFinalizeRepository {
   static create(input: { supervisorId: string; areaId: string; reportDate: Date; expiresAt: Date }) {
-    return prisma.reportUploadSession.create({ data: input });
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM users WHERE id = ${input.supervisorId} FOR NO KEY UPDATE`);
+      const prior = await tx.reportUploadSession.findFirst({ where: { ...input, expiresAt: { gt: new Date() }, status: "UPLOADING" } });
+      if (prior) return prior;
+      const active = await tx.reportUploadSession.count({ where: { supervisorId: input.supervisorId, status: { in: ["UPLOADING", "FINALIZING"] }, expiresAt: { gt: new Date() } } });
+      if (active >= 3) throw new ResponseError("RATE_LIMITED");
+      return tx.reportUploadSession.create({ data: input });
+    });
   }
 
   static findForSign(id: string, supervisorId: string, areaId: string, reportDate: Date) {
@@ -89,43 +98,6 @@ export class ReportUploadSessionRepository extends ReportFinalizeRepository {
     return prisma.reportUploadSession.findFirst({ where: { id, supervisorId }, include: { photos: { include: { storedFile: true } } } });
   }
 
-  static async cleanupBatch(now: Date, limit: number) {
-    const candidates = await prisma.reportUploadSession.findMany({
-      where: { expiresAt: { lte: now }, OR: [
-        { status: { in: [UploadSessionStatus.UPLOADING, UploadSessionStatus.FINALIZING] } },
-        { status: UploadSessionStatus.COMMITTED, photos: { some: { status: UploadSessionPhotoStatus.PENDING } } },
-        { status: UploadSessionStatus.CLEANUP_PENDING },
-      ] },
-      take: limit, orderBy: { expiresAt: "asc" },
-      include: { photos: { where: { status: UploadSessionPhotoStatus.PENDING }, include: { storedFile: { include: { uploadSession: true } } } } },
-    });
-    type Candidate = (typeof candidates)[number];
-    const results: Array<{ sessionId: string; sessionStatus: UploadSessionStatus; photos: Candidate["photos"] }> = [];
-    for (const session of candidates) {
-      if (session.status !== UploadSessionStatus.COMMITTED && session.status !== UploadSessionStatus.CLEANUP_PENDING) {
-        const claimed = await prisma.reportUploadSession.updateMany({
-          where: { id: session.id, status: session.status, expiresAt: { lte: now } },
-          data: { status: UploadSessionStatus.CLEANUP_PENDING },
-        });
-        if (!claimed.count) continue;
-      }
-      results.push({ sessionId: session.id, sessionStatus: session.status, photos: session.photos });
-    }
-    return results;
-  }
-
-  static async markPhotoDeleted(photoId: string, storedFileId: string) {
-    return prisma.$transaction([
-      prisma.reportUploadSessionPhoto.update({ where: { id: photoId }, data: { status: UploadSessionPhotoStatus.DELETED } }),
-      prisma.storedFile.update({ where: { id: storedFileId }, data: { status: StoredFileStatus.DELETE_PENDING } }),
-      prisma.driveUploadSession.updateMany({ where: { storedFileId }, data: { status: DriveUploadSessionStatus.CANCELLED } }),
-    ]);
-  }
-
-  static markFileDeletePending(storedFileId: string) {
-    return prisma.storedFile.updateMany({ where: { id: storedFileId }, data: { status: StoredFileStatus.DELETE_PENDING } });
-  }
-
   static markCleaned(id: string) {
     return prisma.reportUploadSession.updateMany({
       where: { id, status: UploadSessionStatus.CLEANUP_PENDING },
@@ -133,9 +105,4 @@ export class ReportUploadSessionRepository extends ReportFinalizeRepository {
     });
   }
 
-  static purgeOldCompleted(cutoff: Date) {
-    return prisma.reportUploadSession.deleteMany({
-      where: { status: { in: [UploadSessionStatus.CLEANED, UploadSessionStatus.COMMITTED] }, expiresAt: { lte: cutoff } },
-    });
-  }
 }

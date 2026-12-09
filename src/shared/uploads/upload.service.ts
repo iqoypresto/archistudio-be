@@ -1,3 +1,5 @@
+import { initializeDriveSession } from "./upload-init.service.js";
+import { UploadCompleteService } from "./upload-complete.service.js";
 import { MAX_CHUNK_BYTES, APP_SESSION_HOURS, assertFileAllowed, sanitizeFileName } from "./upload-file.policy.js";
 import { UploadTargetService } from "./upload-target.service.js";
 import { DriveUploadSessionStatus, StoredFileStatus, UploadSessionStatus } from "@prisma/client";
@@ -6,10 +8,10 @@ import { logger } from "../../core/config/logger.config.js";
 
 import type { AuthenticatedUser } from "../../core/security/express.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
-import { cancelDriveUploadSession, createDriveUploadSession, getDriveUploadOffset, sendDriveChunk } from "../../core/storage/drive-upload.adapter.js";
+import { getDriveUploadOffset, sendDriveChunk } from "../../core/storage/drive-upload.adapter.js";
 import { assertDriveFileMatchesStoredFile, deleteDriveFile, downloadDriveFileBuffer, getDriveFileMetadata } from "../../core/storage/drive-file.adapter.js";
 import { cancelAndDeleteDriveUpload } from "../../core/storage/drive-cleanup.adapter.js";
-import { decryptDriveSessionUri, encryptDriveSessionUri } from "../../core/storage/drive-session.crypto.js";
+import { decryptDriveSessionUri } from "../../core/storage/drive-session.crypto.js";
 import { hasExpectedFileSignature, requiresFullContentSignatureCheck } from "../../core/storage/file-signature.helper.js";
 
 
@@ -32,26 +34,21 @@ export class UploadService extends UploadTargetService {
         contentType: body.file.contentType,
       })
       : sanitizeFileName(body.file.fileName);
-    const sessionUri = await createDriveUploadSession({ fileName, mimeType: body.file.contentType, sizeBytes: body.file.fileSizeBytes });
-    try {
-      const expiresAt = new Date(Date.now() + APP_SESSION_HOURS * 60 * 60 * 1000);
-      const stored = await UploadSessionRepository.create({
-        driveFolderId: env.GOOGLE_DRIVE_FOLDER_ID!, purpose: target.purpose, targetType: target.targetType,
-        targetId: target.targetId, targetQualifier: target.targetQualifier, fileName,
-        mimeType: body.file.contentType, sizeBytes: body.file.fileSizeBytes, uploadedById: user.id,
-        sessionUriCiphertext: encryptDriveSessionUri(sessionUri), expiresAt,
-        ...("reportSessionId" in target && { reportSessionId: target.reportSessionId }),
-      });
-      if (!stored) throw new ResponseError("UPLOAD_SESSION_EXPIRED");
-      return {
-        storedFileId: stored.storedFile.id, uploadSessionId: stored.uploadSession.id,
-        chunkSizeBytes: MAX_CHUNK_BYTES, expiresAt: expiresAt.toISOString(), fileName,
-        contentType: body.file.contentType, fileSizeBytes: body.file.fileSizeBytes,
-      };
-    } catch (error) {
-      await cancelDriveUploadSession(sessionUri).catch(() => undefined);
-      throw error;
-    }
+    const expiresAt = new Date(Date.now() + APP_SESSION_HOURS * 60 * 60 * 1000);
+    const stored = await UploadSessionRepository.create({
+      driveFolderId: env.GOOGLE_DRIVE_FOLDER_ID!, purpose: target.purpose, targetType: target.targetType,
+      targetId: target.targetId, targetQualifier: target.targetQualifier, fileName,
+      mimeType: body.file.contentType, sizeBytes: body.file.fileSizeBytes, uploadedById: user.id,
+      sessionUriCiphertext: null, expiresAt, requestId: body.file.requestId,
+      ...("reportSessionId" in target && { reportSessionId: target.reportSessionId }),
+    });
+    if (!stored) throw new ResponseError("UPLOAD_SESSION_EXPIRED");
+    if (!stored.uploadSession.sessionUriCiphertext) await initializeDriveSession(stored.uploadSession.id, user.id);
+    return {
+      storedFileId: stored.storedFile.id, uploadSessionId: stored.uploadSession.id,
+      chunkSizeBytes: MAX_CHUNK_BYTES, expiresAt: stored.uploadSession.expiresAt.toISOString(), fileName: stored.storedFile.fileName,
+      contentType: body.file.contentType, fileSizeBytes: body.file.fileSizeBytes,
+    };
   }
 
   static async uploadChunk(id: string, user: AuthenticatedUser, rangeHeader: string | undefined, bytes: Buffer) {
@@ -110,6 +107,11 @@ export class UploadService extends UploadTargetService {
       if (current.nextOffsetBytes !== session.storedFile.sizeBytes) throw new ResponseError("UPLOAD_OFFSET_CONFLICT");
       session = await UploadService.loadOwnedSession(id, user);
     }
+    if (session.storedFile.mimeType.startsWith("image/")) {
+      const file = await UploadCompleteService.image(session.storedFile);
+      return { storedFileId: file.id, uploadSessionId: id, fileName: file.fileName,
+        contentType: file.mimeType, fileSizeBytes: file.sizeBytes, uploadedAt: file.uploadedAt!.toISOString() };
+    }
     const fileId = session.storedFile.driveFileId;
     if (!fileId) throw new ResponseError("INVALID_FILE_REFERENCE");
     const metadata = await getDriveFileMetadata(fileId);
@@ -143,7 +145,6 @@ export class UploadService extends UploadTargetService {
 
   static async cancel(id: string, user: AuthenticatedUser): Promise<void> {
     const session = await UploadService.loadOwnedSession(id, user, true);
-    if (await UploadSessionRepository.hasDomainReference(session.storedFileId)) throw new ResponseError("INVALID_FILE_REFERENCE");
     await UploadSessionRepository.markCancelled(id);
     try {
       await cancelAndDeleteDriveUpload({

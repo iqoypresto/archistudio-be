@@ -1,14 +1,13 @@
 import { Role } from "@prisma/client";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
-import { loadPdfMake } from "../../../core/pdf/pdfmake.loader.js";
+import { cachedPdf } from "../../../core/pdf/pdf-artifact.service.js";
+import { renderPdf } from "../../../core/pdf/pdf-renderer.js";
 import { OfficeReportRepository } from "../reports/office-report.repository.js";
 import { toIsoDateOnly } from "../../../shared/reporting/report.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
-
-const PDF_RENDER_TIMEOUT_MS = 25_000;
 
 export function sanitizeReportPdfFilename(reportNumber: string): string {
   const normalized = reportNumber
@@ -17,18 +16,6 @@ export function sanitizeReportPdfFilename(reportNumber: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   return `${normalized || "laporan-harian"}.pdf`;
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new ResponseError("STORAGE_UNAVAILABLE", "Pembuatan PDF melebihi batas waktu. Coba lagi."));
-    }, timeoutMs);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error: unknown) => { clearTimeout(timer); reject(error); },
-    );
-  });
 }
 
 export class SingleReportPdfService {
@@ -43,8 +30,9 @@ export class SingleReportPdfService {
     const record = await OfficeReportRepository.findDetailById(reportId);
     if (!record) throw new ResponseError("RESOURCE_NOT_FOUND");
 
+    return cachedPdf(record, sanitizeReportPdfFilename(record.reportNumber), async (signal) => {
     assertPdfPhotoBudget(record.photos.map((photo) => photo.storedFile));
-    const photos = await mapPdfPhotos(record.photos);
+    const photos = await mapPdfPhotos(record.photos, 2, signal);
 
     const areaData: PdfAreaReportData = {
       areaCode: record.area.code,
@@ -77,12 +65,7 @@ export class SingleReportPdfService {
     };
 
     const docDef = buildTemplateADefinition(docData);
-    const pdfmake = await loadPdfMake();
-    const buffer = await withTimeout(pdfmake.createPdf(docDef).getBuffer(), PDF_RENDER_TIMEOUT_MS);
-
-    return {
-      filename: sanitizeReportPdfFilename(record.reportNumber),
-      buffer,
-    };
+    return renderPdf(docDef, signal);
+    });
   }
 }

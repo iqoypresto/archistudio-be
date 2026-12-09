@@ -1,11 +1,11 @@
 # Peta arsitektur BE aktif
 
-Snapshot 8 Desember 2026; [versi sebelum refactor](history/ARSITEKTUR-BE-2026-12-07.md) disimpan sebagai arsip dan memuat route/struktur lama.
+Snapshot diperbarui 9 Desember 2026; [versi sebelum refactor](history/ARSITEKTUR-BE-2026-12-07.md) disimpan sebagai arsip dan memuat route/struktur lama.
 
 ```text
 be/
 ├── src/app.ts, server.ts
-├── src/core/           # config, errors, http, security, time, storage, pdf
+├── src/core/           # config, database, errors, http, security, time, storage, pdf
 ├── src/shared/         # auth, files, uploads, reporting, finance, guards, projects
 ├── src/workspaces/
 │   ├── router.ts        # /api/v1/health, auth, files, uploads, office, fields
@@ -69,8 +69,20 @@ Router menjadi pagar role awal. Service/repository dan guard file harus tetap me
 
 `shared/reporting/report-submission.policy.ts` memilih kewajiban SPV tertua dari kalender WIB dan rentang penugasan. `report-direct` mengecek lagi saat finalisasi transaksi agar klik UI atau request langsung tidak dapat melewati urutan. Keterlambatan dicatat; cutoff tidak mengunci pembuatan laporan. Weekly SM memiliki pembeda jenis, minggu Senin–Sabtu dan unique area/minggu. Assignment SPV memakai pemeriksaan overlap dan lock/recheck transaksi; SM assignment juga diserialkan per area.
 
-`shared/uploads` mengelola create/chunk/complete/cancel untuk target berizin. Metadata tersimpan di `StoredFile`, URI sesi Drive dienkripsi, dan file tetap dibaca melalui route privat. Scheduler cleanup memakai secret khusus. Script pada `scripts/` tidak dijalankan otomatis oleh server; lihat README script sebelum menjalankan utilitas yang mungkin menulis DB.
+`shared/uploads` mengelola create/chunk/complete/cancel untuk target berizin. Metadata tersimpan di `StoredFile`, URI sesi Drive dienkripsi, dan file tetap dibaca melalui route privat. Maintenance Owner ber-cookie/CSRF dipicu Dashboard terpisah; route secret legacy tetap tersedia, tanpa cron baru. Script pada `scripts/` tidak dijalankan otomatis oleh server; lihat README script sebelum menjalankan utilitas yang mungkin menulis DB.
 
 ## Sumber verifikasi
 
-Tes BE menggunakan Vitest pada `tests/` dan pemeriksaan typecheck/lint/build/boundary. Audit terakhir mencatat 32 suite/146 tes lulus. Ini bukan bukti koneksi PostgreSQL atau Drive production; gate E2E dijelaskan dalam [07](07-development-plan.md). Migrasi UTC tersedia namun belum diterapkan pada target DB audit.
+Tes BE menggunakan Vitest pada `tests/` dan pemeriksaan typecheck/lint/build/boundary. Verifikasi terbaru mencatat 38 file/164 tes lulus, ditambah race PostgreSQL lokal terisolasi. Ini bukan bukti koneksi PostgreSQL atau Drive production; gate E2E dijelaskan dalam [07](07-development-plan.md). Migrasi UTC tersedia namun belum diterapkan pada target DB audit.
+
+## Modul baru perbaikan unggah/laporan
+
+- `core/database`: runtime lease berbasis row/token/waktu DB dan retry transaksi aborted; tidak menggunakan advisory lock level sesi.
+- `core/storage/image-capacity.ts`, `image-normalizer.ts`, `drive-write.adapter.ts`: decoder worker terbatas dan media PATCH pada Drive ID yang sama.
+- `shared/uploads/upload-reservation.repository.ts`, `upload-init.service.ts`, `upload-complete.service.ts`, `upload-image.repository.ts`: reservasi sebelum Drive, intent checksum, READY sesudah normalisasi serta rekonsiliasi kegagalan acknowledgement.
+- `shared/uploads/upload-lock.repository.ts`, `upload-cleaner.repository.ts`, `drive-storage-cleanup.service.ts`, `owner-maintenance.*`: parent/file lock, pemeriksaan referensi sebelum klaim dan cleaner batch terpisah dari Dashboard.
+- `shared/reporting/report-scope-lock.repository.ts`, `report-schedule.repository.ts`, `report-finalize.repository.ts`: scope lock dan konteks tanggal/SQL kewajiban tertua sebelum commit atomik ReadCommitted.
+- `workspaces/fields/supervisor/reports/report-work-item.repository.ts`, `report-area-status.repository.ts`: filter/count/paging dan kalender kewajiban di DB.
+- `core/pdf/pdf-artifact.*`, `pdf-renderer.ts`, `workspaces/office/pdf-export/pdf-photo.helper.ts`: registry cache privat, worker renderer serta unduhan/normalisasi terbatas.
+
+Trigger/constraint berada di migrasi SQL, lihat [ERD/integritas](04-database-erd.md). Pengujian Google Drive/staging belum dilakukan; jangan menafsirkan diagram modul sebagai bukti deployment.

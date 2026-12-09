@@ -6,12 +6,13 @@ export async function cancelAndDeleteDriveUpload(input: {
   sessionUri: string | null;
   driveFileId: string | null;
   sizeBytes: number;
+  signal?: AbortSignal;
 }): Promise<void> {
   let driveFileId = input.driveFileId;
   if (input.sessionUri) {
     let uploadComplete = false;
     try {
-      const result = await getDriveUploadOffset(input.sessionUri, input.sizeBytes);
+      const result = await getDriveUploadOffset(input.sessionUri, input.sizeBytes, input.signal);
       if (result.complete) {
         driveFileId = result.file.id ?? driveFileId;
         uploadComplete = true;
@@ -20,9 +21,9 @@ export async function cancelAndDeleteDriveUpload(input: {
       if (!(error instanceof ResponseError && error.code === "UPLOAD_SESSION_EXPIRED")) throw error;
     }
     if (!uploadComplete) {
-      await cancelDriveUploadSession(input.sessionUri);
+      await cancelDriveUploadSession(input.sessionUri, input.signal);
       try {
-        const result = await getDriveUploadOffset(input.sessionUri, input.sizeBytes);
+        const result = await getDriveUploadOffset(input.sessionUri, input.sizeBytes, input.signal);
         if (result.complete) driveFileId = result.file.id ?? driveFileId;
         else throw new ResponseError("STORAGE_UNAVAILABLE", "Sesi Drive masih menerima unggahan.");
       } catch (error) {
@@ -30,5 +31,5 @@ export async function cancelAndDeleteDriveUpload(input: {
       }
     }
   }
-  if (driveFileId) await deleteDriveFile(driveFileId);
+  if (driveFileId) await deleteDriveFile(driveFileId, input.signal);
 }

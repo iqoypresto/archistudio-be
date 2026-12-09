@@ -61,6 +61,7 @@ function createRateLimiter(getSubjects: (req: Request) => RateLimitSubject[]) {
 
 export const RateLimitMiddleware = {
   login: createRateLimiter(loginSubjects),
+  uploadChunk: createRateLimiter((req) => actorSubjects(req, "upload-chunk", 600)),
   uploadSession: createRateLimiter((req) => actorSubjects(req, "upload-session", 80)),
   pdfExport: createRateLimiter((req) => actorSubjects(req, "pdf-export", 30)),
 };

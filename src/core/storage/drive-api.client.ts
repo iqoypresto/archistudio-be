@@ -11,11 +11,12 @@ function delay(milliseconds: number): Promise<void> {
 export async function driveRequest(url: string, init: RequestInit = {}): Promise<Response> {
   let forceRefresh = false;
   for (let attempt = 0; attempt < RETRY_LIMIT; attempt += 1) {
+    init.signal?.throwIfAborted();
     const token = await getDriveAccessToken(forceRefresh);
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(url, { ...init, headers, redirect: "manual", signal: AbortSignal.timeout(30_000) }).catch(async () => {
-      if (attempt + 1 === RETRY_LIMIT) throw new ResponseError("STORAGE_UNAVAILABLE");
+    const response = await fetch(url, { ...init, headers, redirect: "manual", signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) }).catch(async () => {
+      if (init.signal?.aborted || attempt + 1 === RETRY_LIMIT) throw new ResponseError("STORAGE_UNAVAILABLE");
       await delay(250 * 2 ** attempt);
       return null;
     });

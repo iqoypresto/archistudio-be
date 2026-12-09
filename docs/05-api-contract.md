@@ -8,7 +8,8 @@ Base `/api/v1`; respons JSON umumnya `ResponseHelper` dengan `success`, `message
 | `/auth` | GET `csrf`, POST `login`, POST `refresh`, POST `logout`, GET `me` | `me` butuh sesi |
 | `/files` | GET `/:storedFileId/content` | sesi dan izin target file |
 | `/uploads` | POST `sessions`, GET `sessions/:id`, PUT `sessions/:id/chunks`, POST `sessions/:id/complete`, DELETE `sessions/:id` | sesi dan izin target |
-| `/uploads` | POST `cleanup` | secret job internal; pengecualian CSRF browser |
+| `/uploads` | POST `cleanup` | secret server-to-server legacy; pengecualian CSRF browser, bukan pemicu UI |
+| `/uploads` | POST `maintenance/cleanup` | Owner saja; cookie + CSRF, dipicu terpisah sesudah Dashboard tampil |
 | `/office/projects` | GET daftar/detail/archive; POST buat/complete/archive/restore; PATCH detail | Office, mutasi sesuai role |
 | `/office/projects/:projectId/areas`, `/office/areas` | GET area/riwayat; POST area/penugasan SPV/SM; PATCH area | baca Office; mutasi Owner/Admin |
 | `/office/projects/:projectId/{drawings,documents,comms}` | GET/POST dan aksi detail sesuai router; alias `/office/{drawings,documents,comms}` | role/scope per aksi |
@@ -66,7 +67,7 @@ Prefix `/api/v1/fields/supervisor` memerlukan role `SUPERVISOR`; prefix `/api/v1
 | --- | --- | --- |
 | SPV | GET `/home`, `/projects`, `/projects/:projectId/areas`, `/projects/:projectId/drawings`, `/projects/:projectId/comms`, `/projects/:id` | Baca data yang ada dalam scope SPV. |
 | SPV | GET `/reports/my-obligations`, `/reports/my-areas-status`, `/reports`, `/reports/:id` | Kewajiban, `nextAllowedReportDate`, `wouldBeLate`, `canCreate`, `blockedReason` berasal dari BE. Daftar dapat berpaginasi. |
-| SPV | POST `/reports/upload-sessions`, DELETE `/reports/upload-sessions/:sessionId`, POST `/reports/submit` | `submit` memerlukan `sessionId`, `areaId`, `reportDate`, `reportType` dan 1–10 foto; BE mengecek urutan tertua lagi. |
+| SPV | POST `/reports/upload-sessions`, DELETE `/reports/upload-sessions/:sessionId`, POST `/reports/submit` | `submit` memerlukan `sessionId`, `areaId`, `reportDate`, `reportType` dan 1–15 foto; BE mengecek urutan tertua lagi. |
 | SPV | GET `/expenses`, `/expenses/weekly-summary`, `/expenses/:expenseId`; POST `/expenses` | Create memerlukan UUID expense, project/area, tanggal, kategori, nominal positif, keterangan dan `proofStoredFileId`. Tidak ada export. |
 | SM | GET `/home`, `/projects`, subresource area/drawing/comms, detail | Baca beberapa area yang ditugaskan. |
 | SM | GET `/reports/obligations`, `/reports`, `/reports/:reportId`; POST `/reports/weekly`, `/reports/urgent` | Weekly menerima `weekStart` hari Senin, untuk minggu sekarang/lampau, dan memeriksa assignment pada Sabtu. Urgent tidak mengisi weekly. Body memiliki blok teks dan foto privat. |
@@ -75,7 +76,7 @@ Prefix `/api/v1/fields/supervisor` memerlukan role `SUPERVISOR`; prefix `/api/v1
 
 ## Upload, file, dan ekspor CSV
 
-`POST /api/v1/uploads/sessions` membuat sesi file dengan target yang divalidasi; `GET /sessions/:uploadSessionId` membaca status; `PUT /sessions/:uploadSessionId/chunks` menerima `application/octet-stream` dengan batas 4 MiB per request; `POST /complete` finalisasi; `DELETE /sessions/:uploadSessionId` membatalkan. `GET /api/v1/files/:storedFileId/content` memeriksa auth dan scope sebelum menyajikan isi. `POST /api/v1/uploads/cleanup` khusus scheduler dengan `UPLOAD_CLEANUP_TOKEN`, bukan endpoint UI.
+`POST /api/v1/uploads/sessions` membuat sesi file dengan target yang divalidasi; `GET /sessions/:uploadSessionId` membaca status; `PUT /sessions/:uploadSessionId/chunks` menerima `application/octet-stream` dengan batas 4 MiB per request; `POST /complete` finalisasi; `DELETE /sessions/:uploadSessionId` membatalkan. `GET /api/v1/files/:storedFileId/content` memeriksa auth dan scope sebelum menyajikan isi. `POST /api/v1/uploads/cleanup` tetap tersedia untuk caller server-to-server dengan `UPLOAD_CLEANUP_TOKEN`, bukan endpoint UI. Browser memakai POST `/api/v1/uploads/maintenance/cleanup` khusus Owner dengan CSRF; tidak dibuat cron baru.
 
 Expense export tersedia pada `GET /api/v1/office/expenses/export` dan `GET /api/v1/fields/site-manager/expenses/export`, dengan query `projectId` UUID dan `weekStart` tanggal Senin `YYYY-MM-DD`. BE menulis `Content-Type: text/csv; charset=utf-8` dan `Content-Disposition: attachment; filename="pengeluaran-<weekStart>.csv"`; FE menyimpan Blob dengan ekstensi `.csv`. Baris dibatasi 5.000 dan sel berawalan formula spreadsheet di-escape untuk mengurangi risiko CSV injection.
 
@@ -92,3 +93,52 @@ Expense export tersedia pada `GET /api/v1/office/expenses/export` dan `GET /api/
 | `EXPENSE_EXPORT_TOO_LARGE` | Ekspor lebih dari 5.000 baris | Minta rentang/minggu lebih sempit sesuai pesan API. |
 
 Nama/status seluruh error berada di `src/core/errors/{common,domain}-errors.ts`; tabel ini hanya memilih error yang memengaruhi alur FE utama.
+
+## Perubahan kontrak upload/PDF — 9 Desember 2026
+
+### Init dan submit SPV
+
+`POST /api/v1/uploads/sessions` untuk foto SPV menerima bentuk berikut (placeholder UUID harus diganti):
+
+```json
+{
+  "reportSessionId": "<UUID sesi laporan>",
+  "areaId": "<UUID area>",
+  "reportDate": "2026-12-09",
+  "photoOrder": 1,
+  "file": {
+    "requestId": "<UUID stabil untuk pengulangan init aktif>",
+    "fileName": "foto.heic",
+    "contentType": "image/heic",
+    "fileSizeBytes": 1000000
+  }
+}
+```
+
+`file.requestId` opsional, UUID; hanya dapat digunakan ulang untuk reservasi milik akun/target/purpose/ukuran/MIME yang sama dan masih aktif. Bukan jaminan pengulangan init setelah READY/expiry. `reportDate` harus tanggal kalender ISO, `photoOrder` 1–15 (default 1). Sumber SPV menerima `image/jpeg`, `image/png`, `image/heic`, `image/heif` maksimal 5 MiB. Metadata/ekstensi bukan bukti isi: decoder memverifikasi gambar sebelum READY. Completion berada di `POST /api/v1/uploads/sessions/:uploadSessionId/complete` dan dapat membutuhkan normalisasi; FE timeout 60 detik, retry terbatas untuk error sementara.
+
+`POST /api/v1/fields/supervisor/reports/submit` memerlukan 1–15 foto unik dengan sortOrder integer 0–14, tanpa ID/order duplikat. Referensi file harus dimiliki peminta, READY, purpose/target/sesi sesuai dan belum digunakan. WORK/NO_WORK dan aturan tanggal/isi sebelumnya tetap berlaku. Tidak ada endpoint revisi/pembatalan laporan terkirim.
+
+### Maintenance Owner
+
+`POST /api/v1/uploads/maintenance/cleanup`: body tidak berisi ID file/folder untuk dihapus; backend memilih registry. Respons sukses dalam amplop standar:
+
+```json
+{"success":true,"message":"Pemeliharaan penyimpanan selesai.","data":{"skipped":false,"filesDeleted":0,"failures":0}}
+```
+
+Selama cooldown/lease global 15 menit, respons dapat `skipped:true`. Angka filesDeleted untuk upload yang dihapus, bukan jumlah PDF cache; failures merangkum kegagalan yang ditunda, bukan daftar identifier privat. Satu pemicu maksimal lima upload/dua PDF, budget I/O 20 detik. Error maintenance tidak boleh menggagalkan UI dashboard. Admin/SPV/SM mendapat FORBIDDEN; cookie dan CSRF diwajibkan. Route legacy secret tidak dikirim ke browser.
+
+### Error dan kapasitas
+
+| Kode | Arti dan penanganan |
+| --- | --- |
+| `INVALID_PHOTO_COUNT` | Lebih dari kuota 15/kuota penuh; jangan terus membuat sesi baru. |
+| `INVALID_FILE_REFERENCE` | Kepemilikan/target/status/metadata tidak sesuai atau guard DB menolak file yang terikat; jangan retry dengan identitas file lain secara otomatis. |
+| `UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE` | Format/isi/resolusi/ukuran tidak memenuhi batas; pilih gambar valid. |
+| `RATE_LIMITED`, `CONFLICT` | Kapasitas/lease sedang terpakai; retry terbatas dengan jeda. Bukan alasan menjalankan upload paralel tanpa batas. |
+| `UPLOAD_SESSION_EXPIRED`, `UPLOAD_SESSION_FINALIZING`, `UPLOAD_OFFSET_CONFLICT` | Rekonsiliasi state/offset; jangan membatalkan paksa file yang sudah terikat. |
+| `PDF_EXPORT_TOO_LARGE` | Sumber/hasil ekspor melebihi batas; perkecil rentang. |
+| `PDF_PHOTO_UNAVAILABLE` | Foto/render belum dapat diproses; ekspor tidak dinyatakan lengkap. |
+
+PDF tetap biner `application/pdf`; otorisasi/query sumber mendahului cache privat tujuh hari. Maksimal 128 sumber, 5 MiB per sumber, hasil 25 MiB; budget 60 detik sesudah query sumber, timeout FE 75 detik. Cache hit mengunduh PDF jadi, bukan menjalankan ulang renderer. Format/kuota modul SM/Drawing/Comms tidak disamakan dengan foto SPV. Lihat [batas aktual](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).

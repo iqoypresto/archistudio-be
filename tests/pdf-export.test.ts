@@ -1,3 +1,7 @@
+vi.mock("../src/core/pdf/pdf-artifact.service.js", () => ({
+  cachedPdf: async (_source: unknown, filename: string, build: (signal: AbortSignal) => Promise<Buffer>) =>
+    ({ filename, buffer: await build(AbortSignal.timeout(15_000)) }),
+}));
 import { Prisma, ProjectStatus, ReportStatus, ReportType, WeatherType } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/core/config/prisma.client.js";

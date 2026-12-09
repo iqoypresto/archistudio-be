@@ -1,7 +1,8 @@
-import { Prisma, ReportStatus } from "@prisma/client";
+import { submissionContext } from "./report-schedule.repository.js";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
-import { buildPhotoCreateRows, REPORT_DETAIL_INCLUDE, REPORT_LIST_SELECT, type ReportListRecord, type ReportMutationData } from "./report.prisma.js";
-import type { ReportPhotoInput, ReportTabCounts } from "./report.type.js";
+import { REPORT_DETAIL_INCLUDE, REPORT_LIST_SELECT, type ReportListRecord } from "./report.prisma.js";
+import type { ReportTabCounts } from "./report.type.js";
 
 async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
   const [row] = await prisma.$queryRaw<{ active_count: number; archived_count: number }[]>(Prisma.sql`
@@ -18,30 +19,8 @@ async function fetchOfficeReportTabCounts(): Promise<ReportTabCounts> {
 
 export class ReportRepository {
   /** Mengambil konteks area, penugasan, dan laporan terkirim untuk submit. */
-  static async findAreaContextForSubmit(areaId: string) {
-    return prisma.area.findFirst({
-      where: { id: areaId, deletedAt: null, project: { deletedAt: null } },
-      select: {
-        id: true,
-        code: true,
-        project: {
-          select: {
-            id: true,
-            code: true,
-            startDate: true,
-            endDate: true,
-            status: true,
-            archivedAt: true,
-            timezone: true,
-            routineHolidays: true,
-          },
-        },
-        assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
-        reports: {
-          select: { id: true, reportDate: true, status: true, supervisorId: true },
-        },
-      },
-    });
+  static async findAreaContextForSubmit(areaId: string, date?: string, userId?: string) {
+    return submissionContext(prisma, areaId, date, userId);
   }
 
   /** Mengambil detail laporan harian lengkap sesuai cakupan akses. */
@@ -75,26 +54,6 @@ export class ReportRepository {
       params.includeTabCounts ? fetchOfficeReportTabCounts() : Promise.resolve(undefined),
     ]);
     return tabCounts ? [rows, totalItems, tabCounts] : [rows, totalItems];
-  }
-
-  /** Menyimpan laporan dan foto langsung sebagai SUBMITTED dalam satu transaksi DB. */
-  static async createSubmittedReport(input: {
-    reportNumber: string; areaId: string; supervisorId: string; reportDate: Date;
-    data: ReportMutationData; photos: ReportPhotoInput[]; submittedAt: Date;
-    archivedAt: Date | null; isLate: boolean; signedByName: string; signedByTitle: string;
-  }) {
-    return prisma.dailyReport.create({
-      data: {
-        reportNumber: input.reportNumber, areaId: input.areaId,
-        supervisorId: input.supervisorId, reportDate: input.reportDate,
-        status: ReportStatus.SUBMITTED, ...input.data,
-        photos: { create: buildPhotoCreateRows(input.photos) },
-        submittedAt: input.submittedAt, archivedAt: input.archivedAt,
-        isLate: input.isLate, signedByName: input.signedByName,
-        signedByTitle: input.signedByTitle,
-      },
-      include: REPORT_DETAIL_INCLUDE,
-    });
   }
 
 }

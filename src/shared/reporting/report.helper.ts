@@ -32,10 +32,10 @@ export function assertSubmitCompleteness(input: {
     if (!input.noWorkReason?.trim() || input.photosCount < 1) {
       throw new ResponseError("NO_WORK_REASON_OR_PHOTO_REQUIRED");
     }
-    if (input.photosCount > 10) throw new ResponseError("INVALID_PHOTO_COUNT");
+    if (input.photosCount > 15) throw new ResponseError("INVALID_PHOTO_COUNT");
     return;
   }
-  if (input.photosCount < 1 || input.photosCount > 10) {
+  if (input.photosCount < 1 || input.photosCount > 15) {
     throw new ResponseError("INVALID_PHOTO_COUNT");
   }
   const hasAllFields =

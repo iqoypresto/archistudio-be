@@ -1,5 +1,6 @@
 import { addDaysToDateString, parseDateOnlyUtc } from "../../../core/time/business-date.js";
-import { loadPdfMake } from "../../../core/pdf/pdfmake.loader.js";
+import { cachedPdf } from "../../../core/pdf/pdf-artifact.service.js";
+import { renderPdf } from "../../../core/pdf/pdf-renderer.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
 import { fetchProjectPeriod, fetchProjectPeriodSummary } from "./pdf-export.repository.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
@@ -21,10 +22,10 @@ function reportOn(area: PeriodArea, date: string) {
   return area.reports.find((report) => report.reportDate.toISOString().slice(0, 10) === date);
 }
 
-async function rangeItem(area: PeriodArea, date: string): Promise<PeriodReportItem> {
+async function rangeItem(area: PeriodArea, date: string, signal: AbortSignal): Promise<PeriodReportItem> {
   const report = reportOn(area, date);
   if (!report) return { date, areaCode: area.code, areaName: area.name };
-  const photos = (await mapPdfPhotos(report.photos)).map(({ dataUrl, caption }) => ({ dataUrl, caption }));
+  const photos = (await mapPdfPhotos(report.photos, 2, signal)).map(({ dataUrl, caption }) => ({ dataUrl, caption }));
   return { date, areaCode: area.code, areaName: area.name, reportNumber: report.reportNumber,
     reportType: report.reportType, isLate: report.isLate, weather: report.weather,
     workerCount: report.workerCount, progressText: report.progressText, obstaclesText: report.obstaclesText,
@@ -49,9 +50,8 @@ export class PdfExportPeriodService {
     const { from, to } = monthBounds(month);
     const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
-    const pdf = await loadPdfMake();
-    const buffer = await pdf.createPdf(monthlyReportDefinition(project, month, calculateMonthlyAreaMetrics(project, month))).getBuffer();
-    return { filename: `LH-${project.code}-${month.replace("-", "")}-REKAP.pdf`, buffer };
+    return cachedPdf({ project, month }, `LH-${project.code}-${month.replace("-", "")}-REKAP.pdf`,
+      (signal) => renderPdf(monthlyReportDefinition(project, month, calculateMonthlyAreaMetrics(project, month)), signal));
   }
 
   static async dailyRange(projectId: string, from: string, to: string) {
@@ -59,16 +59,16 @@ export class PdfExportPeriodService {
     if (rangeDays > 7) throw new ResponseError("DATE_RANGE_TOO_LONG");
     const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
+    return cachedPdf({ project, from, to }, `LH-${project.code}-${from}-${to}.pdf`, async (signal) => {
     const reports = requiredDates(project, from, to).flatMap(({ report }) =>
       report ? report.photos.map((photo) => photo.storedFile) : [],
     );
     assertPdfPhotoBudget(reports);
-    const rows: PeriodReportItem[] = [];
-    for (const { area, date } of requiredDates(project, from, to)) rows.push(await rangeItem(area, date));
-    const pdf = await loadPdfMake();
-    const buffer = await pdf.createPdf(rangeReportDefinition(project, from, to, rows)).getBuffer();
-    return { filename: `LH-${project.code}-${from}-${to}.pdf`, buffer };
+    const rows = await Promise.all(requiredDates(project, from, to).map(({ area, date }) => rangeItem(area, date, signal)));
+    return renderPdf(rangeReportDefinition(project, from, to, rows), signal);
+    });
   }
+
 }
 
 function requiredDates(project: PeriodProject, from: string, to: string) {

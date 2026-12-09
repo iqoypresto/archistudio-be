@@ -1,3 +1,4 @@
+import { mapStoredFileGuardError } from "../errors/stored-file-guard-error.js";
 import { clearAuthCookies } from "../security/cookie.util.js";
 import { Prisma } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
@@ -55,6 +56,7 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
+  err = mapStoredFileGuardError(err) ?? err;
   const msg = err instanceof Error ? err.message : String(err);
   if (err instanceof ResponseError) {
     if (req.path === "/api/v1/auth/refresh" && ["REFRESH_TOKEN_INVALID", "ACCOUNT_INACTIVE"].includes(err.code)) clearAuthCookies(res);

@@ -74,7 +74,7 @@ FILE_SESSION_ENCRYPTION_KEY=<64-hex-characters>
 UPLOAD_CLEANUP_TOKEN=
 ```
 
-Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googleapis.com/auth/drive.file`. Jalankan `npm run drive:setup-folder`, lalu salin ID folder yang dicetak ke `GOOGLE_DRIVE_FOLDER_ID`. Buat `FILE_SESSION_ENCRYPTION_KEY` sebagai 32 byte acak dalam 64 karakter hex. `UPLOAD_CLEANUP_TOKEN` harus sama dengan secret job terjadwal yang memanggil endpoint cleanup.
+Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googleapis.com/auth/drive.file`. Jalankan `npm run drive:setup-folder`, lalu salin ID folder yang dicetak ke `GOOGLE_DRIVE_FOLDER_ID`. Buat `FILE_SESSION_ENCRYPTION_KEY` sebagai 32 byte acak dalam 64 karakter hex. `UPLOAD_CLEANUP_TOKEN` hanya untuk caller server-to-server lama. Browser Owner memanggil POST `/api/v1/uploads/maintenance/cleanup` dengan cookie + CSRF; tidak perlu membuat cron baru. Inventaris cron eksternal lama saat cutover.
 
 ---
 
@@ -100,7 +100,7 @@ Aktifkan Google Drive API dan buat refresh token dengan scope `https://www.googl
 
 ## 🧪 Pengujian Otomatis
 
-Verifikasi terakhir: **32 suite, 146 tes**. Cakupan meliputi autentikasi cookie/CSRF, pencabutan sesi, aturan WIB, urutan laporan tertua, weekly susulan, otorisasi area, transaksi, upload dan ekspor PDF.
+Verifikasi terakhir: **38 file, 164 tes** (9 Desember 2026). Cakupan meliputi autentikasi cookie/CSRF, pencabutan sesi, aturan WIB, urutan laporan tertua, weekly susulan, otorisasi area, transaksi, upload dan ekspor PDF.
 
 - `cookie-security.test.ts`: Cookie-only auth, Origin/CSRF, role terbaru dan sesi yang dicabut.
 - `architecture-business-rules.test.ts`: Batas waktu milidetik, urutan tanggal, weekly susulan dan riwayat SM.
@@ -110,3 +110,11 @@ Verifikasi terakhir: **32 suite, 146 tes**. Cakupan meliputi autentikasi cookie/
 - `server-filtering.test.ts`: Filter, urutan, ringkasan dan arsip berasal dari BE.
 
 Lihat [panduan scripts](scripts/README.md), [hasil pembersihan](docs/HASIL-PEMBERSIHAN-REFACTOR.md), dan [indeks dokumen revisi](docs/architecture-revision/README.md).
+
+## Perbaikan unggah foto dan laporan — 9 Desember 2026
+
+SPV maksimal **15 foto** JPG/JPEG/PNG/HEIC/HEIF; isi didekode sebelum READY dan dinormalisasi ke JPEG. Batas sumber 5 MiB/25 juta piksel, hasil maksimal 1 MiB/sisi 1600. Kuota SM tetap 20 dan upload Drawing/Comms/dokumen memakai policy tersendiri. Finalisasi memakai ReadCommitted, row lock, trigger integritas dan conditional update; PDF memakai worker/cache privat tujuh hari. Maintenance Owner terpisah dari dashboard, cooldown 15 menit, tanpa cron baru. Role Developer belum dibuat.
+
+Untuk checkout baru: `npm ci`, periksa target serta **seluruh** migrasi pending (`npm exec prisma migrate status`), tinjau backup/gate UTC, lalu `npm run prisma:generate` dan `npm run prisma:migrate` pada target yang disepakati. Migrasi `202612090001_upload_integrity` harus terpasang sebelum kode baru dijalankan. Jangan seed/reset untuk pembaruan ini. Deploy host harus mendukung worker_threads dan binary sharp sesuai platform.
+
+BE/FE typecheck, lint, build dan tes lulus; race PostgreSQL lokal juga lulus. **Manual browser/Drive staging belum dijalankan** dan status migrasi operasional belum diverifikasi. Baca [indeks tim](docs/README.md), [implementasi lengkap](docs/IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md), [cleanup](docs/report-upload-cleanup.md) dan [checklist uji](docs/UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md).
