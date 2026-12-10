@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { ExpenseController } from "../../../../shared/finance/expense.controller.js";
+import { ManagerExpenseController } from "./manager-expense.controller.js";
 export const expenseRouter = Router();
 expenseRouter.get("/", ExpenseController.list);
-expenseRouter.get("/weekly-summary", ExpenseController.weeklySummary);
+expenseRouter.get("/export.xlsx", ManagerExpenseController.export);
+expenseRouter.get("/context", ManagerExpenseController.context);
+expenseRouter.get("/weekly-summary", ManagerExpenseController.summary);
 expenseRouter.get("/export", ExpenseController.exportCsv);
 expenseRouter.get("/:expenseId", ExpenseController.detail);

@@ -4,7 +4,7 @@ const dateOnly = z.iso.date();
 const block = z.object({ type: z.enum(["paragraph", "bullet"]), text: z.string().trim().min(1).max(5000) });
 const photo = z.object({ storedFileId: z.string().uuid(), caption: z.string().trim().min(1).max(500), position: z.number().int().min(0).max(19) });
 const common = z.object({
-  reportId: z.string().uuid(), areaId: z.string().uuid(),
+  sessionId: z.string().uuid(), reportId: z.string().uuid(), areaId: z.string().uuid(),
   bodyBlocks: z.array(block).min(1).max(50), photos: z.array(photo).min(1).max(20),
 }).superRefine((value, ctx) => {
   if (value.bodyBlocks.reduce((sum, item) => sum + item.text.length, 0) > 50_000) {
@@ -18,9 +18,9 @@ const common = z.object({
 
 export class SiteManagerReportValidation {
   static readonly PARAMS = { reportId: z.object({ reportId: z.string().uuid() }) };
-  static readonly QUERY = { obligations: z.object({}), list: z.object({ page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }) };
+  static readonly QUERY = { obligations: z.object({ projectId: z.string().uuid().optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }), list: z.object({ projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), type: z.enum(["WEEKLY", "URGENT"]).optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }) };
   static readonly BODY = {
     weekly: common.extend({ weekStart: dateOnly }),
-    urgent: common,
+    urgent: common.extend({ eventDate: dateOnly }),
   };
 }

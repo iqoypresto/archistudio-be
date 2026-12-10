@@ -43,9 +43,9 @@ export class ExpenseRepository {
     });
   }
   static findById(id: string) { return prisma.expense.findUnique({ where: { id }, select: expenseSelect }); }
-  static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; managerId?: string }, skip: number, take: number) {
+  static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory; managerId?: string }, skip: number, take: number) {
     const filter = {
-      projectId: where.projectId, areaId: where.areaId, supervisorId: where.supervisorId,
+      category: where.category, projectId: where.projectId, areaId: where.areaId, supervisorId: where.supervisorId,
       expenseDate: where.dateFrom || where.dateTo ? { gte: where.dateFrom, lte: where.dateTo } : undefined,
       area: where.managerId ? { siteManagerAssignments: { some: { siteManagerId: where.managerId } } } : undefined,
     };
@@ -75,8 +75,10 @@ export class ExpenseRepository {
     });
     return { projectId, weekStart: start.toISOString().slice(0, 10), weekEnd: end.toISOString().slice(0, 10), totalAmount: categories.reduce((total, item) => total + BigInt(item.amount), 0n).toString(), categories };
   }
-  static async findManyForSiteManager(input: { managerId: string; projectId?: string; areaId?: string; dateFrom?: Date; dateTo?: Date }, skip: number, take: number) {
+  static async findManyForSiteManager(input: { managerId: string; projectId?: string; areaId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory }, skip: number, take: number) {
     const conditions = [Prisma.sql`e.supervisor_id IS NOT NULL`, Prisma.sql`EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = e.area_id AND sma.site_manager_id = ${input.managerId} AND sma.start_date <= e.expense_date AND (sma.end_date IS NULL OR sma.end_date >= e.expense_date))`];
+    if (input.category) conditions.push(Prisma.sql`e.category::text = ${input.category}`);
+    conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM areas a JOIN projects p ON p.id=a.project_id WHERE a.id=e.area_id AND a.deleted_at IS NULL AND p.deleted_at IS NULL)`);
     if (input.projectId) conditions.push(Prisma.sql`e.project_id = ${input.projectId}`);
     if (input.areaId) conditions.push(Prisma.sql`e.area_id = ${input.areaId}`);
     if (input.dateFrom) conditions.push(Prisma.sql`e.expense_date >= ${input.dateFrom}`);

@@ -1,3 +1,4 @@
+import { SiteManagerSessionRepository } from "../site-manager-reports/site-manager-session.repository.js";
 import { Role, StoredFileStatus } from "@prisma/client";
 import { toIsoDateOnly } from "../reporting/report.helper.js";
 import type { Readable } from "node:stream";
@@ -95,6 +96,8 @@ export class FileService {
     file: NonNullable<Awaited<ReturnType<typeof FileRepository.findById>>>,
     user: AuthenticatedUser,
   ): Promise<void> {
+    const area = file.reportPhoto?.report.area ?? file.siteManagerReportPhoto?.report.area ?? file.expensePhoto?.expense.area ?? file.expenseProof?.area;
+    if (user.role === Role.SITE_MANAGER && area && (area.deletedAt || area.project?.deletedAt)) throw new ResponseError("RESOURCE_NOT_FOUND");
     if (file.reportPhoto) {
       return FileService.assertReportRead(file.reportPhoto.report, user);
     }
@@ -117,6 +120,11 @@ export class FileService {
     if (file.expenseProof) {
       return FileService.assertExpenseRead(file.expenseProof, user);
     }
+    if (user.role === Role.SITE_MANAGER && file.purpose === "SITE_MANAGER_REPORT_PHOTO" && file.targetType === "SITE_MANAGER_REPORT" &&
+      file.uploadedById === user.id && file.targetQualifier) {
+      await SiteManagerSessionRepository.assertUpload(file.targetId, user.id, file.targetQualifier);
+      return;
+    }
     throw new ResponseError("RESOURCE_NOT_FOUND");
   }
 
@@ -124,10 +132,11 @@ export class FileService {
     authorId: string; routineWeekStart: Date | null; submittedAt: Date;
     area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] };
   }, user: AuthenticatedUser): void {
-    if (user.role === Role.OWNER || user.role === Role.ADMIN || report.authorId === user.id) return;
+    if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
+    if (user.role !== Role.SITE_MANAGER) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
     const reportDate = report.routineWeekStart
       ? addDaysToDateString(toIsoDateOnly(report.routineWeekStart), 5)
-      : toIsoDateOnly(report.submittedAt);
+      : toBusinessDateString(report.submittedAt);
     const assigned = report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id &&
       reportDate >= toIsoDateOnly(item.startDate) && (!item.endDate || reportDate <= toIsoDateOnly(item.endDate)));
     if (!assigned) throw new ResponseError("AREA_SCOPE_FORBIDDEN");

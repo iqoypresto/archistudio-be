@@ -1,5 +1,11 @@
 # 01 — Brief dan keputusan produk aktif
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 ArchiStudio dipakai Owner/Admin di Office, Supervisor (SPV) dan Site Manager (SM) di lapangan untuk proyek, area, laporan, file, komunikasi dan keuangan. Masalah utama yang diputuskan pengguna adalah terlambat lapor harus tetap mungkin, urutan tunggakan harus jelas, keamanan akun harus kuat, dan aturan data harus berasal dari BE.
 
 ## Keputusan yang dikonfirmasi

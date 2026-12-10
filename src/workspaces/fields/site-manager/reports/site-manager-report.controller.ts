@@ -12,13 +12,13 @@ function actor(req: Request) {
 
 export class SiteManagerReportController {
   static async obligations(req: Request, res: Response): Promise<void> {
-    const result = await SiteManagerReportService.obligations(actor(req));
+    const result = await SiteManagerReportService.obligations(actor(req), validate(SiteManagerReportValidation.QUERY.obligations, req.query));
     ResponseHelper.ok(res, "Kewajiban laporan mingguan berhasil diambil.", result);
   }
 
   static async list(req: Request, res: Response): Promise<void> {
     const query = validate(SiteManagerReportValidation.QUERY.list, req.query);
-    const result = await SiteManagerReportService.list(actor(req), query.page, query.pageSize);
+    const result = await SiteManagerReportService.list(actor(req), query.page, query.pageSize, query);
     ResponseHelper.paginated(res, "Riwayat laporan Site Manager berhasil diambil.", result.data, result.meta);
   }
 

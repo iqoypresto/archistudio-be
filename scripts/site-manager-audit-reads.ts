@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { writeFileSync, mkdirSync } from "node:fs";
+import type { PrismaClient } from "@prisma/client";
+import type { ManagerAuditFixture } from "./site-manager-audit-fixture.js";
+export async function verifyManagerReads(prisma: PrismaClient, f: ManagerAuditFixture) {
+  const { ManagerExpenseService } = await import("../src/workspaces/fields/site-manager/finance/manager-expense.service.js");
+  const { ExpenseService } = await import("../src/shared/finance/expense.service.js");
+  const { ManagerExportService } = await import("../src/workspaces/fields/site-manager/finance/manager-export.service.js");
+  const { SiteManagerReportService: reports } = await import("../src/workspaces/fields/site-manager/reports/site-manager-report.service.js");
+  const { SiteManagerSessionRepository: sessions } = await import("../src/shared/site-manager-reports/site-manager-session.repository.js");
+  const { SiteManagerSubmitRepository: submit } = await import("../src/shared/site-manager-reports/site-manager-submit.repository.js");
+  const { SiteManagerWriteRepository } = await import("../src/shared/site-manager-reports/site-manager-write.repository.js");
+  const { readyFile } = await import("./site-manager-audit-fixture.js");
+  const user = { ...f.user, role: "SITE_MANAGER" as const };
+  const date = new Date(f.today); const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  const weekStart = monday.toISOString().slice(0, 10);
+  const context = await ManagerExpenseService.context(user);
+  assert.equal(context.areas.length, 1); assert.equal(context.areas[0]?.id, f.area.id);
+  const summary = await ManagerExpenseService.summary(user, f.project.id, weekStart);
+  assert.equal(summary.totalAmount, "100000"); assert.equal(summary.transactionCount, 1); assert.equal(summary.proofPhotoCount, 1);
+  const list = await ExpenseService.list(user, { page: 1, pageSize: 1, projectId: f.project.id, dateFrom: weekStart });
+  assert.equal(list.meta.totalItems, 1); assert.equal(list.data[0]?.amount, "100000");
+  assert.equal((await ExpenseService.list(user, { page: 1, pageSize: 20, areaId: f.excluded.id })).data.length, 0);
+  await assert.rejects(ManagerExpenseService.summary(user, f.project.id, weekStart, f.excluded.id), { code: "AREA_SCOPE_FORBIDDEN" });
+  const bytes = await ManagerExportService.export(user, { projectId: f.project.id, weekStart });
+  mkdirSync("../tmp/sm-db-review", { recursive: true }); writeFileSync("../tmp/sm-db-review/export-local.xlsx", bytes);
+  const { readXlsxZip } = await import("../src/workspaces/fields/site-manager/finance/export/xlsx-zip.js");
+  assert.ok(!readXlsxZip(bytes).get("xl/worksheets/sheet2.xml")!.toString().includes("RAHASIA AREA LAIN"));
+  // A finished/archived project retains a weekly obligation from the old assignment only.
+  const oldMonday = new Date(monday); oldMonday.setUTCDate(oldMonday.getUTCDate() - 7);
+  const saturday = new Date(oldMonday); saturday.setUTCDate(saturday.getUTCDate() + 5);
+  const historic = await prisma.project.create({ data: { code: "HIST", name: "Arsip", location: "Local", clientName: "Dummy", startDate: oldMonday, endDate: saturday, status: "SELESAI", archivedAt: new Date(), completedAt: new Date() } });
+  const area = await prisma.area.create({ data: { projectId: historic.id, code: "H-01", name: "Area lama" } });
+  await prisma.siteManagerAssignment.create({ data: { areaId: area.id, siteManagerId: f.user.id, assignedById: f.user.id, startDate: oldMonday, endDate: saturday } });
+  const id = randomUUID(); const oldContext = { authorId: f.user.id, areaId: area.id, type: "WEEKLY" as const, weekStart: oldMonday, eventDate: null };
+  assert.ok((await reports.obligations(user)).items.some(item => item.area.id === area.id));
+  await sessions.initialize(id, oldContext); const file = await readyFile(prisma, f.user.id, id, area.id);
+  await submit.create({ ...oldContext, id, sessionId: id, blocks: [{ type: "paragraph", text: "Susulan arsip" }], photos: [{ storedFileId: file.id, caption: "Susulan", position: 0 }] });
+  assert.equal((await reports.detail(user, id)).id, id);
+  await assert.rejects(reports.detail({ ...user, id: f.other.id }, id), { code: "RESOURCE_NOT_FOUND" });
+  await assert.rejects(SiteManagerWriteRepository.context({ ...oldContext, type: "URGENT", weekStart: null, eventDate: saturday }), { code: "AREA_SCOPE_FORBIDDEN" });
+  process.stdout.write("PASS PostgreSQL: expense context/list/aggregate/XLSX exclude other area; archived historical weekly submit/read; old urgent denied\n");
+}

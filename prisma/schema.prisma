@@ -119,6 +119,7 @@ enum CommsDirection {
 }
 
 model User {
+  managerReportSubmissions SiteManagerReportSubmission[] @relation("ManagerSubmissionAuthor")
   id           String    @id @default(uuid())
   name         String
   username     String    @unique
@@ -198,6 +199,7 @@ model Project {
 }
 
 model Area {
+  managerReportSubmissions SiteManagerReportSubmission[]
   id          String           @id @default(uuid())
   projectId   String           @map("project_id")
   code        String
@@ -254,6 +256,8 @@ model SiteManagerAssignment {
 }
 
 model SiteManagerReport {
+  submission SiteManagerReportSubmission?
+  eventDate DateTime? @map("event_date") @db.Date
   id               String                @id @default(uuid())
   areaId           String                @map("area_id")
   authorId         String                @map("author_id")
@@ -660,4 +664,26 @@ model ExpenseProof {
   file StoredFile @relation(fields: [storedFileId], references: [id])
   @@unique([expenseId, sortOrder])
   @@map("expense_proofs")
+}
+
+// Stable report identity: upload, retry and cancellation share one owner-bound context.
+model SiteManagerReportSubmission {
+  author User @relation("ManagerSubmissionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  area Area @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  submittedReport SiteManagerReport? @relation(fields: [submittedReportId], references: [id], onDelete: Restrict)
+  id String @id
+  reportId String @unique @map("report_id")
+  authorId String @map("author_id")
+  areaId String @map("area_id")
+  type SiteManagerReportType
+  weekStart DateTime? @map("week_start") @db.Date
+  eventDate DateTime? @map("event_date") @db.Date
+  status String @default("OPEN")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  submittedReportId String? @unique @map("submitted_report_id")
+  payloadHash String? @map("payload_hash") @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([authorId, status, expiresAt])
+  @@map("site_manager_report_submissions")
 }

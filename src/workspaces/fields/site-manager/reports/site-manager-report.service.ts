@@ -1,3 +1,4 @@
+import { SiteManagerSubmitRepository } from "../../../../shared/site-manager-reports/site-manager-submit.repository.js";
 import { BUSINESS_TIMEZONE } from "../../../../core/time/business-date.js";
 import { SiteManagerReportReadService } from "../../../../shared/site-manager-reports/site-manager-report-read.service.js";
 import { weeklyObligations } from "./site-manager-obligation.helper.js";
@@ -27,13 +28,22 @@ function assertTextBlocks(bodyBlocks: { text: string }[]): void {
 }
 
 export class SiteManagerReportService extends SiteManagerReportReadService {
-  static async obligations(user: AuthenticatedUser) {
+  static async obligations(user: AuthenticatedUser, query: { page: number; pageSize: number; projectId?: string } = { page: 1, pageSize: 20 }) {
     assertManager(user);
-    const weekStart = currentWeekStart(new Date());
+    const now = new Date();
+    const weekStart = currentWeekStart(now);
     const saturday = addDaysToDateString(weekStart, 5);
     const dueDate = parseDateOnlyUtc(saturday);
-    const rows = await SiteManagerReportRepository.findObligations(user.id, dueDate, parseDateOnlyUtc(weekStart));
-    return weeklyObligations(rows, weekStart, new Date());
+    const [rows, reportProjects] = await Promise.all([SiteManagerReportRepository.findObligations(user.id, dueDate, parseDateOnlyUtc(weekStart)), SiteManagerReportRepository.findProjects(user.id)]);
+    const items = weeklyObligations(rows, weekStart, now);
+    const filtered = items.filter(item => !query.projectId || item.area.project.id === query.projectId);
+    return { items: filtered.slice((query.page - 1) * query.pageSize, query.page * query.pageSize),
+      summary: { currentWeekMissing: items.filter(i => !i.reportId && i.weekStart === weekStart).length,
+        overdueMissing: items.filter(i => !i.reportId && i.weekStart < weekStart).length },
+      projects: [...new Map([...items.map(i => i.area.project), ...reportProjects].map(p => [p.id, p])).values()],
+      meta: { page: query.page, pageSize: query.pageSize, totalItems: filtered.length,
+        totalPages: Math.ceil(filtered.length / query.pageSize), hasNextPage: query.page * query.pageSize < filtered.length,
+        hasPreviousPage: query.page > 1 } };
   }
 
   static async createWeekly(user: AuthenticatedUser, body: CreateWeeklySiteManagerReport) {
@@ -42,27 +52,24 @@ export class SiteManagerReportService extends SiteManagerReportReadService {
     if (body.weekStart > currentWeekStart(new Date())) throw new ResponseError("INVALID_WEEK_START");
     assertTextBlocks(body.bodyBlocks);
     const dueDateString = addDaysToDateString(body.weekStart, 5);
-    const dueDate = parseDateOnlyUtc(dueDateString);
-    if (!await SiteManagerReportRepository.assertAssignment(body.areaId, user.id, dueDate)) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    return SiteManagerReportService.create(user, body.reportId, body.areaId, SiteManagerReportType.WEEKLY, dueDateString, body.bodyBlocks, body.photos);
+    return SiteManagerReportService.create(user, body, SiteManagerReportType.WEEKLY, dueDateString);
   }
 
   static async createUrgent(user: AuthenticatedUser, body: CreateUrgentSiteManagerReport) {
     assertManager(user);
     assertTextBlocks(body.bodyBlocks);
-    const now = new Date();
-    const today = parseDateOnlyUtc(toBusinessDateString(now, BUSINESS_TIMEZONE));
-    if (!await SiteManagerReportRepository.assertAssignment(body.areaId, user.id, today)) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    return SiteManagerReportService.create(user, body.reportId, body.areaId, SiteManagerReportType.URGENT, null, body.bodyBlocks, body.photos);
+    return SiteManagerReportService.create(user, body, SiteManagerReportType.URGENT, null);
   }
 
-  private static async create(user: AuthenticatedUser, id: string, areaId: string, type: SiteManagerReportType, weekDate: string | null, blocks: { type: "paragraph" | "bullet"; text: string }[], photos: { storedFileId: string; caption: string; position: number }[]) {
+  private static async create(user: AuthenticatedUser, body: CreateWeeklySiteManagerReport | CreateUrgentSiteManagerReport, type: SiteManagerReportType, weekDate: string | null) {
     try {
-      const record = await SiteManagerReportRepository.create({ id, areaId, authorId: user.id, type, weekStart: weekDate ? parseDateOnlyUtc(addDaysToDateString(weekDate, -5)) : null, blocks: blocks as Prisma.InputJsonValue, photos });
+      const record = await SiteManagerSubmitRepository.create({ id: body.reportId, sessionId: body.sessionId,
+        areaId: body.areaId, authorId: user.id, type, weekStart: weekDate ? parseDateOnlyUtc(addDaysToDateString(weekDate, -5)) : null,
+        eventDate: "eventDate" in body ? parseDateOnlyUtc(body.eventDate) : null, blocks: body.bodyBlocks as Prisma.InputJsonValue, photos: body.photos });
       const late = weekDate ? isPastCutoff(record.submittedAt, weekDate, BUSINESS_TIMEZONE, 18) : false;
       return { ...record, late };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ResponseError("SITE_MANAGER_WEEKLY_REPORT_EXISTS");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ResponseError(type === "WEEKLY" ? "SITE_MANAGER_WEEKLY_REPORT_EXISTS" : "SM_SUBMISSION_CONFLICT");
       throw error;
     }
   }

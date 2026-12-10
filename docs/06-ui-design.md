@@ -1,5 +1,11 @@
 # 06 — Spesifikasi UI yang terpasang
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 Sumber route adalah `fe/src/app`; route group `(auth)`, `(office)`, `(fields)` tidak menjadi bagian URL. FE memakai shell Office, Supervisor, dan Site Manager terpisah. Respons BE menentukan isi daftar, filter, urutan, status, jumlah dan kewajiban; FE hanya menampilkan, mengumpulkan input dan mencegah aksi yang jelas belum boleh sebagai bantuan UX. Seluruh larangan diulangi BE.
 
 | Surface | URL utama | Isi saat ini |
@@ -98,3 +104,7 @@ Home tanpa catatan penjelas dan ikon metrik. Foto tanpa placeholder caption koso
 ## SPV — tanggal dan navigasi form
 
 Tiga picker memakai SupervisorDatePicker DD/MM/YYYY (API ISO). Back menutup overlay atau meminta konfirmasi meninggalkan form berisi data. Bukti pengeluaran 1–10 dengan status per foto. Input file hidden tidak mengambil lebar halaman. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).
+
+## Delta UI SM sesuai prototipe pengguna
+
+Empat tab; Beranda dengan header indigo–ungu, kartu ringkasan dan menu 3×2; Laporan dengan pil Kewajiban/Riwayat dan filter; form Keterangan → Foto → Konfirmasi; Keuangan dengan donut/agregasi server; Project/Drawing/Comms/Akun/Bantuan khusus workspace SM. Primitive shadcn dan portal bertema lokal SM; Office/SPV tidak diubah temanya. Tampilan terakhir disesuaikan dari source HTML; pengecekan browser dihentikan sesuai permintaan pengguna.

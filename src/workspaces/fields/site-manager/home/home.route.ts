@@ -1,4 +1,4 @@
 import { Router } from "express";
-import { FieldBootstrapController } from "../../../../shared/field-home/field-bootstrap.controller.js";
+import { ManagerHomeController } from "./manager-home.controller.js";
 export const homeRouter = Router();
-homeRouter.get("/", FieldBootstrapController.get);
+homeRouter.get("/", ManagerHomeController.get);

@@ -1,5 +1,11 @@
 # 05 — Kontrak API yang dimount
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 Base `/api/v1`; respons JSON umumnya `ResponseHelper` dengan `success`, `message`, `data` dan `meta` bila paginasi. Endpoint file, CSV dan PDF mengirim konten biner/teks. Detail payload, validasi, status dan error harus dibaca dari `*.validation.ts`, controller dan `core/errors/errors.ts`; tabel ini memetakan **route aktif**, bukan seluruh DTO lama.
 
 | Namespace | Endpoint aktif utama | Akses |
@@ -164,3 +170,7 @@ Create expense dan sesi unggah `expense-proof` menolak tanggal mendatang dengan 
 ## Bukti pengeluaran 1–10
 
 Create expense menerima `proofStoredFileIds` opsional berisi 1–10 UUID unik dan terurut. `proofStoredFileId` tetap wajib sebagai bukti utama dan harus sama dengan ID pertama. Payload lama tanpa array tetap berarti satu bukti. Semua file wajib READY dengan pemilik, target expense dan area yang sesuai. Respons memuat `proofPhotos: [{ storedFileId, sortOrder, contentPath }]`; field bukti utama lama tetap tersedia. Retry expense ID/payload identik idempotent; perubahan daftar/order dengan ID sama menghasilkan CONFLICT. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).
+
+## Delta kontrak SM aktif pada branch
+
+Prefix `/api/v1/fields/site-manager`: home menambah summary/project preview; `projects/managed` dan `projects/:id/managed-summary`; `reports/form-context`, POST/GET-status/DELETE `reports/upload-sessions`; weekly/urgent menambah sessionId dan urgent eventDate. Obligations kini `{items,summary,projects,meta}`; list SM memakai preview/photoCount. Expense menambah context/category/areaBreakdown dan `export.xlsx`. Rincian method, payload dan error aktual tercantum dalam laporan implementasi. Client baru memerlukan BE/schema yang sesuai, bukan kontrak baseline sebelum paket ini.
