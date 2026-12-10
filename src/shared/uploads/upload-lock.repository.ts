@@ -5,6 +5,9 @@ import { DOMAIN_REFERENCE_SELECT, hasAnyDomainReference } from "./upload-session
 /** Lock order: report parent (if present), then StoredFile IDs in sorted order. */
 export async function lockUploadFiles(tx: Prisma.TransactionClient, ids: string[]) {
   if (!ids.length) return;
+  await tx.$queryRaw(Prisma.sql`SELECT sm.id FROM site_manager_report_submissions sm
+    WHERE EXISTS (SELECT 1 FROM stored_files sf WHERE sf.id IN (${Prisma.join([...new Set(ids)].sort())})
+      AND sf.target_type='SITE_MANAGER_REPORT' AND sf.target_id=sm.report_id) ORDER BY sm.id FOR UPDATE`);
   const parents = await tx.reportUploadSessionPhoto.findMany({
     where: { storedFileId: { in: ids } }, select: { sessionId: true },
   });

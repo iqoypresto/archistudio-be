@@ -1,5 +1,11 @@
 # 03 — Desain sistem E2E saat ini
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 ```mermaid
 flowchart LR
   Browser[Next.js FE: UI, form, cache] -->|/api/v1, cookie + CSRF| API[Express BE]
@@ -100,3 +106,7 @@ Home memakai agregasi SQL kalender assignment aktif; FE membaca `assignmentSumma
 ## Audit query SPV lanjutan
 
 Prisma Client menjadi default. ProjectReadRepository memakai predicate relasi assignment aktif langsung tanpa SELECT ID pendahulu. UploadImageResult findUnique/upsert, RuntimeLease release deleteMany, dan cleanup RateLimitBucket deleteMany menggantikan SQL sederhana. Kalender laporan, row/advisory locks, atomic counter dan conditional lease claim tetap hybrid SQL berparameter. [Pemetaan E2E dan alasan per query](AUDIT-QUERY-SPV-2026-12-09.md). Tidak ada perubahan schema/dependency.
+
+## Delta arsitektur SM
+
+Workspace SM memiliki home/project/finance reader dan renderer XLSX sendiri. Shared report session/write/submit repository hanya dipakai bersama uploader/file policy dan SM; controller tetap validasi → service → repository. Semua file ID dipagari target/area/actor; transaksi mengikat report/foto/hash/status. Auth cookie/CSRF dan Office CSV dipertahankan.

@@ -1,0 +1,30 @@
+import { ExpenseCategory } from "@prisma/client";
+import { ResponseError } from "../../../../../core/errors/response-error.util.js";
+import type { ManagerExpenseRow } from "../manager-expense.repository.js";
+export const CATEGORIES: { key: ExpenseCategory; label: string }[] = [
+  { key: "MATERIAL_SUPPLIES", label: "Material / perlengkapan" }, { key: "LODGING", label: "Penginapan / kos" },
+  { key: "MEAL", label: "Makan / minum" }, { key: "TRANSPORT_FUEL", label: "Transportasi / bensin" }, { key: "OTHER", label: "Lainnya" },
+];
+export interface WorkbookContext { projectCode: string; projectName: string; managerName: string; weekStart: string; weekEnd: string; generatedDate: string;
+  areaId?: string; category?: ExpenseCategory; areas: { id: string; code: string; name: string }[] }
+export function excelAmount(value: bigint) {
+  if (value > 999999999999999n || value < -999999999999999n) throw new ResponseError("EXPENSE_EXPORT_PRECISION");
+  return Number(value);
+}
+export function workbookData(transactions: ManagerExpenseRow[], context: WorkbookContext) {
+  const total = excelAmount(transactions.reduce((sum, r) => sum + r.amount, 0n));
+  const sum = (items: ManagerExpenseRow[]) => excelAmount(items.reduce((acc, r) => acc + r.amount, 0n));
+  const photos = (items: ManagerExpenseRow[]) => items.reduce((acc, r) => acc + Number(r.proofPhotoCount), 0);
+  const master = [...new Map([...context.areas, ...transactions.map(r => ({ id: r.areaId, code: r.areaCode, name: r.areaName }))].map(a => [a.id, a])).values()]
+    .filter(a => !context.areaId || a.id === context.areaId).sort((a, b) => a.code.localeCompare(b.code));
+  const areas = master.map(a => { const rows = transactions.filter(t => t.areaId === a.id); return { ...a, amount: sum(rows), count: rows.length,
+    photos: photos(rows), supervisor: [...new Set(rows.map(r => r.supervisorName))].join(", ") || "—" }; });
+  const categories = CATEGORIES.map(c => { const rows = transactions.filter(t => t.category === c.key); return { ...c, amount: sum(rows), count: rows.length, photos: photos(rows) }; });
+  const days: { date: string; amount: number; count: number; photos: number }[] = [];
+  for (let d = context.weekStart; d <= context.weekEnd && d <= context.generatedDate;) {
+    const rows = transactions.filter(t => t.expenseDate.toISOString().slice(0, 10) === d);
+    days.push({ date: d, amount: sum(rows), count: rows.length, photos: photos(rows) });
+    d = new Date(Date.parse(d + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+  }
+  return { total, sum, photos, areas, categories, days };
+}

@@ -1,5 +1,11 @@
 # 04 — Basis data dan ERD saat ini
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 Sumber implementasi adalah `be/prisma/schema.prisma` dan migrasi SQL. Relasi utama:
 
 ```mermaid
@@ -100,3 +106,7 @@ Tidak ada perubahan schema/migrasi baru untuk paket ini. Query menggunakan tabel
 ## ExpenseProof (migrasi terverifikasi pada database terhubung)
 
 Expense 1:N ExpenseProof; StoredFile 1:0..1 ExpenseProof. Field: id, expenseId (FK cascade), storedFileId (FK unik), sortOrder (0–9), unik (expenseId, sortOrder). Kolom Expense.proofStoredFileId tetap untuk kompatibilitas; migrasi backfill bukti lama ke urutan 0. Seluruh referensi attachment ikut pemeriksaan akses dan cleanup. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).
+
+## Delta schema SM — belum dipasang pada database aplikasi
+
+`SiteManagerReport.eventDate DATE NULL`; model `SiteManagerReportSubmission` mengikat author/area/reportId/type/weekStart/eventDate, status/expiry, submittedReportId unik dan payloadHash. Terdapat FK/check/unique/index serta trigger assignment SM. Migrasi `20261210120000_site_manager_e2e` telah diuji dari layout pra-SM pada database dummy lokal; membutuhkan fungsi `app_lock_assignment_area()` dari migrasi sebelumnya. Legacy urgent tetap NULL. Lihat laporan implementasi sebelum menjalankan migrasi pada target lain.

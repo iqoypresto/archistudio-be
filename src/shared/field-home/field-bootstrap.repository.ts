@@ -25,7 +25,7 @@ export class FieldBootstrapRepository {
         siteManagerId: userId,
         startDate: { lte: asOf },
         OR: [{ endDate: null }, { endDate: { gte: asOf } }],
-        area: { deletedAt: null, project: { deletedAt: null } },
+        area: { deletedAt: null, project: { deletedAt: null, archivedAt: null, status: { not: "SELESAI" } } },
       },
       select: {
         id: true, startDate: true, endDate: true,

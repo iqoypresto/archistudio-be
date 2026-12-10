@@ -1,5 +1,11 @@
 # 02 — PRD dan status implementasi E2E
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 Status dibandingkan dengan source BE/FE pada branch `fix/upload-report-hardening`, 9 Desember 2026. Ini adalah kebutuhan **dan** status implementasinya; `Ada di kode` tidak berarti sudah diuji di browser atau production. ID `BR-*` lama dipertahankan sebagai rujukan keputusan; katalog rinci historis berada di `be/docs/architecture-revision/02-prd.md` dan dapat memuat aturan yang kemudian dibatalkan.
 
 | Kebutuhan / rujukan | Perilaku yang disetujui | Status kode saat audit |
@@ -113,3 +119,7 @@ Seluruh hasil browser/Drive dan aktivasi environment masih terbuka dalam [rencan
 ## Perbaikan SPV disetujui 9 Desember 2026
 
 US-28 dan US-34/35 diperinci pada [rancangan SPV](RANCANGAN-PERBAIKAN-SPV-2026-12-09.md). Home menampilkan Tepat Waktu/Terlambat/Belum Dikirim selama penugasan pada area/project aktif; hitungan seluruhnya BE, termasuk kewajiban hari ini dan minggu sebelumnya. Pengeluaran baru hanya untuk assignment aktif dan tanggal yang tercakup; riwayat milik sendiri tetap tersedia per project/area/minggu. Caption foto menggunakan modal; filter daftar laporan dihapus, filter Riwayat tetap. Uji manual SM ditangani pengguna.
+
+## Delta kebutuhan SM pada branch implementasi
+
+US-32/33: empat tab, kewajiban/susulan terpisah dari lateness, form bertahap dengan sesi dan tanggal kejadian. US-36: cakupan expense per tanggal penugasan, agregasi backend dan XLSX dua sheet pilihan pengguna. SM-00–SM-14 telah dikerjakan pada level kode/dokumentasi; validasi lingkungan nyata yang belum dilakukan tetap pending sesuai laporan implementasi, bukan dianggap lolos.

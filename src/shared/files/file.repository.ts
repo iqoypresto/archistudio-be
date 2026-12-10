@@ -8,10 +8,9 @@ export class FileRepository {
         reportPhoto: { select: { report: { select: {
           supervisorId: true,
           reportDate: true,
-          area: { select: {
+          area: { select: { deletedAt: true, project: { select: { deletedAt: true } },
             assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
             siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } },
-            project: { select: { id: true } },
           } },
         } } } },
         paymentRecord: { select: { id: true } },
@@ -24,15 +23,15 @@ export class FileRepository {
           type: true,
           routineWeekStart: true,
           submittedAt: true,
-          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+          area: { select: { deletedAt: true, project: { select: { deletedAt: true } }, siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
         } } } },
         expensePhoto: { select: { expense: { select: {
           supervisorId: true, expenseDate: true,
-          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+          area: { select: { deletedAt: true, project: { select: { deletedAt: true } }, siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
         } } } },
         expenseProof: { select: {
           supervisorId: true, expenseDate: true,
-          area: { select: { siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
+          area: { select: { deletedAt: true, project: { select: { deletedAt: true } }, siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },
         } },
       },
     });

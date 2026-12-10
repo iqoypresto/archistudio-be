@@ -1,5 +1,11 @@
 # 07 — Status pekerjaan, gate dan tindak lanjut
 
+## Implementasi SM — 10 Desember 2026
+
+Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+
+[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+
 Baseline audit sebelum paket SPV terbaru: perbaikan unggah/laporan pada branch `fix/upload-report-hardening` di kedua repo, 9 Desember 2026. Implementasi arsitektur dan pembersihan sudah di-merge. Dokumen sinkronisasi ini baru tersedia bagi tim setelah commit masing-masing repo di-push. Hindari menganggap status dokumen lama “rencana” sebagai pekerjaan yang belum dimulai atau seluruh AC lama sebagai sudah selesai.
 
 | Area | Status | Langkah berikutnya |
@@ -8,10 +14,10 @@ Baseline audit sebelum paket SPV terbaru: perbaikan unggah/laporan pada branch `
 | Laporan SPV tertua/WIB, weekly/urgent SM | Implementasi dan tes otomatis ada | Uji E2E dengan akun/DB/Drive nyata termasuk submit terlambat dan upload. |
 | Revisi laporan SPV `US-37` historis | Dibatalkan oleh keputusan tim | Jangan dibangun atau dihitung sebagai gap. Tandai spesifikasi lama sebagai arsip. |
 | Revisi expense yang disebut spesifikasi lama | Tidak ada alur aktif; status keputusan belum dipastikan di sini | Hanya jika tim masih menginginkan fitur ini, tetapkan kebutuhan baru secara eksplisit. |
-| Ekspor expense | CSV ada | Jika `.xlsx` benar-benar diperlukan, tetapkan requirement dan implementasi baru. |
+| Ekspor expense | CSV Office dan XLSX SM tersedia di branch | Terapkan schema/BE/FE sesuai gate paket SM; template pengguna dua sheet. |
 | Migrasi UTC 41 kolom | SQL disiapkan, belum diterapkan | Backup, validasi timestamp historis, staging, pemeriksaan epoch/default/index. |
 | Security production | Cookie/CSRF dan guard ada, CSP masih Report-Only | Audit XSS/CSP, secret, script development, CORS/proxy/HTTPS, sesi browser nyata. |
-| Kasus bisnis penugasan lama | Dua keputusan masih terbuka | Tentukan akses SM sesudah penugasan berakhir dan backlog SPV sesudah pindah. |
+| Kasus bisnis penugasan lama | Susulan weekly SM telah diputuskan/diimplementasikan | Scope SPV tetap policy existing; periksa matriks akses dan gate staging paket SM. |
 
 ## Pemeriksaan sebelum merge/rilis
 
@@ -84,3 +90,15 @@ Eksekusi solo E2E pada working tree develop. [Rancangan disetujui](RANCANGAN-PER
 ## Lanjutan SPV
 
 Implementasi tanggal/back/viewport dan batch bukti selesai di kode. Migrasi expense_proofs dan backfill database terhubung telah diverifikasi lewat SELECT: 10/10 catatan memiliki bukti utama, tanpa migrasi pending. Pengujian transaksi baru/perangkat nyata masih mengikuti checklist manual. Lihat [IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md).
+
+## Status task paket SM
+
+| Task | Status akhir |
+| --- | --- |
+| SM-00 | Renderer template native chart/cache dinamis, tanpa dependency produksi baru; tes dan parser independen lulus. Native Excel/Sheets tetap pending. |
+| SM-01/02 | Policy/DTO/error, schema dan SQL additive selesai; SQL hanya diuji lokal. |
+| SM-03/04/05 | Kewajiban/history/context, sesi/kuota/idempotensi/cleanup, form/draft selesai; race dan scope diuji PostgreSQL/HTTP nyata. |
+| SM-06/07/08/09 | Shell/Home/Project, riwayat/detail/viewer SM dan SPV reader selesai. |
+| SM-10/11/12 | Finance/filter/summary/XLSX, Drawing/Comms dan Akun/Bantuan selesai. |
+| SM-13 | BE 212 tes, FE 103 tes; typecheck/lint/build dan boundary lulus. Browser dihentikan pengguna; staging HTTPS/Drive/Android/native Excel pending. |
+| SM-14 | Dokumen hasil/kontrak/gate penerapan tersinkron. Commit/push/deploy belum dilakukan. |

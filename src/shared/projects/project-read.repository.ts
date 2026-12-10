@@ -49,7 +49,7 @@ static async findManyAndCount(params: FindProjectsParams): Promise<[ProjectListI
     };
 
     return Promise.all([
-      prisma.project.findMany({ where, select: projectSelect, skip: params.skip, take: params.take, orderBy }),
+      prisma.project.findMany({ where, select: params.siteManagerUserId ? { ...projectSelect, _count: { select: { areas: { where: areaWhere } } } } : projectSelect, skip: params.skip, take: params.take, orderBy }),
       prisma.project.count({ where }),
     ]);
   }
@@ -96,7 +96,7 @@ static async findById(
         ...projectSelect,
         _count: {
           select: {
-            areas: { where: { deletedAt: null } },
+            areas: { where: siteManagerUserId ? areaWhere : { deletedAt: null } },
             drawings: { where: { archivedAt: null } },
             commsEntries: true,
             documents: true,

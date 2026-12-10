@@ -36,6 +36,12 @@ export class UploadCleanerRepository {
         ...DOMAIN_REFERENCE_SELECT, uploadSession: true, reportUploadSessionPhoto: { include: { session: true } },
       } });
       if (!file || hasAnyDomainReference(file) || file.status === "DELETED") return null;
+      if (file.targetType === "SITE_MANAGER_REPORT") {
+        const session = await tx.siteManagerReportSubmission.findUnique({ where: { reportId: file.targetId } });
+        if (session && (session.status === "SUBMITTED" || session.status === "FINALIZING" ||
+          (session.status === "OPEN" && session.expiresAt > now))) return null;
+        if (session?.status === "OPEN") await tx.siteManagerReportSubmission.update({ where: { id: session.id }, data: { status: "EXPIRED" } });
+      }
       const parent = file.reportUploadSessionPhoto;
       if (parent?.status === "ATTACHED") return null;
       if (parent?.session.status === "FINALIZING" && parent.session.expiresAt > now) return null;

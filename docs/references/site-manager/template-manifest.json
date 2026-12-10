@@ -1,0 +1,17 @@
+{
+  "templateVersion": "sm-expense-client-reference-v1",
+  "selectedOn": "2026-12-10",
+  "status": "temporary-approved-reference-pending-client-revisions",
+  "fileName": "Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx",
+  "sha256": "36399864484bd8de5146db8d1b4a5fcfbbcd9abb1fc82f8057bd6e4e333a2709",
+  "byteLength": 16605,
+  "sheets": [
+    "Dashboard & Rekap",
+    "Data Transaksi"
+  ],
+  "productionImplemented": false,
+  "note": "Reference bytes preserved without modification. Dummy values are not production data.",
+  "implementationBranch": "feat/site-manager-e2e",
+  "rendererImplemented": true,
+  "deployed": false
+}

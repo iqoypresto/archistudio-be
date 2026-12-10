@@ -31,7 +31,7 @@ export class ExpenseService {
     const managerId = user.role === Role.SITE_MANAGER ? user.id : undefined;
     const filters = { ...query, dateFrom: query.dateFrom ? date(query.dateFrom) : undefined, dateTo: query.dateTo ? date(query.dateTo) : undefined, supervisorId, managerId };
     const [rows, totalItems] = managerId
-      ? await ExpenseRepository.findManyForSiteManager({ managerId, projectId: query.projectId, areaId: query.areaId, dateFrom: filters.dateFrom, dateTo: filters.dateTo }, (query.page - 1) * query.pageSize, query.pageSize)
+      ? await ExpenseRepository.findManyForSiteManager({ managerId, projectId: query.projectId, areaId: query.areaId, category: query.category, dateFrom: filters.dateFrom, dateTo: filters.dateTo }, (query.page - 1) * query.pageSize, query.pageSize)
       : await ExpenseRepository.findMany(filters, (query.page - 1) * query.pageSize, query.pageSize);
     return { data: rows.map(row => ExpenseService.present(row)), meta: { page: query.page, pageSize: query.pageSize, totalItems, totalPages: Math.ceil(totalItems / query.pageSize), hasNextPage: query.page * query.pageSize < totalItems, hasPreviousPage: query.page > 1 } };
   }

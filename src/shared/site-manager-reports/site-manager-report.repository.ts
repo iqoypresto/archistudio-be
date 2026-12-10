@@ -1,13 +1,12 @@
 import { BUSINESS_TIMEZONE } from "../../core/time/business-date.js";
-import { Prisma, SiteManagerReportType, StoragePurpose, StorageTargetType, StoredFileStatus } from "@prisma/client";
+import { Prisma, SiteManagerReportType } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
-import { ResponseError } from "../../core/errors/response-error.util.js";
 
-const REPORT_SELECT = {
-  id: true, type: true, routineWeekStart: true, bodyBlocks: true, submittedAt: true,
+export const REPORT_SELECT = {
+  id: true, type: true, eventDate: true, routineWeekStart: true, bodyBlocks: true, submittedAt: true,
   area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true } } } },
   author: { select: { id: true, name: true } },
-  photos: { orderBy: { position: "asc" as const }, select: { storedFileId: true, caption: true, position: true } },
+  photos: { orderBy: { position: "asc" as const }, select: { storedFileId: true, caption: true, position: true, storedFile: { select: { fileName: true, mimeType: true, sizeBytes: true } } } },
 };
 
 function managerAssignmentScope(userId: string) {
@@ -22,29 +21,18 @@ function managerAssignmentScope(userId: string) {
 }
 
 export class SiteManagerReportRepository {
+  static findProjects(userId: string) {
+    return prisma.$queryRaw<{ id: string; code: string; name: string }[]>(Prisma.sql`
+      SELECT DISTINCT p.id,p.code,p.name FROM site_manager_reports sr JOIN areas a ON a.id=sr.area_id JOIN projects p ON p.id=a.project_id
+      WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND ${managerAssignmentScope(userId)} ORDER BY p.name,p.id`);
+  }
   static findObligations(userId: string, dueDate: Date, weekStart: Date) {
     return prisma.siteManagerAssignment.findMany({
-      where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null, archivedAt: null } } },
+      where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null } } },
       select: {
-        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, submittedAt: true } } } },
+        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true, archivedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, submittedAt: true } } } },
       },
       orderBy: { area: { code: "asc" } },
-    });
-  }
-
-  static async assertAssignment(areaId: string, userId: string, date: Date): Promise<boolean> {
-    return Boolean(await prisma.siteManagerAssignment.findFirst({ where: { areaId, siteManagerId: userId, startDate: { lte: date }, OR: [{ endDate: null }, { endDate: { gte: date } }], area: { deletedAt: null, project: { deletedAt: null, archivedAt: null } } }, select: { id: true } }));
-  }
-
-  static async create(input: { id: string; areaId: string; authorId: string; type: SiteManagerReportType; weekStart: Date | null; blocks: Prisma.InputJsonValue; photos: { storedFileId: string; caption: string; position: number }[] }) {
-    return prisma.$transaction(async (tx) => {
-      const fileIds = input.photos.map((item) => item.storedFileId);
-      const readyFiles = fileIds.length ? await tx.storedFile.findMany({ where: { id: { in: fileIds }, status: StoredFileStatus.READY, purpose: StoragePurpose.SITE_MANAGER_REPORT_PHOTO, targetType: StorageTargetType.SITE_MANAGER_REPORT, targetId: input.id, targetQualifier: input.areaId, uploadedById: input.authorId }, select: { id: true } }) : [];
-      if (readyFiles.length !== fileIds.length) throw new ResponseError("SITE_MANAGER_REPORT_PHOTO_INVALID");
-      return tx.siteManagerReport.create({
-        data: { id: input.id, areaId: input.areaId, authorId: input.authorId, type: input.type, routineWeekStart: input.weekStart, bodyBlocks: input.blocks, photos: { create: input.photos } },
-        select: REPORT_SELECT,
-      });
     });
   }
 
@@ -52,15 +40,20 @@ export class SiteManagerReportRepository {
     const scope = userId ? Prisma.sql`AND ${managerAssignmentScope(userId)}` : Prisma.empty;
     return prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT sr.id FROM site_manager_reports sr
-      WHERE sr.id = ${id} ${scope}
+      WHERE sr.id = ${id} ${scope} AND EXISTS (SELECT 1 FROM areas a JOIN projects p ON p.id=a.project_id WHERE a.id=sr.area_id AND a.deleted_at IS NULL AND p.deleted_at IS NULL)
       LIMIT 1
     `).then(async (rows) => rows.length
       ? prisma.siteManagerReport.findUnique({ where: { id }, select: REPORT_SELECT })
       : null);
   }
 
-  static async findMany(userId: string | undefined, skip: number, take: number) {
-    const scope = userId ? Prisma.sql`WHERE ${managerAssignmentScope(userId)}` : Prisma.empty;
+  static async findMany(userId: string | undefined, skip: number, take: number, filters: { projectId?: string; areaId?: string; type?: string } = {}) {
+    const conditions = [Prisma.sql`EXISTS (SELECT 1 FROM areas a JOIN projects p ON p.id=a.project_id WHERE a.id=sr.area_id AND a.deleted_at IS NULL AND p.deleted_at IS NULL)`];
+    if (userId) conditions.push(managerAssignmentScope(userId));
+    if (filters.areaId) conditions.push(Prisma.sql`sr.area_id=${filters.areaId}`);
+    if (filters.projectId) conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM areas a WHERE a.id=sr.area_id AND a.project_id=${filters.projectId})`);
+    if (filters.type) conditions.push(Prisma.sql`sr.type::text=${filters.type}`);
+    const scope = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
     const [ids, countRows] = await Promise.all([
       prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT sr.id FROM site_manager_reports sr

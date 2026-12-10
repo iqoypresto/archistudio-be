@@ -29,7 +29,8 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "audit:boundaries": "node scripts/check-boundaries.cjs",
     "clean": "node scripts/clean-build.cjs",
-    "typecheck:scripts": "tsc -p tsconfig.scripts.json"
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "test:sm-e2e": "tsx scripts/verify-site-manager-e2e.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^6.19.3",

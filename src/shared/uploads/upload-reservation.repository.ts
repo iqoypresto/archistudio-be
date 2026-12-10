@@ -1,6 +1,8 @@
 import { DriveUploadSessionStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
+import { lockManagerSession } from "../site-manager-reports/site-manager-session.repository.js";
+import { assertManagerWrite } from "../site-manager-reports/site-manager-write.repository.js";
 import { lockReportUpload } from "./upload-lock.repository.js";
 import type { CreateStoredUploadInput } from "./upload-session.repository.js";
 
@@ -18,6 +20,7 @@ export class UploadReservationRepository {
         storedFile: { uploadedById: input.uploadedById, status: "UPLOADING" },
       } });
       if (active >= 30) throw new ResponseError("RATE_LIMITED");
+      if (input.targetType === "SITE_MANAGER_REPORT") await UploadReservationRepository.reserveManagerSlot(tx, input);
       if (input.reportSessionId) await UploadReservationRepository.reserveReportSlot(tx, input.reportSessionId);
       const { reportSessionId, requestId, sessionUriCiphertext, expiresAt, ...data } = input;
       const storedFile = await tx.storedFile.create({ data });
@@ -27,6 +30,17 @@ export class UploadReservationRepository {
       if (reportSessionId) await tx.reportUploadSessionPhoto.create({ data: { sessionId: reportSessionId, storedFileId: storedFile.id } });
       return { storedFile, uploadSession };
     });
+  }
+
+  private static async reserveManagerSlot(tx: Prisma.TransactionClient, input: CreateStoredUploadInput) {
+    const context = await tx.siteManagerReportSubmission.findFirst({ where: { reportId: input.targetId, authorId: input.uploadedById } });
+    if (!context) throw new ResponseError("SM_SESSION_INVALID");
+    await assertManagerWrite(tx, context, true);
+    await lockManagerSession(tx, input.targetId);
+    const session = await tx.siteManagerReportSubmission.findUnique({ where: { id: context.id } });
+    if (!session || session.areaId !== input.targetQualifier || session.status !== "OPEN" || session.expiresAt <= new Date()) throw new ResponseError("SM_SESSION_INVALID");
+    const count = await tx.storedFile.count({ where: { targetType: "SITE_MANAGER_REPORT", targetId: input.targetId, status: { notIn: ["DELETED", "DELETE_PENDING"] } } });
+    if (count >= 20) throw new ResponseError("INVALID_PHOTO_COUNT");
   }
 
   private static reuse(prior: NonNullable<Awaited<ReturnType<typeof prisma.driveUploadSession.findUnique>>> & {

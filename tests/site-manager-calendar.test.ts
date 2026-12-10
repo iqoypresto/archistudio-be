@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { weeklyObligations } from "../src/workspaces/fields/site-manager/reports/site-manager-obligation.helper.js";
+import { SiteManagerReportValidation } from "../src/shared/site-manager-reports/site-manager-report.validation.js";
+import { managerContextSchema } from "../src/workspaces/fields/site-manager/reports/site-manager-context.validation.js";
+import { assertManagerWrite } from "../src/shared/site-manager-reports/site-manager-write.repository.js";
+import type { Prisma } from "@prisma/client";
+const uid = "11111111-1111-4111-8111-111111111111";
+function assignment(submittedAt?: Date) { return { startDate: new Date("2026-11-30"), endDate: new Date("2026-12-05"), area: {
+  id: "area", code: "A", name: "Area", project: { id: "project", code: "P", name: "Project", startDate: new Date("2026-11-30"), endDate: new Date("2026-12-05") },
+  siteManagerReports: submittedAt ? [{ id: "report", routineWeekStart: new Date("2026-11-30"), submittedAt }] : [],
+} }; }
+describe("SM AC01–04: independent submission/timeliness and bounded historical responsibility", () => {
+  afterEach(() => vi.useRealTimers());
+  it("keeps old missing weekly after assignment/project ends and deduplicates overlapping assignments", () => {
+    const result = weeklyObligations([assignment(), assignment()], "2026-12-07", new Date("2026-12-10T01:00:00Z"));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ weekStart: "2026-11-30", submissionState: "MISSING", timeliness: "LATE", canCreate: true });
+  });
+  it.each([0, 1])("counts cutoff +%i ms independently from submission", ms => {
+    const submitted = new Date(Date.parse("2026-12-05T11:00:00Z") + ms);
+    const result = weeklyObligations([assignment(submitted)], "2026-11-30", new Date("2026-12-05T11:00:00Z"));
+    expect(result[0]).toMatchObject({ submissionState: "SUBMITTED", timeliness: ms ? "LATE" : "ON_TIME", canCreate: false });
+  });
+  it("excludes already submitted old weeks from missing backlog", () => {
+    expect(weeklyObligations([assignment(new Date("2026-12-06"))], "2026-12-07", new Date("2026-12-10"))).toEqual([]);
+  });
+  it("requires session, urgent date, distinct photos/positions and SM captions", () => {
+    const body = { sessionId: uid, reportId: uid, areaId: uid, eventDate: "2026-12-10", bodyBlocks: [{ type: "paragraph", text: "Keterangan" }], photos: [{ storedFileId: uid, caption: "Bukti", position: 0 }] };
+    expect(SiteManagerReportValidation.BODY.urgent.safeParse(body).success).toBe(true);
+    expect(SiteManagerReportValidation.BODY.urgent.safeParse({ ...body, sessionId: undefined }).success).toBe(false);
+    expect(SiteManagerReportValidation.BODY.urgent.safeParse({ ...body, eventDate: undefined }).success).toBe(false);
+    expect(SiteManagerReportValidation.BODY.urgent.safeParse({ ...body, photos: [...body.photos, ...body.photos] }).success).toBe(false);
+    expect(managerContextSchema.safeParse({ areaId: uid, type: "WEEKLY", weekStart: "2026-12-07", eventDate: "2026-12-10" }).success).toBe(false);
+  });
+  it("rejects future urgent and non-Monday/future weekly before querying assignments", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-10T01:00:00Z"));
+    const tx = { siteManagerAssignment: { findFirst: vi.fn() } } as unknown as Prisma.TransactionClient;
+    const input = { authorId: uid, areaId: uid, type: "URGENT" as const, eventDate: new Date("2026-12-11"), weekStart: null };
+    await expect(assertManagerWrite(tx, input)).rejects.toMatchObject({ code: "REPORT_DATE_IN_FUTURE" });
+    await expect(assertManagerWrite(tx, { ...input, type: "WEEKLY", eventDate: null, weekStart: new Date("2026-12-08") })).rejects.toMatchObject({ code: "INVALID_WEEK_START" });
+    await expect(assertManagerWrite(tx, { ...input, type: "WEEKLY", eventDate: null, weekStart: new Date("2026-12-14") })).rejects.toMatchObject({ code: "INVALID_WEEK_START" });
+    expect(tx.siteManagerAssignment.findFirst).not.toHaveBeenCalled();
+  });
+  it("weekly allows archive policy while urgent requires current assignment plus event date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-10T01:00:00Z"));
+    const find = vi.fn().mockResolvedValue({ area: { id: "area" } });
+    const tx = { siteManagerAssignment: { findFirst: find } } as unknown as Prisma.TransactionClient;
+    await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "WEEKLY", weekStart: new Date("2026-11-30"), eventDate: null });
+    expect(find.mock.calls[0]?.[0].where.area.project.AND).toEqual(expect.arrayContaining([
+      { OR: [{ archivedAt: null }, { archivedAt: { gte: new Date("2026-12-04T17:00:00Z") } }] },
+    ]));
+    await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") });
+    expect(find.mock.calls[1]?.[0].where.AND[0]).toMatchObject({ startDate: { lte: new Date("2026-12-10") } });
+    expect(JSON.stringify(find.mock.calls[1])).toContain('"archivedAt":null');
+    find.mockResolvedValue(null);
+    await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") })).rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
+  });
+});
