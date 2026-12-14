@@ -20,6 +20,7 @@ export class UploadImageRepository {
     return prisma.$transaction(async (tx) => {
       await lockUploadFiles(tx, [id]);
       const file = await tx.storedFile.findUniqueOrThrow({ where: { id }, include: { reportUploadSessionPhoto: { include: { session: true } } } });
+      if (!file.driveFileId?.trim()) throw new ResponseError("INVALID_FILE_REFERENCE");
       if (file.status === "READY") return file;
       if (file.status !== "UPLOADING" || (file.reportUploadSessionPhoto && file.reportUploadSessionPhoto.session.status !== "UPLOADING")) {
         throw new ResponseError("INVALID_FILE_REFERENCE");
