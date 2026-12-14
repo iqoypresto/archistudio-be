@@ -6,6 +6,14 @@ import { verifyAccessToken } from "../../core/security/jwt.util.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
 
 export class AuthMiddleware {
+  /** Entry session checks can reject anonymous requests without JWT/DB work or a futile refresh. */
+  static requireSessionCookie(req: Request, _res: Response, next: NextFunction): void {
+    if (!readCookie(req, AUTH_COOKIES.access) && !readCookie(req, AUTH_COOKIES.refresh)) {
+      throw new ResponseError("AUTH_SESSION_MISSING");
+    }
+    next();
+  }
+
   /** Memverifikasi cookie JWT, sesi aktif dan akun terbaru, lalu mengisi req.user. */
   static async authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
     if (req.user) {

@@ -9,4 +9,4 @@ authRouter.get("/csrf", AuthController.csrf);
 authRouter.post("/login", RateLimitMiddleware.login, AuthController.login);
 authRouter.post("/refresh", AuthController.refresh);
 authRouter.post("/logout", AuthController.logout);
-authRouter.get("/me", AuthMiddleware.authenticate, AuthController.getMe);
+authRouter.get("/me", AuthMiddleware.requireSessionCookie, AuthMiddleware.authenticate, AuthController.getMe);
