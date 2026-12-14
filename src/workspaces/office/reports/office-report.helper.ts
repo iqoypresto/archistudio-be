@@ -124,7 +124,6 @@ export function mapOfficeReportDetail(record: OfficeReportDetailRecord): OfficeR
     weather: record.weather,
     workerCount: record.workerCount,
     noWorkReason: record.noWorkReason,
-    locationText: record.locationText,
     photos: record.photos.map((photo) => ({
       id: photo.id,
       storedFileId: photo.storedFileId,

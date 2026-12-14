@@ -61,7 +61,6 @@ export interface ReportMutationData {
   weather?: WeatherType | null;
   workerCount?: number | null;
   noWorkReason?: string | null;
-  locationText?: string | null;
 }
 
 export function buildPhotoCreateRows(photos: ReportPhotoInput[]) {

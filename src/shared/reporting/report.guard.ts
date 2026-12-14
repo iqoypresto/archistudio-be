@@ -35,7 +35,6 @@ export function extractMutationFields(body: SubmitNewBody): ReportMutationData {
     weather: body.weather,
     workerCount: body.workerCount,
     noWorkReason: body.noWorkReason,
-    locationText: body.locationText,
   };
 }
 

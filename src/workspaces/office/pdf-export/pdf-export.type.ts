@@ -18,7 +18,6 @@ export interface PdfAreaReportData {
   obstaclesText?: string | null;
   tomorrowPlanText?: string | null;
   noWorkReason?: string | null;
-  locationText?: string | null;
   isLate?: boolean;
   submittedAt?: string | null;
   signedByName?: string | null;

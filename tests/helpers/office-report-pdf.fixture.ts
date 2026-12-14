@@ -64,7 +64,6 @@ export function makeDetailRecord() {
     weather: WeatherType.CERAH,
     workerCount: 7,
     noWorkReason: null,
-    locationText: "Lantai 2 Sayap Barat",
     submittedAt: now,
     isLate: false,
     signedByName: "Budi Supervisor",

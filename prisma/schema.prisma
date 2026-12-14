@@ -139,7 +139,6 @@ model User {
   submittedReports     DailyReport[]         @relation("SupervisorReports")
   uploadedStoredFiles  StoredFile[]
   reportUploadSessions ReportUploadSession[]
-  reportUnlocks        ReportUnlock[]
   authoredSiteManagerReports SiteManagerReport[] @relation("SiteManagerReportAuthor")
   expenses Expense[] @relation("SupervisorExpenses")
   paymentRecords       PaymentRecord[]
@@ -214,7 +213,7 @@ model Area {
   expenses Expense[]
   reports     DailyReport[]
   reportUploadSessions ReportUploadSession[]
-  unlocks     ReportUnlock[]
+  @@unique([id, projectId], map: "areas_id_project_id_key")
   @@unique([projectId, code]) /// Lihat BR-13
   @@index([projectId, deletedAt])
   @@map("areas")
@@ -299,7 +298,7 @@ model Expense {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   project           Project         @relation(fields: [projectId], references: [id])
-  area              Area            @relation(fields: [areaId], references: [id])
+  area              Area            @relation(fields: [areaId, projectId], references: [id, projectId], map: "expenses_area_project_fkey")
   supervisor        User            @relation("SupervisorExpenses", fields: [supervisorId], references: [id])
   proof             StoredFile      @relation(fields: [proofStoredFileId], references: [id])
   @@index([supervisorId, expenseDate(sort: Desc), id(sort: Desc)])
@@ -323,7 +322,6 @@ model DailyReport {
   weather          WeatherType?
   workerCount      Int?             @map("worker_count")
   noWorkReason     String?          @map("no_work_reason")     /// Lihat BR-19
-  locationText     String?          @map("location_text")      /// Lihat BR-16
   submittedAt      DateTime?        @map("submitted_at") @db.Timestamptz(3)
   isLate           Boolean          @default(false) @map("is_late") /// Lihat BR-18 & BR-21
   signedByName     String?          @map("signed_by_name")     /// Lihat BR-26
@@ -441,18 +439,6 @@ model ReportPhoto {
   storedFile   StoredFile  @relation(fields: [storedFileId], references: [id])
   @@index([reportId, sortOrder])
   @@map("report_photos")
-}
-model ReportUnlock {
-  id                  String   @id @default(uuid())
-  areaId              String   @map("area_id")
-  unlockedById        String   @map("unlocked_by_id")
-  unlockedThroughDate DateTime @map("unlocked_through_date") @db.Date /// Lihat BR-22
-  reason              String
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  area                Area     @relation(fields: [areaId], references: [id])
-  unlockedBy          User     @relation(fields: [unlockedById], references: [id])
-  @@index([areaId, createdAt])
-  @@map("report_unlocks")
 }
 
 model ExternalPayee {

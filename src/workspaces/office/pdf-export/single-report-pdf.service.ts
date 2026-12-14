@@ -46,7 +46,6 @@ export class SingleReportPdfService {
       obstaclesText: record.obstaclesText,
       tomorrowPlanText: record.tomorrowPlanText,
       noWorkReason: record.noWorkReason,
-      locationText: record.locationText,
       isLate: record.isLate,
       submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
       signedByName: record.signedByName,

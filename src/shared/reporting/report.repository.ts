@@ -47,7 +47,7 @@ export class ReportRepository {
         where: params.where,
         skip: params.skip,
         take: params.take,
-        orderBy: params.orderBy,
+        orderBy: [params.orderBy, { id: "desc" }],
         select: REPORT_LIST_SELECT,
       }),
       prisma.dailyReport.count({ where: params.where }),
