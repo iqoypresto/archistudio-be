@@ -1,5 +1,13 @@
 # Serah terima tim — Fields SM/SPV dan auth — 14 Desember 2026
 
+## Paket laporan terbaru untuk tim
+
+Ambil develop FE/BE sebagai pasangan. Perubahan mencakup layar unggah/sukses khusus SM, pola nama foto RPT dengan photoOrder, validasi batch shared SM/SPV, pembacaan respons sesudah commit dan pemulihan error foto. Tidak ada migrasi, seed/reset, dependency baru atau kenaikan timeout global.
+
+Rujukan utama: [PRD](02-prd.md), [arsitektur](03-system-design.md), [integritas data](04-database-erd.md), [kontrak API](05-api-contract.md), [UI](06-ui-design.md), [status pekerjaan](07-development-plan.md) dan [checklist unggah](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md). Catatan teknis paket ini disatukan di dokumen existing tersebut.
+
+Verifikasi terbaru: 281 tes BE, 159 FE, typecheck aplikasi/scripts dan lint terkait lulus; delapan skenario browser fixture serta Back/success berurutan lulus. Pengukuran fase validasi database nyata 15 foto turun 5726->555 ms tanpa menulis laporan/foto. Bukan bukti waktu total submit; smoke write/commit 15-20 foto dan build production paket ini masih perlu dijalankan oleh tim pada lingkungan integrasi.
+
 Paket ini mencakup frontend dan backend. Keduanya dikirim melalui branch `feat/site-manager-home-account` dan digabungkan ke `develop`. Gunakan panduan ini sebagai titik masuk terbaru; laporan tanggal sebelumnya tetap menjadi jejak keputusan dan hasil pengujian pada checkpoint masing-masing.
 
 ## Mengambil perubahan

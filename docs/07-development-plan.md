@@ -1,5 +1,20 @@
 # 07 — Status pekerjaan, gate dan tindak lanjut
 
+## Status paket pengiriman/finalisasi SM-SPV - 14 Desember 2026
+
+| Pekerjaan | Status dan bukti |
+| --- | --- |
+| SM: ringkasan -> transfer -> sukses | Selesai; komponen sukses khusus SM, tema terang, Lottie lokal, reduced motion/fallback, batal aman dan replace/history cleanup. |
+| Nama foto SM | Selesai; field photoOrder 1-20 opsional, tanggal/kode dari server, pola RPT shared, pengganti unik dan kompatibilitas klien lama. |
+| Finalisasi SM/SPV | Selesai; aturan eligibility shared, batch ID SM, query sesi SPV lebih ramping, detail respons sesudah commit, lock/idempotensi/batas foto dipertahankan. Tidak ada migrasi atau perubahan timeout global. |
+| Pesan validasi/pemulihan | Selesai; error lokal pulih setelah pilihan valid; error server dipertahankan; retry OPEN tidak mengunggah ulang foto READY. |
+| Tes otomatis | 281 BE dengan maxWorkers=4, 159 FE; typecheck aplikasi/scripts dan lint terkait lulus. Uji awal BE tanpa batas worker mendapat satu timeout render PDF; rerun seluruh suite dengan worker terbatas lulus tanpa melonggarkan tes. |
+| Browser fixture | Delapan skenario: upload, cancel/Back, gagal upload, hasil unknown, urgent, fallback Lottie, validasi pulih, retry OPEN. Uji sukses/Back/dua laporan Rutin berurutan juga lulus; viewport 360/390/1440. Tidak membuat laporan nyata. |
+| Database nyata | Probe SELECT/lock tanpa perubahan data: 1 foto 1079->544 ms; 15 foto 5726->555 ms untuk fase validasi. Pemilik/target/area salah, status bukan READY dan referensi domain tidak eligible. |
+| Batas verifikasi | Sampel DB nyata 15 foto; 20 foto diuji fixture. Write/commit lengkap diuji transaksi mock. Smoke final 15-20 foto dengan pasangan FE/BE terbaru serta build production paket ini belum dijalankan. |
+
+Checklist tim: ambil develop BE/FE sebagai pasangan; tidak perlu migrasi/seed/package baru untuk paket ini. Ulangi smoke pada [panduan unggah existing](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md). Jangan melakukan seed/reset untuk memulihkan draft atau mengulang unggah yang sudah READY. Catatan verifikasi paket lama di bawah merupakan snapshot, bukan hitungan tes terbaru.
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.

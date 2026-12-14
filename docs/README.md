@@ -2,7 +2,7 @@
 
 ## Paket tim terbaru — 14 Desember 2026
 
-Mulai dari [Serah terima Fields SM/SPV dan auth](SERAH-TERIMA-TIM-2026-12-14.md): ringkasan perubahan, cara mengambil `develop` FE/BE, migrasi/client Prisma, batas seed dan checklist smoke tim. Verifikasi paket: 151 tes FE, 261 tes BE, lint penuh dan build FE lulus. Catatan tanggal sebelumnya adalah checkpoint historis.
+Mulai dari [Serah terima Fields SM/SPV dan auth](SERAH-TERIMA-TIM-2026-12-14.md): ringkasan perubahan, cara mengambil `develop` FE/BE, migrasi/client Prisma, batas seed dan checklist smoke tim. Paket laporan terbaru: 159 tes FE, 281 tes BE (maxWorkers=4), typecheck dan lint terkait lulus. Build production paket laporan terbaru belum diulang. Rujukan perilaku aktif ada di PRD, desain sistem, kontrak API, UI dan development plan; bukti/checklist ada di panduan uji unggah existing. Catatan tanggal sebelumnya adalah checkpoint historis.
 
 
 ## Perubahan schema dan seed — 13 Desember 2026

@@ -1,5 +1,13 @@
 # 01 — Brief dan keputusan produk aktif
 
+## Keputusan pengguna: pengiriman SM dan finalisasi SM/SPV - 14 Desember 2026
+
+Pengguna meminta ringkasan laporan SM Rutin/Mendesak yang sudah sesuai dipertahankan, proses kirim beralih langsung ke layar penuh dengan Lottie konstruksi yang disediakan, lalu sukses dalam tema terang MD SM. Animasi sukses dibuat khusus SM agar komponen Supervisor tidak berubah. Navigasi selesai harus memakai `router.replace` dan melepas history modal/form agar Back tidak membuka form pengiriman yang baru selesai.
+
+Persentase dan ukuran harus berasal dari progres byte/file aktual, tanpa polling database tambahan untuk menggambar angka. Pengguna juga menyetujui pola nama foto laporan untuk SM serta perbaikan validasi batch yang dapat dipakai bersama SPV bila aman.
+
+Uji manual pengguna memperlihatkan 15 foto berhasil terunggah tetapi finalisasi SM gagal karena transaksi Prisma 5 detik kedaluwarsa saat pemeriksaan file satu per satu. Ini dibedakan dari kegagalan upload. Keputusan: validasi SQL batch, detail respons sesudah commit, pertahankan keamanan/idempotensi dan timeout global. Scope perubahan tidak mencakup redesain sukses SPV, revisi aturan cutoff, atau perubahan schema.
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.

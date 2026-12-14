@@ -1,9 +1,10 @@
+import { readyReportPhotoWhere, hasExactReportPhotos } from "../uploads/report-photo-eligibility.js";
 import { lockSubmissionScope } from "./report-scope-lock.repository.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
 import { submissionContext } from "./report-schedule.repository.js";
 import { retryTransaction } from "../../core/database/transaction-retry.js";
 import { lockReportUpload, lockUploadFiles } from "../uploads/upload-lock.repository.js";
-import { Prisma, StoredFileStatus, StoragePurpose, StorageTargetType, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
+import { Prisma, UploadSessionPhotoStatus, UploadSessionStatus } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
 import { buildPhotoCreateRows, REPORT_DETAIL_INCLUDE, type ReportMutationData } from "./report.prisma.js";
@@ -34,7 +35,12 @@ static async finalizeAndCreateReport(input: {
         new Date(),
       );
       const session = await tx.reportUploadSession.findUniqueOrThrow({
-        where: { id: input.sessionId }, include: { photos: { include: { storedFile: true } } },
+        where: { id: input.sessionId }, select: {
+          status: true, updatedAt: true, areaId: true, supervisorId: true, reportDate: true,
+          photos: { where: { storedFileId: { in: storedFileIds }, status: "PENDING",
+            storedFile: { is: readyReportPhotoWhere({ purpose: "REPORT_PHOTO", uploadedById: input.report.supervisorId,
+              targetType: "REPORT_UPLOAD_SESSION", targetId: input.sessionId }) } }, select: { storedFileId: true } },
+        },
       });
       if (
         session.status !== UploadSessionStatus.FINALIZING ||
@@ -43,13 +49,7 @@ static async finalizeAndCreateReport(input: {
         session.supervisorId !== input.report.supervisorId ||
         session.reportDate.getTime() !== input.report.reportDate.getTime()
       ) return null;
-      const validPhotos = session.photos.filter((item) => item.status === UploadSessionPhotoStatus.PENDING &&
-        item.storedFile.status === StoredFileStatus.READY && item.storedFile.purpose === StoragePurpose.REPORT_PHOTO &&
-        item.storedFile.uploadedById === input.report.supervisorId &&
-        item.storedFile.targetType === StorageTargetType.REPORT_UPLOAD_SESSION && item.storedFile.targetId === input.sessionId);
-      if (!storedFileIds.length || storedFileIds.length > 15 || new Set(storedFileIds).size !== storedFileIds.length || storedFileIds.some((id) => !validPhotos.some((item) => item.storedFileId === id))) {
-        return null;
-      }
+      if (!hasExactReportPhotos(storedFileIds, session.photos.map(photo => ({ id: photo.storedFileId })), 15)) return null;
       const created = await tx.dailyReport.create({
         data: {
           reportNumber: input.report.reportNumber, areaId: input.report.areaId,
