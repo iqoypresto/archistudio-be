@@ -1,3 +1,5 @@
+import { DriveStorageCleanupService } from "../../../../shared/uploads/drive-storage-cleanup.service.js";
+import { UploadCleanerRepository } from "../../../../shared/uploads/upload-cleaner.repository.js";
 import { z } from "zod";
 import type { AuthenticatedUser } from "../../../../core/security/express.js";
 import { ResponseError } from "../../../../core/errors/response-error.util.js";
@@ -31,8 +33,11 @@ export class ManagerContextService {
     const status = session.status === "OPEN" && session.expiresAt <= new Date() ? "EXPIRED" : session.status;
     return { sessionId: id, status, reportId: session.submittedReportId, expiresAt: session.expiresAt, files: status === "OPEN" ? await SiteManagerSessionRepository.files(session.reportId, user.id) : [] };
   }
-  static cancel(user: AuthenticatedUser, id: string) {
+  static async cancel(user: AuthenticatedUser, id: string) {
     if (user.role !== "SITE_MANAGER") throw new ResponseError("FORBIDDEN");
-    return SiteManagerSessionRepository.cancel(id, user.id);
+    await SiteManagerSessionRepository.cancel(id, user.id);
+    const cleanup = await DriveStorageCleanupService.cleanupExpiredAndPending(undefined, id);
+    const cleanupPending = await UploadCleanerRepository.hasPendingForManagerReport(id);
+    return { status: "CANCELLED", cancelled: true, photosDeleted: cleanup.filesDeleted, cleanupPending };
   }
 }

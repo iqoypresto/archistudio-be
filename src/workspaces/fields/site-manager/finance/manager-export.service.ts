@@ -9,7 +9,7 @@ export class ManagerExportService {
     if (user.role !== "SITE_MANAGER") throw new ResponseError("FORBIDDEN");
     if (parseDateOnlyUtc(query.weekStart).getUTCDay() !== 1) throw new ResponseError("INVALID_WEEK_START");
     const weekEnd = addDaysToDateString(query.weekStart, 6); const generatedDate = toBusinessDateString(new Date());
-    const context = await ManagerExpenseRepository.context(user.id, parseDateOnlyUtc(generatedDate));
+    const context = await ManagerExpenseRepository.context(user.id, parseDateOnlyUtc(query.weekStart), parseDateOnlyUtc(weekEnd));
     const project = context.find(a => a.projectId === query.projectId);
     if (!project || (query.areaId && !context.some(a => a.projectId === query.projectId && a.id === query.areaId))) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
     const rows = await ManagerExpenseRepository.snapshot({ ...query, managerId: user.id, dateFrom: parseDateOnlyUtc(query.weekStart), dateTo: parseDateOnlyUtc(weekEnd) });

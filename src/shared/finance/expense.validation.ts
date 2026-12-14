@@ -13,7 +13,7 @@ const common = z.object({
 export class ExpenseValidation {
   static readonly PARAMS = { expenseId: z.object({ expenseId: z.string().uuid() }) };
   static readonly QUERY = {
-    list: z.object({ category: z.nativeEnum(ExpenseCategory).optional(), projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), dateFrom: dateOnly.optional(), dateTo: dateOnly.optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }),
+    list: z.object({ sortBy: z.enum(["newest", "oldest", "highest"]).optional(), category: z.nativeEnum(ExpenseCategory).optional(), projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), dateFrom: dateOnly.optional(), dateTo: dateOnly.optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }),
     summary: z.object({ category: z.nativeEnum(ExpenseCategory).optional(), projectId: z.string().uuid(), areaId: z.string().uuid().optional(), weekStart: dateOnly }),
   };
   static readonly BODY = {

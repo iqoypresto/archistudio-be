@@ -18,7 +18,8 @@ export class ManagerExpenseController {
     res.send(buffer);
   }
   static async context(req: Request, res: Response) {
-    ResponseHelper.ok(res, "Konteks keuangan SM.", await ManagerExpenseService.context(actor(req)));
+    const q = validate(z.object({ weekStart: z.iso.date().optional() }), req.query);
+    ResponseHelper.ok(res, "Konteks keuangan SM.", await ManagerExpenseService.context(actor(req), q.weekStart));
   }
   static async summary(req: Request, res: Response) {
     const q = validate(ExpenseValidation.QUERY.summary, req.query);

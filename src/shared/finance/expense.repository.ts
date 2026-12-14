@@ -75,7 +75,7 @@ export class ExpenseRepository {
     });
     return { projectId, weekStart: start.toISOString().slice(0, 10), weekEnd: end.toISOString().slice(0, 10), totalAmount: categories.reduce((total, item) => total + BigInt(item.amount), 0n).toString(), categories };
   }
-  static async findManyForSiteManager(input: { managerId: string; projectId?: string; areaId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory }, skip: number, take: number) {
+  static async findManyForSiteManager(input: { sortBy?: "newest" | "oldest" | "highest"; managerId: string; projectId?: string; areaId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory }, skip: number, take: number) {
     const conditions = [Prisma.sql`e.supervisor_id IS NOT NULL`, Prisma.sql`EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = e.area_id AND sma.site_manager_id = ${input.managerId} AND sma.start_date <= e.expense_date AND (sma.end_date IS NULL OR sma.end_date >= e.expense_date))`];
     if (input.category) conditions.push(Prisma.sql`e.category::text = ${input.category}`);
     conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM areas a JOIN projects p ON p.id=a.project_id WHERE a.id=e.area_id AND a.deleted_at IS NULL AND p.deleted_at IS NULL)`);
@@ -84,8 +84,10 @@ export class ExpenseRepository {
     if (input.dateFrom) conditions.push(Prisma.sql`e.expense_date >= ${input.dateFrom}`);
     if (input.dateTo) conditions.push(Prisma.sql`e.expense_date <= ${input.dateTo}`);
     const where = Prisma.join(conditions, " AND ");
+    const order = input.sortBy === "highest" ? Prisma.sql`e.amount DESC, e.expense_date DESC, e.id DESC`
+      : input.sortBy === "oldest" ? Prisma.sql`e.expense_date ASC, e.id ASC` : Prisma.sql`e.expense_date DESC, e.id DESC`;
     const [ids, countRows] = await Promise.all([
-      prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT e.id FROM expenses e WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC OFFSET ${skip} LIMIT ${take}`),
+      prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT e.id FROM expenses e WHERE ${where} ORDER BY ${order} OFFSET ${skip} LIMIT ${take}`),
       prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`SELECT COUNT(*)::bigint AS total FROM expenses e WHERE ${where}`),
     ]);
     if (!ids.length) return [[], Number(countRows[0]?.total ?? 0)] as const;
