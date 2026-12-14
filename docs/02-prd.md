@@ -1,5 +1,21 @@
 # 02 — PRD dan status implementasi E2E
 
+## Kebutuhan aktif pengiriman laporan SM/SPV - 14 Desember 2026
+
+Bagian ini memperbarui perilaku pengiriman `US-33` / `BR-46/47` dan integritas foto laporan harian SPV `BR-44/45`. Snapshot bertanggal sebelumnya tetap menjadi riwayat; aturan cutoff, assignment, dan kewajiban tidak berubah.
+
+| Kriteria penerimaan paket | Perilaku yang harus dipertahankan |
+| --- | --- |
+| SM: ringkasan ke unggah | Tombol Kirim Laporan membuka layar unggah penuh tanpa kilasan form. Berlaku WEEKLY dan URGENT. |
+| Progres aktual | Ukuran dari file setelah kompresi; progres dari event byte browser, diagregasi dan dibulatkan di FE. Maksimal 99 sampai server memastikan tersimpan; tidak ada polling/query DB per kenaikan persen. |
+| Sukses dan navigasi | Animasi centang khusus SM, latar terang MD SM, waktu server WIB, area dan jumlah foto. Tidak menutup otomatis; selesai atau Back melepas entri history tambahan sebelum replace ke daftar. Draft selesai dihapus; laporan berikutnya memakai identitas baru. |
+| Batal/gagal/pemulihan | Batal unggah memakai konfirmasi; batal dikunci saat saving, termasuk dialog batal yang telanjur terbuka. Status belum pasti harus diperiksa sebelum retry. Foto READY dipakai ulang pada retry. |
+| Pesan yang sesuai keadaan | Kesalahan validasi foto hilang ketika foto kembali valid. Perubahan foto/caption tidak menghapus error server. Pesan membedakan foto terunggah dari laporan tersimpan. SPV juga tidak menahan error langkah foto setelah pilihannya valid. |
+| Penamaan SM | Unggahan baru/pengganti memakai RPT-proyek-area-tanggal-Purutan-suffix. Weekly memakai weekStart, urgent memakai eventDate dari sesi server. Normalisasi akhir JPEG; foto historis/READY yang dipakai ulang tidak direname retroaktif. |
+| Integritas SM/SPV | Filter kelayakan bersama: READY, pemilik/purpose/target/area sesuai alur dan tidak terikat domain. Lock tetap dipertahankan; SM 1-20 foto, SPV 1-15. Submit identik idempotent; payload berbeda konflik. |
+
+Status verifikasi paket: 281 tes BE, 159 tes FE, typecheck dan lint terkait lulus; delapan skenario browser fixture lulus. Probe database nyata SELECT/lock saja menunjukkan validasi 15 foto 5726 ms menjadi 555 ms. Ini bukan pengukuran seluruh write/commit. Finalisasi nyata 15-20 foto melalui browser/Drive tetap perlu smoke integrasi setelah mengambil pasangan FE/BE terbaru; percobaan pengguna sebelumnya adalah reproduksi timeout sebelum perbaikan.
+
 ## Perubahan schema dan seed — 13 Desember 2026
 
 Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.

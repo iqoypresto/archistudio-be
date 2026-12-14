@@ -1,5 +1,31 @@
 # 05 — Kontrak API yang dimount
 
+## Kontrak pengiriman foto SM dan finalisasi SM/SPV - 14 Desember 2026
+
+### Sesi unggah foto SM
+
+`POST /api/v1/uploads/sessions`, cookie auth dan CSRF existing, menerima payload berikut untuk purpose SM:
+
+```json
+{
+  "purpose": "site-manager-report-photo",
+  "areaId": "<UUID area>",
+  "reportId": "<UUID laporan/sesi SM>",
+  "photoOrder": 3,
+  "file": { "fileName": "IMG_1234.png", "contentType": "image/png", "fileSizeBytes": 250000 }
+}
+```
+
+`file.requestId` UUID tetap opsional. `photoOrder` integer 1-20, opsional untuk kompatibilitas klien lama; omitted memakai 1. FE baru selalu mengirim posisi 1-based, termasuk retry foto. Field ini khusus purpose SM, tidak mengubah limit/protokol purpose lainnya.
+
+Receipt fileName mengikuti `RPT-{PROJECT}-{AREA}-{YYYYMMDD}-P{NN}-{6HEX}.{ext}`. Contoh `RPT-RUK26-A-20261214-P03-A1B2C3.png`; hasil completion normalisasi JPEG menjadi nama dengan .jpg. Kode proyek/area dan tanggal tidak diterima dari klien: diambil dari area serta sesi yang telah lolos otorisasi. WEEKLY memakai weekStart; URGENT memakai eventDate. Suffix baru membedakan upload pengganti; file READY yang dipakai ulang tidak diganti nama.
+
+### Submit dan pemulihan
+
+Endpoint weekly/urgent, payload bodyBlocks/photos/sessionId/reportId, status endpoint sesi, dan kontrak sukses tetap existing. SM menolak himpunan foto tidak eligible melalui SITE_MANAGER_REPORT_PHOTO_INVALID; submit identik mengembalikan laporan yang sama dan payload berbeda SM_SUBMISSION_CONFLICT. SPV mempertahankan status sesi/token finalisasi, batas 15 dan error existing. Foto belum READY, salah pemilik/target atau sudah terkait domain tidak dapat dikaitkan.
+
+Client tidak boleh menyimpulkan sukses dari semua byte terkirim. Status OPEN berarti belum committed dan boleh mencoba kembali memakai ID/sesi yang sama; FINALIZING atau gangguan koneksi memerlukan pemeriksaan hasil terlebih dahulu; SUBMITTED berarti sukses. Sesi/chunk/complete tetap dapat mengakses DB seperti sebelumnya, tetapi event progres di browser tidak memanggil endpoint baru atau polling DB. Error database/5xx tidak boleh diubah menjadi sukses palsu.
+
 ## Perubahan schema dan seed — 13 Desember 2026
 
 Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.

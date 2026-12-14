@@ -1,5 +1,17 @@
 # 03 — Desain sistem E2E saat ini
 
+## Arsitektur pengiriman dan validasi foto SM/SPV - 14 Desember 2026
+
+SM memakai `ManagerReportTransferOverlay`, visual Lottie terpisah, dan `ManagerReportSuccessOverlay` khusus SM. Hook tetap menangani upload/save/reconcile/cancel; form menyimpan error validasi foto lokal terpisah dari error server. Base UI Dialog menjaga fokus; konten form diberi inert saat transfer. Reduced motion tidak memuat Lottie; asset/player gagal memakai ikon statis. Sukses Supervisor dan splash login Fields tidak diganti.
+
+`readyReportPhotoWhere` dan `hasExactReportPhotos` di BE shared uploads dipakai SM/SPV. Status READY dan sembilan relasi domain kosong menjadi predicate WHERE SQL, bukan SELECT relasi per foto. Scope actor/purpose/target/area dikirim alur masing-masing sebagai konjungsi agar tidak menimpa syarat READY. Hasil cukup ID; kecocokan set, jumlah dan duplikasi diperiksa di memori.
+
+SM mempertahankan lock scope/area/sesi dan file terurut, lalu satu batch SELECT ID menggantikan satu count ditambah findUnique per foto. Create report/foto, payload hash dan status SUBMITTED tetap atomik. Transaksi hanya mengembalikan ID; detail respons dimuat setelah commit, juga pada retry identik. SPV sebelumnya sudah batch dan membaca detail sesudah commit; kini sesi hanya memuat metadata yang digunakan dan ID foto PENDING yang lolos filter shared. Tidak menambah query validasi file terpisah pada SPV.
+
+Timeout tidak diubah: SM default 5 detik, SPV timeout 10 detik/maxWait 2 detik. I/O Drive tetap di luar transaksi finalisasi. Helper lock umum untuk cleanup/finance tidak diubah. Probe `scripts/measure-report-photo-validation.ts` hanya SELECT dan lock sementara, tanpa INSERT/UPDATE/DELETE; batas 15 detik pada probe untuk mengukur versi lama bukan timeout aplikasi.
+
+Data nama foto SM memakai hasil pemeriksaan area dan sesi existing; tidak ada query tambahan khusus penamaan. Pembentuk nama RPT existing dipakai bersama SPV. Perhitungan persen/ukuran upload di browser juga tidak menambah request; sesi/chunk/complete dan pemeriksaan pemulihan tetap mengikuti protokol existing.
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.

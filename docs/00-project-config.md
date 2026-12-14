@@ -1,5 +1,13 @@
 # 00 — Konfigurasi proyek aktif
 
+## Paket laporan SM/SPV - 14 Desember 2026
+
+Perubahan ini tidak menambah package, kolom, migrasi atau seed. FE memakai `lottie-web` existing melalui dynamic import dan asset lokal `/animations/sm-report-upload.json`; animasi upload SM terpisah dari splash login Fields. Backend memakai Prisma untuk filter batch dengan SQL row lock existing.
+
+Verifikasi dari masing-masing repo: `npm run typecheck`; FE `npm test`; BE `npx vitest run --maxWorkers=4` dan `npm run typecheck:scripts`. Lint file terkait dan `git diff --check` juga wajib bersih. Worker BE dibatasi untuk menghindari timeout render PDF akibat persaingan resource; ekspektasi/timeout tes tidak dilonggarkan.
+
+Uji browser FE memakai server development port 3000, Chrome Windows pada lokasi standar dan `puppeteer-core` yang sudah tersedia di lingkungan uji: jalankan `node tests/browser/sm-upload-browser-check.mjs`, lalu `node tests/browser/sm-upload-advanced-check.mjs`. Script pertama menghasilkan screenshot yang dipakai sebagai file foto valid oleh script kedua. Semua API browser dicegat fixture; hasil berada di workspace `../output/sm-upload-flow/` dan bukan data aplikasi nyata.
+
 Status source 9 Desember 2026, perubahan unggah/laporan pada branch `fix/upload-report-hardening`. Repositori Git terpisah berada di `be/` (Express 5, TypeScript, Prisma 6, PostgreSQL) dan `fe/` (Next.js 16 App Router, React 19, TypeScript). Workspace induk dan `docs/` di induk bukan bagian dari kedua repo Git. `package-lock.json` adalah acuan versi terpasang; klaim lama bahwa seluruh dependency `latest` tidak berlaku.
 
 ## Struktur dan aturan

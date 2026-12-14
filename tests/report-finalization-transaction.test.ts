@@ -1,3 +1,4 @@
+import { readyReportPhotoWhere } from "../src/shared/uploads/report-photo-eligibility.js";
 import type { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/core/config/prisma.client.js";
@@ -66,6 +67,12 @@ describe("Report finalization transaction", () => {
       return Promise.resolve(record) as unknown as ReturnType<typeof prisma.dailyReport.findUniqueOrThrow>;
     });
     expect(await ReportUploadSessionRepository.finalizeAndCreateReport(input)).toEqual(record);
+    expect(tx.reportUploadSession.findUniqueOrThrow).toHaveBeenCalledWith({ where: { id: sessionId }, select: {
+      status: true, updatedAt: true, areaId: true, supervisorId: true, reportDate: true,
+      photos: { where: { storedFileId: { in: [input.report.photos[0]!.storedFileId] }, status: "PENDING",
+        storedFile: { is: readyReportPhotoWhere({ purpose: "REPORT_PHOTO", uploadedById: input.report.supervisorId,
+          targetType: "REPORT_UPLOAD_SESSION", targetId: sessionId }) } }, select: { storedFileId: true } },
+    } });
     expect(tx.dailyReport.create.mock.calls[0]?.[0]).toMatchObject({ select: { id: true } });
     expect(tx.dailyReport.create.mock.calls[0]?.[0]).not.toHaveProperty("include");
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {

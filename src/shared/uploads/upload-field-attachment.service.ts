@@ -12,8 +12,12 @@ export class FieldAttachmentUploadService {
     if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
     if (body.purpose === "site-manager-report-photo") {
       if (user.role !== Role.SITE_MANAGER) throw new ResponseError("FORBIDDEN");
-      await SiteManagerSessionRepository.assertUpload(body.reportId, user.id, body.areaId);
-      return { purpose: StoragePurpose.SITE_MANAGER_REPORT_PHOTO, targetType: StorageTargetType.SITE_MANAGER_REPORT, targetId: body.reportId, targetQualifier: area.id };
+      const session = await SiteManagerSessionRepository.assertUpload(body.reportId, user.id, body.areaId);
+      const reportDate = session.type === "WEEKLY" ? session.weekStart : session.eventDate;
+      if (!reportDate) throw new ResponseError("SM_SESSION_INVALID");
+      return { purpose: StoragePurpose.SITE_MANAGER_REPORT_PHOTO, targetType: StorageTargetType.SITE_MANAGER_REPORT, targetId: body.reportId, targetQualifier: area.id,
+        photoName: { projectCode: area.project.code, areaCode: area.code, reportDate: reportDate.toISOString().slice(0, 10),
+          photoOrder: body.photoOrder ?? 1, contentType: body.file.contentType } };
     }
     if (user.role !== Role.SUPERVISOR) throw new ResponseError("FORBIDDEN");
     await ExpenseContextService.resolve(user.id, body.expenseDate, body);

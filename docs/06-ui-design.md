@@ -1,5 +1,22 @@
 # 06 — Spesifikasi UI yang terpasang
 
+## Alur aktif SM Rutin/Mendesak dan validasi foto Fields - 14 Desember 2026
+
+| Tahap | Tampilan dan perilaku |
+| --- | --- |
+| Ringkasan SM | Modal existing berisi konteks, isi dan foto. Tombol Kirim Laporan; Batal kembali mengedit. |
+| Unggah SM | Langsung layar penuh tema terang MD SM, Lottie konstruksi lokal, persentase, jumlah foto READY, byte terkirim/total file yang diketahui dan petunjuk tetap membuka aplikasi. Tidak ada kilasan form. |
+| Saving SM | Tahan di bawah 100 persen sampai server memastikan tersimpan. Label menyimpan/memastikan; tombol batal dinonaktifkan, termasuk pada dialog batal yang sudah terbuka. |
+| Belum pasti | Tampilkan Periksa hasil pengiriman; blok submit ulang sampai status dipastikan. Bila OPEN, tampilkan error belum tersimpan dan pertahankan foto READY untuk retry. |
+| Sukses SM | ManagerReportSuccessOverlay khusus SM: animasi centang, latar terang, waktu server Asia/Jakarta, area dan jumlah foto. Tidak memakai/mengubah overlay sukses bersama Supervisor dan tidak auto-close. |
+| Selesai/Back | Lepas history modal dan penjaga form, lalu Next router.replace('/fields/site-manager/reports'). Draft selesai dihapus; Back tidak membuka kembali form dengan ID pengiriman yang selesai. |
+
+Ukuran berasal dari File.size sesudah persiapan/kompresi. Persentase berbasis event upload byte browser, berbobot ukuran file dan dibulatkan; bukan persentase transaksi DB/Drive final. Foto hasil pemulihan tanpa File lokal dihitung READY bila ada receipt, tetapi ukuran yang tidak diketahui tidak direkayasa. UI ini tidak menambah query API/DB untuk progres.
+
+Visual unggah dan sukses terpisah dari splash login Fields. Lottie dimuat dinamis; reduced motion memakai ikon statis tanpa memuat player/asset, kegagalan animasi memakai fallback dan tidak menghalangi pengiriman. Dialog menangani fokus dan akses modal; form di belakang inert. CSS dibatasi kelas layar transfer SM.
+
+Error validasi foto lokal diperiksa terhadap pilihan terkini, sehingga pesan Sertakan 1-20 foto tidak tertinggal setelah foto valid. Error server tidak dihapus hanya karena foto/caption berubah. SPV juga menghentikan pesan error langkah foto setelah semua foto valid. Tampilan sukses SPV dan alur edit langkah SPV lainnya tetap existing.
+
 ## Perubahan schema dan seed — 13 Desember 2026
 
 Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.
