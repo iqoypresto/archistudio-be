@@ -41,16 +41,19 @@ function resolveRequestedVariant(mimeType: string, requested?: FileContentVarian
 }
 
 export class FileService {
+  /** Internal callers receive storage metadata only after the same checks as file delivery. */
+  static async authorizedMetadata(id: string, user: AuthenticatedUser) {
+    const file = await FileRepository.findById(id);
+    if (!file || file.status !== StoredFileStatus.READY || !file.driveFileId) throw new ResponseError("RESOURCE_NOT_FOUND");
+    await FileService.assertCanRead(file, user);
+    return { id: file.id, driveFileId: file.driveFileId, fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes };
+  }
   static async openContent(
     id: string,
     user: AuthenticatedUser,
     options?: OpenContentOptions,
   ): Promise<AuthorizedFileContent> {
-    const file = await FileRepository.findById(id);
-    if (!file || file.status !== StoredFileStatus.READY || !file.driveFileId) {
-      throw new ResponseError("RESOURCE_NOT_FOUND");
-    }
-    await FileService.assertCanRead(file, user);
+    const file = await FileService.authorizedMetadata(id, user);
     const variant = resolveRequestedVariant(file.mimeType, options?.variant);
     const expectedEtag = `"${file.id}-${variant}"`;
     if (matchesIfNoneMatch(options?.ifNoneMatch, expectedEtag)) {

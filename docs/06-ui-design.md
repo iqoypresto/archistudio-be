@@ -1,5 +1,10 @@
 # 06 — Spesifikasi UI yang terpasang
 
+## Perubahan schema dan seed — 13 Desember 2026
+
+Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.
+
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
@@ -108,3 +113,53 @@ Tiga picker memakai SupervisorDatePicker DD/MM/YYYY (API ISO). Back menutup over
 ## Delta UI SM sesuai prototipe pengguna
 
 Empat tab; Beranda dengan header indigo–ungu, kartu ringkasan dan menu 3×2; Laporan dengan pil Kewajiban/Riwayat dan filter; form Keterangan → Foto → Konfirmasi; Keuangan dengan donut/agregasi server; Project/Drawing/Comms/Akun/Bantuan khusus workspace SM. Primitive shadcn dan portal bertema lokal SM; Office/SPV tidak diubah temanya. Tampilan terakhir disesuaikan dari source HTML; pengecekan browser dihentikan sesuai permintaan pengguna.
+
+
+## Addendum — Revisi Keuangan SM, 13 Desember 2026
+
+Route `/fields/site-manager/finance` mengikuti desain SM bagian 17 dengan tab default Ringkasan. Ringkasan proyek seluruh area berizin terpisah dari filter Transaksi. Detail area memakai `detailAreaId` pada URL, header fokus dan tanpa navigasi bawah. Viewer bukti mendukung panah/swipe/zoom serta navigasi transaksi dalam halaman aktif dengan batas dinyatakan eksplisit.
+
+State URL: `projectId,weekStart,tab,detailAreaId,areaId,category,sortBy,page`. Ganti project/minggu mereset detail/filter/sort/page; filter/sort mereset pagination. Context dan summary memakai minggu Senin–Minggu yang sama. Total/count/persentase/kontribusi memakai agregat server termasuk area nol. Nama SPV mengikuti pembuat transaksi; area nol tidak diklaim belum melapor.
+
+Ekspor Ringkasan = seluruh area berizin project/minggu; Transaksi = scope filter; Detail = area/minggu. Konfirmasi menunjukkan scope dan jumlah lintas halaman. Modul membaca dan ekspor tanpa status pemeriksaan/klarifikasi. Loading/error/empty/success dipisah; kegagalan tidak disamarkan sebagai Rp 0.
+
+Spesifikasi lengkap: FE `DESIGN-SITE-MANAGER.md` bagian 10. Verifikasi: `docs/REVISI-KEUANGAN-SM-2026-12-13.md`.
+
+
+## Addendum — Loading SM, 14 Desember 2026
+
+Loading SM menggunakan frame shell/navigasi/metadata route bersama dari auth sampai halaman aktif. Preview awal mengikuti tema SM; pola konten dipakai ulang pada fallback route/Suspense dan adapter `ManagerAsyncStateView` yang tetap memakai `AsyncStateView` global. Route/query tab dan detail area menentukan keluarga skeleton; header shell tidak digandakan.
+
+Tidak ada data halaman atau kontrol aktif sebelum sesi diizinkan. Pembacaan pathname/query runtime memakai batas Suspense; fallback awal berupa frame SM sederhana. Bentuk loading menggunakan CSS tanpa gambar/API/timer baru, serta mengikuti reduced motion. Form tidak direset selama pengecekan konteks.
+
+Refetch pada query yang sama mempertahankan data disertai indikator. Kegagalan sementara menampilkan notice/retry; penolakan izin, akun nonaktif, record hilang atau request 4xx nonsementara mengganti konten dengan error. Tidak mengambil placeholder dari filter/scope sebelumnya atau mengubah query key/cache existing.
+
+Spesifikasi rinci: `fe/DESIGN-SITE-MANAGER.md` bagian 18. Hasil verifikasi: `docs/REVISI-LOADING-SM-2026-12-14.md`. Implementasi ini khusus SM; tidak mengubah kontrak backend atau alur SPV.
+
+
+## Addendum — Splash setelah login manual SM, 14 Desember 2026
+
+Alur manual SM: login sukses → overlay hitam konstruksi 3 detik + brand login asli → tahan 600ms → fade 200ms ke Beranda yang dimuat di belakang. Jika Beranda belum selesai, tunggu sampai settled atau deadline 8 detik. Player gagal memakai brand statis; deadline melepas overlay ke skeleton/error existing. Reduced motion tidak memuat player/asset atau menunggu durasi animasi/jeda.
+
+Penanda hanya dalam memori, terikat role SITE_MANAGER/ID akun/generasi login; tidak ada route/history entry tambahan. Reload, sesi aktif, login gagal, login role lain dan navigasi biasa tidak memainkan intro konstruksi. Back/logout menghapus penanda. Splash tidak mengganti guard autentikasi atau menambah request Beranda.
+
+Logo `/brand/archistudio-logo.webp`, wordmark dan caption dari login berbagi komponen AuthBrand. Emblem/teks bawaan `.lottie` diganti; form login tetap nomor HP/username. Player lottie-web dipasang pengguna dan dimuat dinamis, asset JSON lokal. Acuan detail: FE `DESIGN-SITE-MANAGER.md` bagian 19; verifikasi: `docs/SPLASH-LOGIN-SM-2026-12-14.md`.
+
+
+## Addendum — Splash shared Fields SM/SPV, 14 Desember 2026
+
+Perluasan keputusan pengguna: splash konstruksi setelah login manual kini berlaku untuk **SM dan SPV**, menggunakan satu komponen/player/CSS di shared, satu asset `/animations/fields-construction.json` dan satu store penanda core yang terikat ID akun/role/generasi. Tidak ada dependensi SPV ke SM atau shared ke workspace.
+
+Kesiapan dibaca dari cache tanpa query/request baru: SM memakai bootstrap SM; SPV memakai Home SPV dan laporan terakhir. Query key/parameter SPV existing dipusatkan tanpa perubahan nilainya. Kegagalan membuka penanganan error halaman, dengan deadline 8 detik untuk request yang tidak selesai.
+
+Visual putih/hitam, jarak brand, durasi 3 detik + jeda/fade, reduced motion dan fallback dipertahankan. Reload/sesi aktif/login gagal/role Office tidak memutar intro; Back/logout membersihkan penanda. Ketentuan SM-only/pengecualian SPV dalam addendum sebelumnya menjadi catatan historis. Acuan terbaru: `docs/SPLASH-FIELDS-SM-SPV-2026-12-14.md`.
+
+
+### Perbaikan filter Fields SM/SPV — 14 Desember 2026
+
+Header, navigasi, tab dan input/filter tetap mounted saat hasil query berubah. Pagination/search pada scope sama memakai hasil sebelumnya dengan status pembaruan dan aksi hasil sementara dinonaktifkan. Pergantian project/area/minggu membatasi skeleton pada data terkait. Scope dibandingkan eksplisit di hook, tanpa placeholder global atau perubahan izin server. Keuangan SM memisahkan context/summary/list; SPV mempertahankan kontrol periode tanpa remount area/minggu. Lihat `PERBAIKAN-FILTER-SM-SPV-2026-12-14.md` pada docs root/frontend untuk rincian dan verifikasi.
+
+
+### Pemeriksaan sesi global — 14 Desember 2026
+
+Scope root dan guest menggunakan `SessionCheckView` shared: logo asli, wordmark dan tagline ArchiStudio di tengah latar charcoal, responsif dan reduced-motion. Tidak memakai skeleton/titik/spinner pada entry global atau durasi animasi wajib. Intro sebelum form Login digabungkan ke pemeriksaan sesi ini; splash konstruksi setelah login Fields tetap terpisah. Sesi aktif menuju workspace role, 401 menuju Login, kegagalan jaringan/server menampilkan retry. Rincian dan verifikasi: `docs/PEMERIKSAAN-SESI-GLOBAL-2026-12-14.md` pada root/frontend.

@@ -34,7 +34,6 @@ const reportContentSchema = z.object({
   weather: z.nativeEnum(WeatherType).nullable().optional(),
   workerCount: z.number().int().nonnegative().nullable().optional(),
   noWorkReason: z.string().trim().nullable().optional(),
-  locationText: z.string().trim().max(250).nullable().optional(),
   photos: z.array(photoInputSchema).max(15).optional(),
 });
 

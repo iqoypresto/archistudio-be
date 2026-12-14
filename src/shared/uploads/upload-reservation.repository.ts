@@ -41,6 +41,7 @@ export class UploadReservationRepository {
     if (!session || session.areaId !== input.targetQualifier || session.status !== "OPEN" || session.expiresAt <= new Date()) throw new ResponseError("SM_SESSION_INVALID");
     const count = await tx.storedFile.count({ where: { targetType: "SITE_MANAGER_REPORT", targetId: input.targetId, status: { notIn: ["DELETED", "DELETE_PENDING"] } } });
     if (count >= 20) throw new ResponseError("INVALID_PHOTO_COUNT");
+    await tx.siteManagerReportSubmission.update({ where: { id: session.id }, data: { expiresAt: new Date(Date.now() + 86_400_000) } });
   }
 
   private static reuse(prior: NonNullable<Awaited<ReturnType<typeof prisma.driveUploadSession.findUnique>>> & {

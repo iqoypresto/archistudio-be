@@ -1,5 +1,10 @@
 # 05 — Kontrak API yang dimount
 
+## Perubahan schema dan seed — 13 Desember 2026
+
+Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.
+
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
@@ -174,3 +179,33 @@ Create expense menerima `proofStoredFileIds` opsional berisi 1–10 UUID unik da
 ## Delta kontrak SM aktif pada branch
 
 Prefix `/api/v1/fields/site-manager`: home menambah summary/project preview; `projects/managed` dan `projects/:id/managed-summary`; `reports/form-context`, POST/GET-status/DELETE `reports/upload-sessions`; weekly/urgent menambah sessionId dan urgent eventDate. Obligations kini `{items,summary,projects,meta}`; list SM memakai preview/photoCount. Expense menambah context/category/areaBreakdown dan `export.xlsx`. Rincian method, payload dan error aktual tercantum dalam laporan implementasi. Client baru memerlukan BE/schema yang sesuai, bukan kontrak baseline sebelum paket ini.
+
+
+## Delta aktif SM — 12 Desember 2026
+
+Editor string dibatalkan. POST weekly/urgent kembali memakai bodyBlocks (1–50 blok, 5.000 karakter/blok, total 50.000). Caption foto opsional: omitted/null/kosong menjadi string kosong; maksimum 500 karakter jika diisi. Foto tetap wajib 1–20. Detail memakai bodyBlocks dan tetap membaca record scalar percobaan tanpa kehilangan teks.
+
+DELETE sesi SM mencoba cleanup storage scoped setelah pembatalan DB; respons memuat cancelled, photosDeleted, cleanupPending. Protokol file/resume/complete/cleanup dipakai bersama SPV. GET PDF SM/Office tetap tersedia. Lihat [hasil penyelarasan](PENYELARASAN-UPLOAD-SM-SPV-2026-12-12.md). Belum deploy; tidak ada migrasi schema.
+
+
+### Delta Home SM — pembersihan counter
+
+GET `/api/v1/fields/site-manager/home`: summary berisi projectCount, areaCount, hasPendingReports (boolean). currentWeekMissing/overdueMissing tidak lagi dikirim oleh Home; kontrak kewajiban pada menu Laporan tetap berlaku. hasPendingReports mencakup current week maupun backlog yang sah. Lihat [revisi Home dan kartu informasi](REVISI-HOME-INFORMASI-SM-2026-12-12.md).
+
+
+## Addendum — Keuangan SM, 13 Desember 2026
+
+Acuan: FE `DESIGN-SITE-MANAGER.md` bagian 10/17 dan revisi pengguna 13 Desember. Endpoint aktif workspace SM berikut mengesampingkan uraian navigasi/filter lama untuk revisi ini; tidak menambah workflow persetujuan, klarifikasi, atau pemeriksaan.
+
+- `GET /api/v1/fields/site-manager/expenses/context?weekStart=YYYY-MM-DD`: minggu opsional untuk kompatibilitas, harus Senin bila dikirim. Response `{projects:[{id,code,name}],areas:[{id,code,name,projectId}]}`. Dengan minggu: penugasan SM overlap Senin–Minggu atau transaksi berizin dalam periode itu. Tanpa minggu: context aktif/riwayat lama.
+- `GET /api/v1/fields/site-manager/expenses`: filter existing project/area/category/dateFrom/dateTo/page/pageSize; tambahan `sortBy=newest|oldest|highest` (default newest). Sort di DB sebelum offset/limit, ID sebagai tie-break. Izin per transaksi mengikuti expenseDate. Area tanpa hasil mengembalikan list kosong.
+- `GET /api/v1/fields/site-manager/expenses/weekly-summary?projectId=&weekStart=&areaId=&category=`: mempertahankan field existing; `areaBreakdown` mencakup area nol berizin, `percentage` kontribusi dalam scope query, dan `supervisors:[{id,name}]` berdasarkan pembuat transaksi. Persentase total nol = 0. Context mengikuti minggu query; proyek/area di luar context → `AREA_SCOPE_FORBIDDEN`.
+- `GET /api/v1/fields/site-manager/expenses/export.xlsx`: project/minggu/area/kategori sama dengan summary, seluruh hasil lintas halaman. Batas 5.000 transaksi; lebih → `EXPENSE_EXPORT_TOO_LARGE`. Workbook existing dipertahankan, jumlah foto tanpa bytes foto.
+- Detail dan endpoint foto privat existing tetap memeriksa assignment pada tanggal transaksi. Area dapat valid dalam context minggu dan menghasilkan summary/ekspor kosong, sementara transaksi sebelum penugasan SM tetap ditolak.
+
+Tidak mengubah schema, dependency atau izin role. Verifikasi dan batasnya: `docs/REVISI-KEUANGAN-SM-2026-12-13.md`.
+
+
+### Percepatan entry auth — 14 Desember 2026
+
+`GET /api/v1/auth/me` mengembalikan `401 AUTH_SESSION_MISSING` ketika cookie access dan refresh sama-sama tidak ada. Frontend langsung menuju Login tanpa request CSRF/refresh tambahan. Jika refresh cookie masih ada, guard mempertahankan `AUTHENTICATION_REQUIRED` untuk alur pemulihan existing. Access cookie tetap diverifikasi melalui JWT/session/account; format sukses tidak berubah. Lihat `PERCEPATAN-SESI-AWAL-2026-12-14.md`.

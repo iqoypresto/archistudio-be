@@ -22,7 +22,7 @@ export class ManagerHomeService {
   static async get(user: AuthenticatedUser) {
     const [managed, obligations] = await Promise.all([ManagerHomeService.managed(user), SiteManagerReportService.obligations(user)]);
     return { ...managed, projects: managed.projects.slice(0, 3).map(summary), businessDate: toBusinessDateString(new Date(managed.generatedAt)),
-      summary: { projectCount: managed.projects.length, areaCount: managed.areas.length, ...obligations.summary } };
+      summary: { projectCount: managed.projects.length, areaCount: managed.areas.length, hasPendingReports: obligations.summary.currentWeekMissing > 0 || obligations.summary.overdueMissing > 0 } };
   }
   static async list(user: AuthenticatedUser, query: { page: number; pageSize: number }) {
     const { projects } = await ManagerHomeService.managed(user);

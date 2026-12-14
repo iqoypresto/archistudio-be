@@ -30,7 +30,7 @@ async function rangeItem(area: PeriodArea, date: string, signal: AbortSignal): P
     reportType: report.reportType, isLate: report.isLate, weather: report.weather,
     workerCount: report.workerCount, progressText: report.progressText, obstaclesText: report.obstaclesText,
     tomorrowPlanText: report.tomorrowPlanText, noWorkReason: report.noWorkReason,
-    locationText: report.locationText, submittedAt: report.submittedAt?.toISOString() ?? null,
+    submittedAt: report.submittedAt?.toISOString() ?? null,
     signedByName: report.signedByName, signedByTitle: report.signedByTitle, photos };
 }
 

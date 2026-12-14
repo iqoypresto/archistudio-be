@@ -1,5 +1,15 @@
 # Dokumentasi kerja tim — ArchiStudio
 
+## Paket tim terbaru — 14 Desember 2026
+
+Mulai dari [Serah terima Fields SM/SPV dan auth](SERAH-TERIMA-TIM-2026-12-14.md): ringkasan perubahan, cara mengambil `develop` FE/BE, migrasi/client Prisma, batas seed dan checklist smoke tim. Verifikasi paket: 151 tes FE, 261 tes BE, lint penuh dan build FE lulus. Catatan tanggal sebelumnya adalah checkpoint historis.
+
+
+## Perubahan schema dan seed — 13 Desember 2026
+
+Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.
+
+
 ## Implementasi SM — 10 Desember 2026
 
 Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
@@ -23,7 +33,7 @@ Status terbaru 9 Desember 2026: paket perbaikan SPV telah diimplementasikan pada
 
 `architecture-revision/` berisi **rancangan dan salinan spesifikasi historis** saat perubahan disetujui. Dokumen itu mempertahankan jejak keputusan, tetapi bukan kontrak aktif bila bertentangan dengan `00`–`07` ini. Catatan implementasi dan hasil pembersihan juga merupakan laporan pada tanggal masing-masing, bukan pengganti kontrak aktif.
 
-Koreksi setelah peninjauan pengguna: revisi laporan SPV yang muncul pada PRD lama **dibatalkan oleh tim**, bukan fitur tertinggal. Ekspor expense saat ini CSV. Dokumen aktif memuat aktor, aturan dan acceptance criteria, matriks role, model/constraint, route, layar serta rencana uji E2E yang lebih rinci daripada ringkasan audit awal.
+Koreksi setelah peninjauan pengguna: revisi laporan SPV yang muncul pada PRD lama **dibatalkan oleh tim**, bukan fitur tertinggal. Ekspor expense SPV tetap CSV; pengeluaran SM mendukung XLSX sesuai cakupan periode/filter. Lihat panduan serah terima terbaru. Dokumen aktif memuat aktor, aturan dan acceptance criteria, matriks role, model/constraint, route, layar serta rencana uji E2E yang lebih rinci daripada ringkasan audit awal.
 
 Sumber kebenaran saat konflik: keputusan produk terbaru pengguna → source dan schema saat ini untuk fakta implementasi → dokumen aktif ini. Dokumen tidak membuat fitur yang belum ada menjadi tersedia. Perubahan bisnis harus memperbarui kode, test, kontrak dan kedua salinan docs dalam perubahan yang sama. File rahasia `.env` dan laporan audit mentah tidak dimasukkan ke docs.
 

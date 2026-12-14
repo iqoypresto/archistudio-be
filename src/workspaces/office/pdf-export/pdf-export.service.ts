@@ -29,7 +29,6 @@ async function mapAreaReport(area: AreaWithReports, signal: AbortSignal): Promis
     obstaclesText: report.obstaclesText,
     tomorrowPlanText: report.tomorrowPlanText,
     noWorkReason: report.noWorkReason,
-    locationText: report.locationText,
     isLate: report.isLate,
     submittedAt: report.submittedAt ? report.submittedAt.toISOString() : null,
     signedByName: report.signedByName,

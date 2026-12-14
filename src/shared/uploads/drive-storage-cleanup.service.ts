@@ -7,9 +7,10 @@ import { UploadSessionRepository } from "./upload-session.repository.js";
 import { UploadCleanerRepository } from "./upload-cleaner.repository.js";
 
 export class DriveStorageCleanupService {
-  static async cleanupExpiredAndPending(sessionId?: string) {
+  static async cleanupExpiredAndPending(sessionId?: string, managerReportId?: string) {
     const signal = AbortSignal.timeout(20_000);
-    const candidates = await UploadCleanerRepository.candidates(new Date(), 5, sessionId);
+    const candidates = managerReportId ? await UploadCleanerRepository.candidates(new Date(), 5, undefined, managerReportId)
+      : await UploadCleanerRepository.candidates(new Date(), 5, sessionId);
     let filesDeleted = 0; let failures = 0;
     for (const item of candidates) {
       if (signal.aborted) break;
@@ -30,7 +31,7 @@ export class DriveStorageCleanupService {
         logger.warn("Upload cleanup deferred", { storedFileId: item.id });
       } finally { await RuntimeLeaseRepository.release(key, token).catch(() => { failures += 1; }); }
     }
-    if (!signal.aborted && !sessionId) await cleanupPdfArtifacts(signal).catch(() => { failures += 1; });
+    if (!signal.aborted && !sessionId && !managerReportId) await cleanupPdfArtifacts(signal).catch(() => { failures += 1; });
     if (!signal.aborted) await UploadCleanerRepository.retireSessions();
     return { filesDeleted, failures };
   }

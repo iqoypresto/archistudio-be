@@ -117,7 +117,6 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
               obstaclesText: null,
               tomorrowPlanText: null,
               noWorkReason: null,
-              locationText: null,
               isLate: false,
               archivedAt: null,
               submittedAt: new Date("2026-11-05T16:00:00.000Z"),

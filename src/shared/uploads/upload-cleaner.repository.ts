@@ -11,10 +11,11 @@ export class UploadCleanerRepository {
     } });
   }
 
-  static candidates(now: Date, limit: number, sessionId?: string) {
+  static candidates(now: Date, limit: number, sessionId?: string, managerReportId?: string) {
     return prisma.storedFile.findMany({ where: {
       status: { in: ["UPLOADING", "READY", "DELETE_PENDING"] },
       ...(sessionId && { AND: [{ reportUploadSessionPhoto: { is: { sessionId } } }] }),
+      ...(managerReportId && { targetType: "SITE_MANAGER_REPORT", targetId: managerReportId }),
       OR: [
         { status: "DELETE_PENDING" },
         { uploadSession: { is: { expiresAt: { lte: now } } }, reportUploadSessionPhoto: null },
@@ -27,6 +28,9 @@ export class UploadCleanerRepository {
 
   static async hasPendingForSession(sessionId: string) {
     return await prisma.storedFile.count({ where: { reportUploadSessionPhoto: { is: { sessionId } }, status: { not: "DELETED" } } }) > 0;
+  }
+  static async hasPendingForManagerReport(reportId: string) {
+    return await prisma.storedFile.count({ where: { targetType: "SITE_MANAGER_REPORT", targetId: reportId, siteManagerReportPhoto: null, status: { not: "DELETED" } } }) > 0;
   }
 
   static claim(id: string, now: Date) {

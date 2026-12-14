@@ -1,3 +1,5 @@
+import { SiteManagerPdfController } from "../../../../shared/site-manager-reports/site-manager-pdf.controller.js";
+import { RateLimitMiddleware } from "../../../../core/http/rate-limit.middleware.js";
 import { Role } from "@prisma/client";
 import { Router } from "express";
 import { AuthMiddleware } from "../../../../shared/auth/auth.middleware.js";
@@ -15,4 +17,5 @@ siteManagerReportRouter.get("/obligations", AuthMiddleware.authorizeRoles("SITE_
 siteManagerReportRouter.get("/", AuthMiddleware.authorizeRoles(Role.SITE_MANAGER, Role.OWNER, Role.ADMIN), SiteManagerReportController.list);
 siteManagerReportRouter.post("/weekly", AuthMiddleware.authorizeRoles(Role.SITE_MANAGER), SiteManagerReportController.createWeekly);
 siteManagerReportRouter.post("/urgent", AuthMiddleware.authorizeRoles(Role.SITE_MANAGER), SiteManagerReportController.createUrgent);
+siteManagerReportRouter.get("/:reportId/pdf", RateLimitMiddleware.pdfExport, SiteManagerPdfController.download);
 siteManagerReportRouter.get("/:reportId", AuthMiddleware.authorizeRoles(Role.SITE_MANAGER, Role.OWNER, Role.ADMIN), SiteManagerReportController.detail);

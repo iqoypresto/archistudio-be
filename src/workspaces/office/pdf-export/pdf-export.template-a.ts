@@ -61,8 +61,7 @@ function buildDetails(area: PdfAreaReportData): Content[] {
   ])];
   return [metadata, box([[
     field("CUACA", area.weather ?? "-"), field("PEKERJA HADIR", `${area.workerCount ?? 0} orang`),
-    field("LOKASI PEKERJAAN", area.locationText ?? "-"),
-  ]], ["*", "*", "*"]), box([
+  ]], ["*", "*"]), box([
     [field("PROGRES PEKERJAAN", area.progressText ?? "-")],
     [field("HAMBATAN / KENDALA", area.obstaclesText || "Tidak ada kendala")],
     [field("RENCANA BESOK", area.tomorrowPlanText ?? "-")],

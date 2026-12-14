@@ -80,7 +80,6 @@ export function makeReportRecord(overrides?: {
     weather: WeatherType.CERAH,
     workerCount: 8,
     noWorkReason: null,
-    locationText: null,
     submittedAt: status === ReportStatus.SUBMITTED ? new Date("2026-11-16T09:00:00.000Z") : null,
     isLate: overrides?.isLate ?? false,
     signedByName: status === ReportStatus.SUBMITTED ? "Budi Pengawas" : null,

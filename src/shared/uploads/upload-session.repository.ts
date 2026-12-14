@@ -73,6 +73,7 @@ export class UploadSessionRepository {
         include: { storedFile: { include: { reportUploadSessionPhoto: { include: { session: { select: { status: true } } } } } } },
       });
       if (!session) return null;
+      if (!session.storedFile.driveFileId?.trim()) return null;
       await lockUploadFiles(tx, [session.storedFileId]);
       const parentStatus = session.storedFile.reportUploadSessionPhoto?.session.status;
       if (parentStatus && parentStatus !== UploadSessionStatus.UPLOADING) return null;

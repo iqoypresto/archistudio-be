@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const dateOnly = z.iso.date();
 const block = z.object({ type: z.enum(["paragraph", "bullet"]), text: z.string().trim().min(1).max(5000) });
-const photo = z.object({ storedFileId: z.string().uuid(), caption: z.string().trim().min(1).max(500), position: z.number().int().min(0).max(19) });
+const photo = z.object({ storedFileId: z.string().uuid(), caption: z.string().trim().max(500).nullish().transform(value => value ?? ""), position: z.number().int().min(0).max(19) });
 const common = z.object({
   sessionId: z.string().uuid(), reportId: z.string().uuid(), areaId: z.string().uuid(),
   bodyBlocks: z.array(block).min(1).max(50), photos: z.array(photo).min(1).max(20),

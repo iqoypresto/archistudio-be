@@ -22,7 +22,6 @@ export interface PeriodReportItem {
   obstaclesText?: string | null;
   tomorrowPlanText?: string | null;
   noWorkReason?: string | null;
-  locationText?: string | null;
   submittedAt?: string | null;
   signedByName?: string | null;
   photos?: { dataUrl: string | null; caption: string | null }[];
@@ -65,7 +64,7 @@ function rangeItemContent(item: PeriodReportItem): Content[] {
   const fields = [
     ["Cuaca", item.weather], ["Jumlah pekerja", item.workerCount], ["Progres", item.progressText],
     ["Kendala", item.obstaclesText], ["Rencana besok", item.tomorrowPlanText],
-    ["Alasan tanpa pekerjaan", item.noWorkReason], ["Lokasi", item.locationText],
+    ["Alasan tanpa pekerjaan", item.noWorkReason],
     ["Dikirim oleh", item.signedByName], ["Jabatan", item.signedByTitle], ["Waktu kirim", item.submittedAt],
   ] as const;
   for (const [label, value] of fields) {

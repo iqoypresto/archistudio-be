@@ -9,6 +9,11 @@ AUTHENTICATION_REQUIRED: {
     status: StatusCodes.UNAUTHORIZED,
     message: "Anda belum login atau sesi telah berakhir.",
   },
+AUTH_SESSION_MISSING: {
+    code: "AUTH_SESSION_MISSING",
+    status: StatusCodes.UNAUTHORIZED,
+    message: "Belum ada sesi login. Silakan masuk.",
+  },
 ACCESS_TOKEN_EXPIRED: {
     code: "ACCESS_TOKEN_EXPIRED",
     status: StatusCodes.UNAUTHORIZED,
