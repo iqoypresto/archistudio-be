@@ -5,7 +5,7 @@ import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { ProjectReadService as ProjectService } from "../../../shared/projects/project-read.service.js";
 import { StoredFileService } from "../../../shared/files/stored-file.service.js";
 import { StoredFileRepository } from "../../../shared/files/stored-file.repository.js";
-import { StoragePurpose, StorageTargetType } from "@prisma/client";
+import { Role, StoragePurpose, StorageTargetType } from "@prisma/client";
 import { assertCommsMutationAccess, assertCommsProjectMutable, formatCommsEntry } from "../../../shared/projects/comms.helper.js";
 import { CommsRepository } from "../../../shared/projects/comms.repository.js";
 import type { CommsEntryItem, CreateCommsDTO, UpdateCommsDTO } from "../../../shared/projects/comms.type.js";
@@ -39,7 +39,7 @@ export class CommsService extends CommsReadService {
     return formatCommsEntry(created);
   }
 
-  /** Memperbarui catatan Comms hanya oleh OWNER atau ADMIN. */
+  /** Memperbarui catatan Comms oleh pembuat catatan (OWNER/ADMIN) atau OWNER (BR-35). */
   static async updateEntry(
     actor: AuthenticatedUser,
     commsId: string,
@@ -49,6 +49,12 @@ export class CommsService extends CommsReadService {
     const existing = await CommsRepository.findByIdWithProject(commsId);
     if (!existing || existing.project.deletedAt != null) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Catatan Comms tidak ditemukan.");
+    }
+    if (actor.role !== Role.OWNER && existing.createdById !== actor.id) {
+      throw new ResponseError(
+        "FORBIDDEN",
+        "Hanya pembuat catatan atau Owner yang dapat mengubah catatan komunikasi ini.",
+      );
     }
     await ProjectService.assertCanAccessProject(
       actor,

@@ -12,10 +12,6 @@ export function assertOfficeReportRole(user: AuthenticatedUser): void {
   }
 }
 
-function escapeLikeSearchTerm(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
-}
-
 export function buildOfficeReportsWhere(query: OfficeReportListQuery): Prisma.DailyReportWhereInput {
   const where: Prisma.DailyReportWhereInput = {
     status: ReportStatus.SUBMITTED,
@@ -39,7 +35,7 @@ export function buildOfficeReportsWhere(query: OfficeReportListQuery): Prisma.Da
   }
 
   if (query.search) {
-    const term = escapeLikeSearchTerm(query.search);
+    const term = query.search;
     where.OR = [
       { reportNumber: { contains: term, mode: "insensitive" } },
       { progressText: { contains: term, mode: "insensitive" } },

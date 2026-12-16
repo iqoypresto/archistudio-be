@@ -118,6 +118,12 @@ export class PaymentService {
     if (!existing) {
       throw new ResponseError("RESOURCE_NOT_FOUND", "Catatan pembayaran tidak ditemukan.");
     }
+    if (existing.payee?.type === PayeeType.AGENT) {
+      throw new ResponseError(
+        "VALIDATION_ERROR",
+        "Pembayaran Agent dikelola melalui modul Pembayaran Agent (/office/hr/agents).",
+      );
+    }
     if (dto.proof?.storedFileId && dto.proof.storedFileId !== existing.proofStoredFileId) {
       await StoredFileService.assertAttachable({
         storedFileId: dto.proof.storedFileId, purpose: StoragePurpose.PAYMENT_PROOF,

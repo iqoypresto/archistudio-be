@@ -1,4 +1,4 @@
-import { BUSINESS_TIMEZONE } from "../../../core/time/business-date.js";
+import { BUSINESS_TIMEZONE, parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import { Prisma, ProjectStatus, ReportStatus } from "@prisma/client";
 import { prisma } from "../../../core/config/prisma.client.js";
 import { DashboardOverviewRepository } from "./dashboard-overview.repository.js";
@@ -16,8 +16,14 @@ export class DashboardRepository {
     });
   }
 
-  /** Mengambil area aktif pada proyek berjalan beserta penugasan dan laporan. */
-  static async findActiveAreasWithDetails(projectId?: string, explicitDate?: string, now = new Date()) {
+  /** Mengambil area aktif pada proyek berjalan beserta penugasan dan laporan tanggal target. */
+  static async findActiveAreasWithDetails(
+    projectId?: string,
+    explicitDate?: string,
+    now = new Date(),
+    targetDate?: Date,
+  ) {
+    const reportDateFilter = targetDate ?? (explicitDate ? parseDateOnlyUtc(explicitDate) : undefined);
     const assignmentPredicate = explicitDate
       ? Prisma.sql`aa.start_date <= ${explicitDate}::date
           AND (aa.end_date IS NULL OR aa.end_date >= ${explicitDate}::date)`
@@ -87,6 +93,7 @@ export class DashboardRepository {
           },
         },
         reports: {
+          where: reportDateFilter ? { reportDate: reportDateFilter } : undefined,
           orderBy: { reportDate: "desc" },
           select: {
             id: true,

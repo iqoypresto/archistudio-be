@@ -1,63 +1,38 @@
-# Dokumentasi kerja tim — ArchiStudio
+# Dokumentasi Backend — ArchiStudio (`archistudio-backend`)
 
-## Paket tim terbaru — 14 Desember 2026
+> **Kepemilikan Dokumen (Strict Split — Opsi A):** Repositori ini adalah **Single Source of Truth** untuk konfigurasi backend, aturan bisnis/domain (`BR-*`, `US-*`, `AC-*`), arsitektur sistem, skema database Prisma, kontrak HTTP API, dan runbook operasional.  
+> Dokumen UI/UX, design system, dan peta layar berada di repositori frontend (`archistudio-frontend/docs/`).
 
-Mulai dari [Serah terima Fields SM/SPV dan auth](SERAH-TERIMA-TIM-2026-12-14.md): ringkasan perubahan, cara mengambil `develop` FE/BE, migrasi/client Prisma, batas seed dan checklist smoke tim. Verifikasi paket: 151 tes FE, 261 tes BE, lint penuh dan build FE lulus. Catatan tanggal sebelumnya adalah checkpoint historis.
+---
 
+## Dokumen Kontrak Aktif
 
-## Perubahan schema dan seed — 13 Desember 2026
+| Dokumen | Peran & Cakupan |
+| :--- | :--- |
+| [00-project-config.md](00-project-config.md) | Konfigurasi proyek, keputusan ADR, env, dan cara menjalankan backend. |
+| [02-prd.md](02-prd.md) | Aturan bisnis (`BR-*`), User Stories (`US-*`), Acceptance Criteria (`AC-*`), dan matriks role. |
+| [03-system-design.md](03-system-design.md) | Arsitektur FE–BE, autentikasi cookie/CSRF, RBAC, storage Google Drive, dan PDF. |
+| [04-database-erd.md](04-database-erd.md) | Model Prisma, indeks database, constraint integritas, dan gerbang migrasi. |
+| [05-api-contract.md](05-api-contract.md) | Kontrak endpoint `/api/v1/office/*`, `/api/v1/fields/*`, `/api/v1/auth/*`, dan katalog error `AppErrors`. |
+| [ARSITEKTUR-BE.md](ARSITEKTUR-BE.md) | Peta direktori `src/core/`, `src/shared/`, dan `src/workspaces/`. |
+| [change-requests.md](change-requests.md) | Log resmi Change Request (`CR-*`) lintas sprint dan keputusan delta. |
 
-Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.
+## Runbooks & Aset Referensi
 
+| Dokumen | Kegunaan |
+| :--- | :--- |
+| [runbooks/schema-and-seed.md](runbooks/schema-and-seed.md) | Panduan migrasi Prisma, validasi constraint, dan prosedur aman seed preview/apply/reset. |
+| [runbooks/report-upload-cleanup.md](runbooks/report-upload-cleanup.md) | Prosedur cleanup lampiran orphan tanpa cron (cooldown, batch, lease). |
+| [references/site-manager/](references/site-manager/) | Template & manifest XLSX pengeluaran (`Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx`). |
 
-## Implementasi SM — 10 Desember 2026
+## Arsip Historis (Bukan Kontrak Aktif)
 
-Paket SM telah diimplementasikan pada branch lokal `feat/site-manager-e2e` BE/FE. [IMPLEMENTASI-SM-E2E-2026-12-10.md](IMPLEMENTASI-SM-E2E-2026-12-10.md) adalah sumber status terbaru: kode fitur, DTO/schema, tampilan berbasis prototipe dan bukti tes. Migrasi diuji pada PostgreSQL dummy lokal; belum diterapkan ke database aplikasi. Belum commit/push/deploy. Server FE/BE audit dihentikan atas permintaan pengguna.
+- `archive/2026-12/` — Catatan audit, rancangan, dan checkpoint implementasi historis Desember 2026.
+- `archive/architecture-revision/` — Salinan rancangan historis refactor arsitektur surface.
+- `archive/history/` — Peta arsitektur BE sebelum refactor.
 
-[Rancangan awal](RANCANGAN-PERBAIKAN-SM-2026-12-10.md) dan [template XLSX dua sheet](references/site-manager/Laporan_Pengeluaran_SM_ArchiStudio_Efektif.xlsx) tetap tersimpan. Catatan baseline lama tentang XLSX/akses susulan yang belum diputuskan digantikan oleh delta SM ini; fakta dan gate SPV/Office lain tetap berlaku. Shared hanya disentuh untuk kebutuhan lintas modul yang disebutkan pada laporan implementasi.
+## Aturan Sumber Kebenaran
 
-Status terbaru 9 Desember 2026: paket perbaikan SPV telah diimplementasikan pada working tree `develop` BE dan FE, tanpa commit/push/deploy oleh agen. Kedua repo menyimpan kontrak, rancangan, hasil verifikasi, dan panduan manual di docs masing-masing. Uji manual SPV/SM akan dijalankan pengguna; hasil otomatis dan DB baca saja dipisahkan dari hasil browser.
-
-| Dokumen aktif | Kegunaan |
-| --- | --- |
-| [00-project-config.md](00-project-config.md) | Cara menjalankan, batas repositori, dan keputusan teknis aktif. |
-| [01-research-and-brief.md](01-research-and-brief.md) | Tujuan, aktor, keputusan pengguna, dan pertanyaan terbuka. |
-| [02-prd.md](02-prd.md) | Kebutuhan serta status implementasi, termasuk gap. |
-| [03-system-design.md](03-system-design.md) | Alur FE–BE, auth, RBAC, data, dan file. |
-| [04-database-erd.md](04-database-erd.md) | Model Prisma, relasi utama, dan gate migrasi. |
-| [05-api-contract.md](05-api-contract.md) | Namespace dan endpoint yang benar-benar dimount. |
-| [06-ui-design.md](06-ui-design.md) | Route, layar, serta batas keputusan FE. |
-| [07-development-plan.md](07-development-plan.md) | Status, backlog, dan gate verifikasi/rilis. |
-| [AUDIT-E2E-2026-12-08.md](AUDIT-E2E-2026-12-08.md) | Bukti audit dan gap spesifikasi–kode. |
-| [ARSITEKTUR-BE.md](ARSITEKTUR-BE.md) | Peta source BE saat ini. |
-
-`architecture-revision/` berisi **rancangan dan salinan spesifikasi historis** saat perubahan disetujui. Dokumen itu mempertahankan jejak keputusan, tetapi bukan kontrak aktif bila bertentangan dengan `00`–`07` ini. Catatan implementasi dan hasil pembersihan juga merupakan laporan pada tanggal masing-masing, bukan pengganti kontrak aktif.
-
-Koreksi setelah peninjauan pengguna: revisi laporan SPV yang muncul pada PRD lama **dibatalkan oleh tim**, bukan fitur tertinggal. Ekspor expense SPV tetap CSV; pengeluaran SM mendukung XLSX sesuai cakupan periode/filter. Lihat panduan serah terima terbaru. Dokumen aktif memuat aktor, aturan dan acceptance criteria, matriks role, model/constraint, route, layar serta rencana uji E2E yang lebih rinci daripada ringkasan audit awal.
-
-Sumber kebenaran saat konflik: keputusan produk terbaru pengguna → source dan schema saat ini untuk fakta implementasi → dokumen aktif ini. Dokumen tidak membuat fitur yang belum ada menjadi tersedia. Perubahan bisnis harus memperbarui kode, test, kontrak dan kedua salinan docs dalam perubahan yang sama. File rahasia `.env` dan laporan audit mentah tidak dimasukkan ke docs.
-
-## Paket perbaikan unggah/laporan aktif
-
-| Dokumen | Isi |
-| --- | --- |
-| [Rancangan keputusan](RANCANGAN-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md) | Seluruh keputusan D-01–D-11 dan sembilan kelompok perbaikan. |
-| [Implementasi dan bukti](IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md) | File/protokol, batas aktual, 164 tes BE/78 FE, tes PostgreSQL lokal, migrasi, kapasitas dan batas verifikasi. |
-| [Uji manual tim](UJI-MANUAL-UPLOAD-LAPORAN-2026-12-09.md) | UM-01–UM-15, semua belum dijalankan; persiapan, hasil yang diharapkan dan bukti yang perlu dicatat. |
-| [Runbook cleanup](report-upload-cleanup.md) | POST Owner, cooldown/batch/lease, perlindungan referensi dan konsekuensi tanpa cron. |
-
-Audit 8 Desember dan catatan implementasi arsitektur sebelumnya adalah snapshot historis. Untuk unggah/laporan, keputusan 9 Desember dan kontrak `00–07` yang diperbarui menggantikan kuota 10/cleanup terjadwal pada dokumen lama. Role Developer tetap hanya catatan diskusi tim.
-
-## Paket SPV terbaru — 9 Desember 2026
-
-Paket perubahan SPV pada branch `develop` mengikuti persetujuan terbaru. Baca [rancangan](RANCANGAN-PERBAIKAN-SPV-2026-12-09.md), [hasil implementasi/verifikasi](IMPLEMENTASI-PERBAIKAN-SPV-2026-12-09.md), dan [uji manual pengguna](UJI-MANUAL-SPV-2026-12-09.md). Bagian historis di atas mencatat branch/status pada saat ditulis.
-
-Audit lanjutan: [Query SPV E2E dan keputusan Prisma/hybrid](AUDIT-QUERY-SPV-2026-12-09.md).
-
-Revisi terbaru: [Persiapan bukti pengeluaran, modal dan redirect SPV](REVISI-BUKTI-PENGELUARAN-SPV-2026-12-09.md).
-
-Revisi lanjutan: [Modal responsif dan validasi tanggal pengeluaran](REVISI-MODAL-DAN-TANGGAL-SPV-2026-12-09.md).
-
-Terbaru: [Tanggal DD/MM/YYYY, Back perangkat dan 10 bukti SPV](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md) — migrasi/backfill database terhubung sudah terverifikasi; uji manual tetap terpisah.
-
-Status tim dan langkah deployment: [Catatan rilis SPV 9 Desember 2026](CATATAN-RILIS-SPV-2026-12-09.md).
+1. Jika terjadi perbedaan: **keputusan produk terbaru pengguna → source & `prisma/schema.prisma` aktual → dokumen kontrak aktif di root `docs/` ini**.
+2. Dokumen di bawah `archive/` hanya berfungsi sebagai jejak audit, **bukan** acuan implementasi baru.
+3. Setiap perubahan aturan bisnis, skema, atau endpoint wajib memperbarui kontrak aktif (`02`, `04`, `05`, `change-requests.md`) dalam perubahan yang sama.

@@ -108,6 +108,9 @@ export class FileService {
       return FileService.assertOwner(user.role);
     }
     if (file.drawing) {
+      if (user.role !== Role.OWNER && (await FileRepository.isDrawingArchived(file.drawing.id))) {
+        throw new ResponseError("FORBIDDEN", "Hanya Owner yang dapat mengakses Drawing yang sudah diarsipkan.");
+      }
       await ProjectService.assertCanAccessProject(user, file.drawing.projectId);
       return;
     }

@@ -220,7 +220,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
       headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
       body: { subject: "Update Supervisor" },
     });
-    const adminEdit = await invokeApp<ApiEnvelope>(app, {
+    const adminEditForeign = await invokeApp<ApiEnvelope>(app, {
       method: "PATCH",
       path: "/api/v1/office/comms/comms-sm",
       headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
@@ -232,8 +232,20 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
       headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
       body: { subject: "Update Owner" },
     });
-    expect([smEditOwn.status, supEdit.status]).toEqual([403, 403]);
-    expect([adminEdit.status, ownerEdit.status]).toEqual([200, 200]);
+    const adminEntry = makeRawEntry(adminActor, { id: "comms-admin" });
+    vi.spyOn(CommsRepository, "findByIdWithProject").mockResolvedValueOnce({
+      ...adminEntry,
+      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+    });
+    vi.spyOn(CommsRepository, "update").mockResolvedValueOnce(adminEntry);
+    const adminEditOwn = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/office/comms/comms-admin",
+      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
+      body: { subject: "Update Admin Own" },
+    });
+    expect([smEditOwn.status, supEdit.status, adminEditForeign.status]).toEqual([403, 403, 403]);
+    expect([adminEditOwn.status, ownerEdit.status]).toEqual([200, 200]);
 
     // SUPERVISOR di luar scope project ditolak 403 AREA_SCOPE_FORBIDDEN
     vi.spyOn(ProjectRepository, "findAccessMeta")

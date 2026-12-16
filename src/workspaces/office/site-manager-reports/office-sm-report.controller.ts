@@ -9,9 +9,13 @@ function actor(req: Request) {
   return req.user;
 }
 export class OfficeSmReportController {
-static async list(req: Request, res: Response): Promise<void> {
+  static async list(req: Request, res: Response): Promise<void> {
     const query = validate(SiteManagerReportValidation.QUERY.list, req.query);
-    const result = await SiteManagerReportService.list(actor(req), query.page, query.pageSize);
+    const result = await SiteManagerReportService.list(actor(req), query.page, query.pageSize, {
+      projectId: query.projectId,
+      areaId: query.areaId,
+      type: query.type,
+    });
     ResponseHelper.paginated(res, "Riwayat laporan Site Manager berhasil diambil.", result.data, result.meta);
   }
 static async detail(req: Request, res: Response): Promise<void> {

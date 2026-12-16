@@ -7,6 +7,7 @@ import { commsRouter } from "./projects/comms.route.js";
 import { pdfExportRouter } from "./pdf-export/pdf-export.route.js";
 import { paymentRouter } from "./freelance-payments/payment.route.js";
 import { agentPaymentRouter } from "./agent-payment/agent-payment.route.js";
+import { freelancerPaymentRouter } from "./agent-payment/freelancer-payment.route.js";
 import { projectDocumentRouter } from "./projects/project-document.route.js";
 import { officeReportRouter } from "./reports/office-report.route.js";
 
@@ -36,4 +37,5 @@ officeApiRouter.use("/dashboard", dashboardRouter);
 officeApiRouter.use("/exports", pdfExportRouter);
 officeApiRouter.use("/payments", paymentRouter);
 officeApiRouter.use("/hr/agents", agentPaymentRouter);
+officeApiRouter.use("/hr/freelancers", freelancerPaymentRouter);
 officeApiRouter.use("/users", userRouter);
