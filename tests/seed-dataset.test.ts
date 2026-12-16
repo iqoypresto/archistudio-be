@@ -55,7 +55,9 @@ describe("Dataset baru memakai akun role dan riwayat yang konsisten", () => {
     const rows: Record<string, unknown>[] = [];
     const source = [...assets("REPORT_PHOTO", 18), ...assets("SITE_MANAGER_REPORT_PHOTO", 1),
       ...assets("EXPENSE_PROOF", 4), ...assets("PAYMENT_PROOF", 2)];
-    const tx = { storedFile: { create: vi.fn() }, siteManagerReport: { create: vi.fn() },
+    const smRows: Record<string, unknown>[] = [];
+    const tx = { storedFile: { create: vi.fn() },
+      siteManagerReport: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { smRows.push(data); return data; }) },
       dailyReport: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { rows.push(data); return data; }) } };
     await createSeedReports(tx as unknown as Prisma.TransactionClient, "2026-12-13", chooseSeedAssets(source));
     expect(rows).toHaveLength(12);
@@ -66,5 +68,10 @@ describe("Dataset baru memakai akun role dan riwayat yang konsisten", () => {
       expect(row.photos).toBeTruthy();
     }
     expect(tx.siteManagerReport.create).toHaveBeenCalledTimes(3);
+    expect(smRows.filter(row => row.type === "WEEKLY").every(row =>
+      row.routineWeekStart instanceof Date && row.routineWeekEnd instanceof Date
+      && (row.routineWeekEnd as Date).getTime() - (row.routineWeekStart as Date).getTime() === 6 * 86_400_000)).toBe(true);
+    expect(smRows.filter(row => row.type === "URGENT").every(row =>
+      row.routineWeekStart === null && row.routineWeekEnd === null)).toBe(true);
   });
 });

@@ -178,6 +178,7 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
           authorId: "sm-author",
           type: "URGENT",
           routineWeekStart: null,
+          routineWeekEnd: null,
           eventDate: new Date("2026-11-10T00:00:00.000Z"),
           submittedAt: new Date("2026-11-24T08:00:00.000Z"),
           area: {

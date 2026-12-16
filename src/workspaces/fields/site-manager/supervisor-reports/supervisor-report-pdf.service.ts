@@ -17,7 +17,7 @@ export class SupervisorReportPdfService {
     if (report.photos.length > 20 || report.photos.some(photo => photo.fileSizeBytes > MAX_PHOTO_BYTES)
       || report.photos.reduce((total, photo) => total + photo.fileSizeBytes, 0) > 40 * 1024 * 1024) throw new ResponseError("PDF_EXPORT_TOO_LARGE");
     const filename = `laporan-spv-${report.id.replace(/[^a-zA-Z0-9-]/g, "")}.pdf`;
-    return cachedPdf({ report, template: "sm-supervisor-report-v1" }, filename, async cacheSignal => {
+    return cachedPdf({ report, template: "sm-supervisor-report-v2" }, filename, async cacheSignal => {
     const signal = AbortSignal.any([requestSignal, cacheSignal]);
     const photos: { image: string; caption: string | null }[] = [];
     for (const photo of report.photos) {

@@ -16,6 +16,7 @@ interface FieldBootstrapArea {
 export interface FieldBootstrapResult {
   role: Extract<Role, "SUPERVISOR" | "SITE_MANAGER">;
   generatedAt: string;
+  businessDate?: string;
   areas: FieldBootstrapArea[];
   expenseAreas?: FieldBootstrapArea[];
   expenseProjects?: FieldBootstrapArea["area"]["project"][];

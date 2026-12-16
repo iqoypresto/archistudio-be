@@ -21,7 +21,7 @@ export class FieldBootstrapService {
           id: item.area.id, code: item.area.code, name: item.area.name, project: item.area.project,
         },
       }));
-      return { ...FieldBootstrapService.finance(areas), role, generatedAt: new Date().toISOString(), areas };
+      return { ...FieldBootstrapService.finance(areas), role, generatedAt: new Date().toISOString(), businessDate: today, areas };
     }
     if (role === "SITE_MANAGER") {
       const assignments = await FieldBootstrapRepository.findSiteManagerAreas(userId, asOf);
@@ -31,7 +31,7 @@ export class FieldBootstrapService {
           id: item.area.id, code: item.area.code, name: item.area.name, project: item.area.project,
         },
       }));
-      return { ...FieldBootstrapService.finance(areas), role, generatedAt: new Date().toISOString(),
+      return { ...FieldBootstrapService.finance(areas), role, generatedAt: new Date().toISOString(), businessDate: today,
         areas: areas.map((area, index) => ({ ...area, supervisor: assignments[index]?.area.assignments[0]?.supervisor ?? null })) };
     }
     throw new ResponseError("FORBIDDEN");

@@ -96,6 +96,8 @@ export function makeReportRecord(overrides?: {
         id: TEST_PROJECT_ID,
         code: "VLA01",
         name: "Villa Ubud",
+        location: "Badung, Bali",
+        clientName: "Ibu Clara",
         timezone: overrides?.timezone ?? "Asia/Jakarta",
         status: overrides?.projectStatus ?? ProjectStatus.BERJALAN,
         archivedAt: overrides?.projectArchivedAt ?? null,

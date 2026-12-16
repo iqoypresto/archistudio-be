@@ -84,8 +84,14 @@ export function mapReportListItem(record: ReportListRecord): DailyReportListItem
 }
 
 export function mapReportDetail(record: ReportDetailRecord): DailyReportDetail {
+  const base = mapReportListItem({ ...record, _count: { photos: record.photos.length } });
   return {
-    ...mapReportListItem({ ...record, _count: { photos: record.photos.length } }),
+    ...base,
+    project: {
+      ...base.project,
+      location: record.area.project.location,
+      clientName: record.area.project.clientName,
+    },
     progressText: record.progressText,
     obstaclesText: record.obstaclesText,
     tomorrowPlanText: record.tomorrowPlanText,

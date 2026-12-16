@@ -196,6 +196,7 @@ describe("CR-04 Office Surface Hardening (Critical & High Fixes)", () => {
             type: SiteManagerReportType.WEEKLY,
             eventDate: null,
             routineWeekStart: new Date("2026-12-07T00:00:00.000Z"),
+            routineWeekEnd: new Date("2026-12-13T00:00:00.000Z"),
             bodyBlocks: [{ type: "paragraph", text: "Ringkasan pekerjaan mingguan" }],
             submittedAt: new Date("2026-12-12T10:00:00.000Z"),
             area: {
@@ -227,6 +228,10 @@ describe("CR-04 Office Surface Hardening (Critical & High Fixes)", () => {
       expect(first?.author).toEqual({ id: "u-sm", name: "Pak Manager" });
       expect(first?.preview).toBe("Ringkasan pekerjaan mingguan");
       expect(first?.photoCount).toBe(1);
+      expect(first?.routineWeekEnd).toEqual(new Date("2026-12-13T00:00:00.000Z"));
+      expect(first?.periodLabel).toMatch(/07 Des.*13 Des 2026/);
+      expect(first?.statusLabel).toBe("Tepat Waktu");
+      expect(first?.statusTone).toBe("on-time");
       expect(first?.area.project).toEqual({ id: PROJ_ID, code: "VLA01", name: "Villa Ubud" });
       expect(first && "bodyBlocks" in first).toBe(false);
       expect(first && "photos" in first).toBe(false);

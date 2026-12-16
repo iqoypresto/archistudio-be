@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { weeklyObligations } from "../src/workspaces/fields/site-manager/reports/site-manager-obligation.helper.js";
+import { buildObligationDisplay, buildReportDisplay, formatDeadlineLabel, formatPeriodRange } from "../src/shared/site-manager-reports/site-manager-report-display.helper.js";
 import { SiteManagerReportValidation } from "../src/shared/site-manager-reports/site-manager-report.validation.js";
 import { managerContextSchema } from "../src/workspaces/fields/site-manager/reports/site-manager-context.validation.js";
 import { assertManagerWrite } from "../src/shared/site-manager-reports/site-manager-write.repository.js";
@@ -7,14 +8,30 @@ import type { Prisma } from "@prisma/client";
 const uid = "11111111-1111-4111-8111-111111111111";
 function assignment(submittedAt?: Date) { return { startDate: new Date("2026-11-30"), endDate: new Date("2026-12-05"), area: {
   id: "area", code: "A", name: "Area", project: { id: "project", code: "P", name: "Project", startDate: new Date("2026-11-30"), endDate: new Date("2026-12-05") },
-  siteManagerReports: submittedAt ? [{ id: "report", routineWeekStart: new Date("2026-11-30"), submittedAt }] : [],
+  siteManagerReports: submittedAt ? [{ id: "report", routineWeekStart: new Date("2026-11-30"), routineWeekEnd: new Date("2026-12-06"), submittedAt }] : [],
 } }; }
 describe("SM AC01–04: independent submission/timeliness and bounded historical responsibility", () => {
   afterEach(() => vi.useRealTimers());
+  it("formats week period ranges, WIB deadlines, and obligation/report display states on backend", () => {
+    expect(formatPeriodRange("2026-11-30", "2026-12-06")).toMatch(/30 Nov.*06 Des 2026/);
+    expect(formatPeriodRange("2026-12-28", "2027-01-03")).toMatch(/28 Des 2026.*03 Jan 2027/);
+    const deadline = formatDeadlineLabel("2026-12-05T11:00:00.000Z");
+    expect(deadline).toMatch(/Sabtu.*05 Des 2026.*18[.:]00 WIB/);
+    expect(buildObligationDisplay("saved", "LATE")).toEqual({ statusTone: "submitted", statusLabel: "Terkirim terlambat", actionLabel: "Lihat Laporan" });
+    expect(buildObligationDisplay(null, "LATE").actionLabel).toBe("Buat Susulan");
+    expect(buildObligationDisplay(null, "DUE").actionLabel).toBe("Buat Laporan");
+    const display = buildReportDisplay({
+      type: "WEEKLY", routineWeekStart: new Date("2026-12-07"), routineWeekEnd: new Date("2026-12-13"),
+      eventDate: null, submittedAt: new Date("2026-12-12T10:00:00.000Z"),
+    }, false);
+    expect(display.periodLabel).toMatch(/07 Des.*13 Des 2026/);
+    expect(display.statusLabel).toBe("Tepat Waktu");
+    expect(display.statusTone).toBe("on-time");
+  });
   it("keeps old missing weekly after assignment/project ends and deduplicates overlapping assignments", () => {
     const result = weeklyObligations([assignment(), assignment()], "2026-12-07", new Date("2026-12-10T01:00:00Z"));
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ weekStart: "2026-11-30", submissionState: "MISSING", timeliness: "LATE", canCreate: true });
+    expect(result[0]).toMatchObject({ weekStart: "2026-11-30", weekEnd: "2026-12-06", submissionState: "MISSING", timeliness: "LATE", statusTone: "late", actionLabel: "Buat Susulan", canCreate: true });
   });
   it.each([0, 1])("counts cutoff +%i ms independently from submission", ms => {
     const submitted = new Date(Date.parse("2026-12-05T11:00:00Z") + ms);

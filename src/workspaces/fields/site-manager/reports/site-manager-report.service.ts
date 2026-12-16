@@ -1,4 +1,5 @@
 import { SiteManagerSubmitRepository } from "../../../../shared/site-manager-reports/site-manager-submit.repository.js";
+import { buildReportDisplay } from "../../../../shared/site-manager-reports/site-manager-report-display.helper.js";
 import { BUSINESS_TIMEZONE } from "../../../../core/time/business-date.js";
 import { SiteManagerReportReadService } from "../../../../shared/site-manager-reports/site-manager-report-read.service.js";
 import { weeklyObligations } from "./site-manager-obligation.helper.js";
@@ -37,9 +38,10 @@ export class SiteManagerReportService extends SiteManagerReportReadService {
     const [rows, reportProjects] = await Promise.all([SiteManagerReportRepository.findObligations(user.id, dueDate, parseDateOnlyUtc(weekStart)), SiteManagerReportRepository.findProjects(user.id)]);
     const items = weeklyObligations(rows, weekStart, now);
     const filtered = items.filter(item => !query.projectId || item.area.project.id === query.projectId);
+    const currentWeekMissing = items.filter(i => !i.reportId && i.weekStart === weekStart).length;
+    const overdueMissing = items.filter(i => !i.reportId && i.weekStart < weekStart).length;
     return { items: filtered.slice((query.page - 1) * query.pageSize, query.page * query.pageSize),
-      summary: { currentWeekMissing: items.filter(i => !i.reportId && i.weekStart === weekStart).length,
-        overdueMissing: items.filter(i => !i.reportId && i.weekStart < weekStart).length },
+      summary: { currentWeekMissing, overdueMissing, totalMissing: currentWeekMissing + overdueMissing },
       projects: [...new Map([...items.map(i => i.area.project), ...reportProjects].map(p => [p.id, p])).values()],
       meta: { page: query.page, pageSize: query.pageSize, totalItems: filtered.length,
         totalPages: Math.ceil(filtered.length / query.pageSize), hasNextPage: query.page * query.pageSize < filtered.length,
@@ -51,8 +53,7 @@ export class SiteManagerReportService extends SiteManagerReportReadService {
     assertMonday(body.weekStart);
     if (body.weekStart > currentWeekStart(new Date())) throw new ResponseError("INVALID_WEEK_START");
     assertTextBlocks(body.bodyBlocks);
-    const dueDateString = addDaysToDateString(body.weekStart, 5);
-    return SiteManagerReportService.create(user, body, SiteManagerReportType.WEEKLY, dueDateString);
+    return SiteManagerReportService.create(user, body, SiteManagerReportType.WEEKLY, body.weekStart);
   }
 
   static async createUrgent(user: AuthenticatedUser, body: CreateUrgentSiteManagerReport) {
@@ -61,13 +62,13 @@ export class SiteManagerReportService extends SiteManagerReportReadService {
     return SiteManagerReportService.create(user, body, SiteManagerReportType.URGENT, null);
   }
 
-  private static async create(user: AuthenticatedUser, body: CreateWeeklySiteManagerReport | CreateUrgentSiteManagerReport, type: SiteManagerReportType, weekDate: string | null) {
+  private static async create(user: AuthenticatedUser, body: CreateWeeklySiteManagerReport | CreateUrgentSiteManagerReport, type: SiteManagerReportType, weekStart: string | null) {
     try {
       const record = await SiteManagerSubmitRepository.create({ id: body.reportId, sessionId: body.sessionId,
-        areaId: body.areaId, authorId: user.id, type, weekStart: weekDate ? parseDateOnlyUtc(addDaysToDateString(weekDate, -5)) : null,
+        areaId: body.areaId, authorId: user.id, type, weekStart: weekStart ? parseDateOnlyUtc(weekStart) : null,
         eventDate: "eventDate" in body ? parseDateOnlyUtc(body.eventDate) : null, blocks: body.bodyBlocks as Prisma.InputJsonValue, photos: body.photos });
-      const late = weekDate ? isPastCutoff(record.submittedAt, weekDate, BUSINESS_TIMEZONE, 18) : false;
-      return { ...record, late };
+      const late = weekStart ? isPastCutoff(record.submittedAt, addDaysToDateString(weekStart, 5), BUSINESS_TIMEZONE, 18) : false;
+      return { ...record, late, ...buildReportDisplay(record, late) };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ResponseError(type === "WEEKLY" ? "SITE_MANAGER_WEEKLY_REPORT_EXISTS" : "SM_SUBMISSION_CONFLICT");
       throw error;

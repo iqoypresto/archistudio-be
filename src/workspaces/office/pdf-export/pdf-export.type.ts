@@ -31,6 +31,8 @@ export interface PdfDocumentData {
   location: string;
   clientName: string;
   reportDate: string;
-  generatedAt: string;
+  generatedAt?: string;
+  submittedAt?: string | null;
+  scopeLabel?: string;
   areas: PdfAreaReportData[];
 }

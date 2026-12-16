@@ -50,6 +50,7 @@ async function createDaily(tx: Prisma.TransactionClient, date: string, assets: S
 }
 async function createManager(tx: Prisma.TransactionClient, date: string, assets: SeedAssets) {
   const week = mondayOf(seedDate(date, -7));
+  const weekEnd = seedDate(week.toISOString().slice(0, 10), 6);
   const specs = [{ area: "bathroom", type: "WEEKLY" as const }, { area: "interior", type: "WEEKLY" as const },
     { area: "finishing", type: "URGENT" as const }];
   for (const [index, spec] of specs.entries()) {
@@ -60,7 +61,9 @@ async function createManager(tx: Prisma.TransactionClient, date: string, assets:
     await createSeedFile(tx, asset, { purpose: "SITE_MANAGER_REPORT_PHOTO", targetType: "SITE_MANAGER_REPORT",
       targetId: reportId, targetQualifier: seedId(`area:${spec.area}`), uploadedById: seedId("user:site_manager"), uploadedAt: submittedAt });
     await tx.siteManagerReport.create({ data: { id: reportId, areaId: seedId(`area:${spec.area}`),
-      authorId: seedId("user:site_manager"), type: spec.type, routineWeekStart: spec.type === "WEEKLY" ? week : null,
+      authorId: seedId("user:site_manager"), type: spec.type,
+      routineWeekStart: spec.type === "WEEKLY" ? week : null,
+      routineWeekEnd: spec.type === "WEEKLY" ? weekEnd : null,
       eventDate: spec.type === "URGENT" ? seedDate(date) : null, submittedAt,
       bodyBlocks: [{ type: "paragraph", text: spec.type === "WEEKLY"
         ? "Pekerjaan berjalan sesuai urutan. Pemeriksaan mutu dan koordinasi material telah dilakukan bersama Supervisor."

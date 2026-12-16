@@ -36,6 +36,8 @@ export const REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportInclude>
           id: true,
           code: true,
           name: true,
+          location: true,
+          clientName: true,
           timezone: true,
           status: true,
           archivedAt: true,
