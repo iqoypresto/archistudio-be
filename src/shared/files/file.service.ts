@@ -132,14 +132,16 @@ export class FileService {
   }
 
   private static assertSiteManagerReportRead(report: {
-    authorId: string; routineWeekStart: Date | null; submittedAt: Date;
+    authorId: string; routineWeekStart: Date | null; eventDate?: Date | null; submittedAt: Date;
     area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] };
   }, user: AuthenticatedUser): void {
     if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
     if (user.role !== Role.SITE_MANAGER) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
     const reportDate = report.routineWeekStart
       ? addDaysToDateString(toIsoDateOnly(report.routineWeekStart), 5)
-      : toBusinessDateString(report.submittedAt);
+      : report.eventDate
+        ? toIsoDateOnly(report.eventDate)
+        : toBusinessDateString(report.submittedAt);
     const assigned = report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id &&
       reportDate >= toIsoDateOnly(item.startDate) && (!item.endDate || reportDate <= toIsoDateOnly(item.endDate)));
     if (!assigned) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
@@ -175,6 +177,9 @@ export class FileService {
       if (!report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id &&
         item.startDate <= today && (!item.endDate || item.endDate >= today))) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
       return;
+    }
+    if (user.role === Role.SUPERVISOR && report.supervisorId !== user.id) {
+      throw new ResponseError("AREA_SCOPE_FORBIDDEN");
     }
     const reportDate = toIsoDateOnly(report.reportDate);
     const history = report.area.assignments;

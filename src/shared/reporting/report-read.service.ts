@@ -33,7 +33,7 @@ export class ReportReadService {
   }
 
   static async detail(reportId: string, user: AuthenticatedUser) {
-    const record = await ReportRepository.findReportDetailById(reportId);
+    const record = await ReportRepository.findReportDetailById(reportId, user.role === Role.SUPERVISOR ? user.id : undefined);
     if (!record) throw new ResponseError("RESOURCE_NOT_FOUND");
     assertCanReadReport(record, user);
     return hydrateReportDetail(record);

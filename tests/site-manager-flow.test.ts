@@ -3,9 +3,11 @@ vi.mock("../src/shared/uploads/upload-reservation.repository.js", () => ({
   UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true) },
 }));
 import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
-import { ProjectStatus, ReportStatus, Role } from "@prisma/client";
+import { ProjectStatus, ReportStatus, Role, StoredFileStatus } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
+import { FileRepository } from "../src/shared/files/file.repository.js";
+import { FileService } from "../src/shared/files/file.service.js";
 import { AreaRepository } from "../src/shared/projects/area.repository.js";
 import { AreaService } from "../src/workspaces/office/projects/area.service.js";
 import { assertCanReadReport, buildReportsWhere } from "../src/shared/reporting/report.guard.js";
@@ -153,5 +155,45 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
     expect(adminRes.status).toBe(201);
     expect(smRes.status).toBe(403);
     expect(supRes.status).toBe(403);
+  });
+
+  it("membatasi akses foto laporan URGENT SM berdasarkan eventDate penugasan", async () => {
+    vi.spyOn(FileRepository, "findById").mockResolvedValue({
+      id: "sf-sm-urgent",
+      driveFileId: "drive-urgent",
+      fileName: "urgent.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 1200,
+      status: StoredFileStatus.READY,
+      reportPhoto: null,
+      paymentRecord: null,
+      agentPayment: null,
+      drawing: null,
+      projectDocument: null,
+      commsEntry: null,
+      expensePhoto: null,
+      expenseProof: null,
+      siteManagerReportPhoto: {
+        report: {
+          authorId: "sm-author",
+          type: "URGENT",
+          routineWeekStart: null,
+          eventDate: new Date("2026-11-10T00:00:00.000Z"),
+          submittedAt: new Date("2026-11-24T08:00:00.000Z"),
+          area: {
+            deletedAt: null,
+            project: { deletedAt: null },
+            siteManagerAssignments: [
+              { siteManagerId: SM_ID, startDate: new Date("2026-11-20T00:00:00.000Z"), endDate: null },
+            ],
+          },
+        },
+      },
+    } as never);
+
+    await expect(FileService.authorizedMetadata("sf-sm-urgent", smActor)).rejects.toMatchObject({
+      code: "AREA_SCOPE_FORBIDDEN",
+      statusCode: 403,
+    });
   });
 });

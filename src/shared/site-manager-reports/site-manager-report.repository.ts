@@ -10,7 +10,7 @@ export const REPORT_SELECT = {
 };
 
 function managerAssignmentScope(userId: string) {
-  const reportDate = Prisma.sql`CASE WHEN sr.type = 'WEEKLY' THEN sr.routine_week_start + 5 ELSE (sr.submitted_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date END`;
+  const reportDate = Prisma.sql`CASE WHEN sr.type = 'WEEKLY' THEN sr.routine_week_start + 5 ELSE COALESCE(sr.event_date, (sr.submitted_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date) END`;
   return Prisma.sql`EXISTS (
     SELECT 1 FROM site_manager_assignments sma
     WHERE sma.area_id = sr.area_id

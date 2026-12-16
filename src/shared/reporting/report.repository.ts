@@ -24,10 +24,11 @@ export class ReportRepository {
   }
 
   /** Mengambil detail laporan harian lengkap sesuai cakupan akses. */
-  static async findReportDetailById(reportId: string) {
+  static async findReportDetailById(reportId: string, supervisorId?: string) {
     return prisma.dailyReport.findFirst({
       where: {
         id: reportId,
+        ...(supervisorId ? { supervisorId } : {}),
         area: { deletedAt: null, project: { deletedAt: null } },
       },
       include: REPORT_DETAIL_INCLUDE,
