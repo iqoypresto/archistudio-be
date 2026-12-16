@@ -1,6 +1,7 @@
 import { ExpenseCategory, Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { commitExpense, type ExpenseCreateInput } from "./expense-write.repository.js";
+import type { SharedExpenseExportRow } from "./export/xlsx-data.js";
 
 const expenseListSelect = {
   id: true, projectId: true, areaId: true, supervisorId: true, category: true,
@@ -16,6 +17,12 @@ const expenseSelect = { ...expenseListSelect, area: { select: { id: true, code: 
   project: { select: { deletedAt: true } },
   siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } } };
 
+function resolveFindManyOrder(sortBy?: "newest" | "oldest" | "highest"): Prisma.ExpenseOrderByWithRelationInput[] {
+  if (sortBy === "highest") return [{ amount: "desc" }, { expenseDate: "desc" }, { id: "desc" }];
+  if (sortBy === "oldest") return [{ expenseDate: "asc" }, { id: "asc" }];
+  return [{ expenseDate: "desc" }, { id: "desc" }];
+}
+
 export class ExpenseRepository {
   static async create(input: ExpenseCreateInput) {
     const committed = await commitExpense(input);
@@ -27,13 +34,58 @@ export class ExpenseRepository {
   static proofMetadata(ids: string[]) {
     return prisma.storedFile.findMany({ where: { id: { in: ids } }, select: { id: true, fileName: true, sizeBytes: true, uploadedAt: true } });
   }
-  static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory; managerId?: string }, skip: number, take: number) {
+  static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory; managerId?: string; sortBy?: "newest" | "oldest" | "highest" }, skip: number, take: number) {
     const filter = {
       category: where.category, projectId: where.projectId, areaId: where.areaId, supervisorId: where.supervisorId,
       expenseDate: where.dateFrom || where.dateTo ? { gte: where.dateFrom, lte: where.dateTo } : undefined,
       area: where.managerId ? { siteManagerAssignments: { some: { siteManagerId: where.managerId } } } : undefined,
     };
-    return Promise.all([prisma.expense.findMany({ where: filter, select: expenseListSelect, skip, take, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }), prisma.expense.count({ where: filter })]);
+    return Promise.all([
+      prisma.expense.findMany({ where: filter, select: expenseListSelect, skip, take, orderBy: resolveFindManyOrder(where.sortBy) }),
+      prisma.expense.count({ where: filter }),
+    ]);
+  }
+  static async periodSummary(input: { projectId: string; start: Date; end: Date; areaId?: string; category?: ExpenseCategory }) {
+    const where = { projectId: input.projectId, areaId: input.areaId, category: input.category, expenseDate: { gte: input.start, lte: input.end } };
+    const rows = await prisma.expense.groupBy({ by: ["category"], where, _sum: { amount: true }, _count: { _all: true } });
+    const categories = rows
+      .filter((row) => row._count._all > 0)
+      .map((row) => ({ category: row.category, amount: (row._sum.amount ?? 0n).toString(), count: row._count._all }))
+      .sort((a, b) => {
+        const diff = BigInt(b.amount) - BigInt(a.amount);
+        return diff > 0n ? 1 : diff < 0n ? -1 : a.category.localeCompare(b.category);
+      });
+    const totalAmount = categories.reduce((sum, item) => sum + BigInt(item.amount), 0n);
+    const totalTransactions = categories.reduce((sum, item) => sum + item.count, 0);
+    return { totalAmount: totalAmount.toString(), totalTransactions, categories };
+  }
+  static async findOfficeExportSnapshot(input: { projectId: string; dateFrom: Date; dateTo: Date; areaId?: string; category?: ExpenseCategory }) {
+    const project = await prisma.project.findFirst({
+      where: { id: input.projectId, deletedAt: null },
+      select: {
+        id: true, code: true, name: true,
+        areas: { where: { deletedAt: null }, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } },
+      },
+    });
+    if (!project) return null;
+    const records = await prisma.expense.findMany({
+      where: { projectId: input.projectId, areaId: input.areaId, category: input.category, expenseDate: { gte: input.dateFrom, lte: input.dateTo } },
+      select: {
+        id: true, expenseDate: true, category: true, description: true, amount: true,
+        project: { select: { code: true, name: true } },
+        area: { select: { id: true, code: true, name: true } },
+        supervisor: { select: { name: true } },
+        proofs: { select: { storedFileId: true } },
+      },
+      orderBy: [{ expenseDate: "asc" }, { id: "asc" }],
+      take: 5001,
+    });
+    const rows: SharedExpenseExportRow[] = records.map((row) => ({
+      id: row.id, expenseDate: row.expenseDate, projectCode: row.project.code, projectName: row.project.name,
+      areaId: row.area.id, areaCode: row.area.code, areaName: row.area.name, supervisorName: row.supervisor.name,
+      category: row.category, description: row.description, amount: row.amount, proofPhotoCount: BigInt(row.proofs?.length || 1),
+    }));
+    return { project, rows };
   }
   static async weeklySummary(projectId: string, supervisorId: string | undefined, managerId: string | undefined, start: Date, end: Date, areaId?: string) {
     const where = { projectId, areaId, supervisorId, expenseDate: { gte: start, lte: end }, area: managerId ? { siteManagerAssignments: { some: { siteManagerId: managerId } } } : undefined };

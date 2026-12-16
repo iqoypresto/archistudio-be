@@ -60,11 +60,16 @@ export class PaymentRepository {
     });
   }
 
-  /** Mengambil satu catatan pembayaran berdasarkan ID. */
-  static async findRecordById(id: string): Promise<RawPaymentRecord | null> {
+  /** Mengambil satu catatan pembayaran berdasarkan ID beserta jenis penerima. */
+  static async findRecordById(
+    id: string,
+  ): Promise<(RawPaymentRecord & { payee?: { type: PayeeType } }) | null> {
     return prisma.paymentRecord.findUnique({
       where: { id },
-      select: paymentRecordSelect,
+      select: {
+        ...paymentRecordSelect,
+        payee: { select: { type: true } },
+      },
     });
   }
 

@@ -1,4 +1,5 @@
 
+import { Role } from "@prisma/client";
 import { PaginationHelper } from "../../core/http/pagination.helper.js";
 import type { AuthenticatedUser } from "../../core/security/express.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
@@ -58,7 +59,14 @@ static async getProjectById(actor: AuthenticatedUser, id: string): Promise<Proje
       : actor.role === "SUPERVISOR"
         ? await ProjectRepository.findById(id, actor.id)
         : await ProjectRepository.findById(id);
-    if (project) return project;
+    if (project) {
+      if (actor.role !== Role.OWNER && project._count && "documents" in project._count) {
+        const sanitizedCount = { ...project._count };
+        delete sanitizedCount.documents;
+        return { ...project, _count: sanitizedCount };
+      }
+      return project;
+    }
     if (actor.role === "SITE_MANAGER" || actor.role === "SUPERVISOR") {
       const anyProject = await ProjectRepository.findAccessMeta(id);
       if (anyProject) throw new ResponseError("AREA_SCOPE_FORBIDDEN", "Anda hanya dapat mengakses project aktif yang ditugaskan kepada Anda.");

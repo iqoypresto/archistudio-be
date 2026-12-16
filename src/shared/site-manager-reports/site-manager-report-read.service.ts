@@ -19,16 +19,52 @@ static async detail(user: AuthenticatedUser, id: string) {
     if (!report) throw new ResponseError("RESOURCE_NOT_FOUND");
     return { ...report, bodyBlocks: siteManagerReportBlocks(report.bodyBlocks), late: report.routineWeekStart ? isPastCutoff(report.submittedAt, addDaysToDateString(report.routineWeekStart.toISOString().slice(0, 10), 5), BUSINESS_TIMEZONE, 18) : false, photos: report.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })) };
   }
-static async list(user: AuthenticatedUser, page: number, pageSize: number, filters: { projectId?: string; areaId?: string; type?: string } = {}) {
+  static async list(
+    user: AuthenticatedUser,
+    page: number,
+    pageSize: number,
+    filters: { projectId?: string; areaId?: string; type?: string } = {},
+  ) {
     const scope = readScope(user);
-    const [items, totalItems] = await SiteManagerReportRepository.findMany(scope, (page - 1) * pageSize, pageSize, filters);
-    const data = items.map(item => {
-      const late = item.routineWeekStart ? isPastCutoff(item.submittedAt, addDaysToDateString(item.routineWeekStart.toISOString().slice(0, 10), 5), BUSINESS_TIMEZONE, 18) : false;
-      if (user.role !== Role.SITE_MANAGER) return { ...item, bodyBlocks: siteManagerReportBlocks(item.bodyBlocks), late, photos: item.photos.map(photo => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })) };
+    const [items, totalItems] = await SiteManagerReportRepository.findMany(
+      scope,
+      (page - 1) * pageSize,
+      pageSize,
+      filters,
+    );
+    const data = items.map((item) => {
+      const late = item.routineWeekStart
+        ? isPastCutoff(
+            item.submittedAt,
+            addDaysToDateString(item.routineWeekStart.toISOString().slice(0, 10), 5),
+            BUSINESS_TIMEZONE,
+            18,
+          )
+        : false;
       const preview = siteManagerReportText(item.bodyBlocks).slice(0, 200);
-      return { id: item.id, type: item.type, eventDate: item.eventDate, routineWeekStart: item.routineWeekStart, submittedAt: item.submittedAt,
-        area: item.area, author: item.author, late, preview, photoCount: item.photos.length };
+      return {
+        id: item.id,
+        type: item.type,
+        eventDate: item.eventDate,
+        routineWeekStart: item.routineWeekStart,
+        submittedAt: item.submittedAt,
+        area: item.area,
+        author: item.author,
+        late,
+        preview,
+        photoCount: item.photos.length,
+      };
     });
-    return { data, meta: { page, pageSize, totalItems, totalPages: Math.ceil(totalItems / pageSize), hasNextPage: page * pageSize < totalItems, hasPreviousPage: page > 1 } };
+    return {
+      data,
+      meta: {
+        page,
+        pageSize,
+        totalItems,
+        totalPages: Math.ceil(totalItems / pageSize),
+        hasNextPage: page * pageSize < totalItems,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 }

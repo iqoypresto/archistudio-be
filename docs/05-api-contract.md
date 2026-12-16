@@ -6,7 +6,7 @@ Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-R
 
 ## Delta kewajiban SPV — 15 Desember 2026
 
-`GET /api/v1/fields/supervisor/reports/my-obligations` hanya mengembalikan tanggal wajib yang belum dibuat: `reportId: null`, `action: CREATE_PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md`, status MISSING/READY. SUBMITTED dikecualikan sebelum count/pagination, termasuk laporan terkirim terlambat. `status=ALL` berarti seluruh kewajiban belum dibuat; parameter legacy LATE tetap diterima tetapi hasilnya kosong. Riwayat tetap `GET /api/v1/fields/supervisor/reports?scope=own`; tidak mengubah endpoint submit, tanggal tertua, cutoff atau otorisasi.
+`GET /api/v1/fields/supervisor/reports/my-obligations` hanya mengembalikan tanggal wajib yang belum dibuat: `reportId: null`, `action: CREATE_REPORT`, status MISSING/READY. SUBMITTED dikecualikan sebelum count/pagination, termasuk laporan terkirim terlambat. `status=ALL` berarti seluruh kewajiban belum dibuat; parameter legacy LATE tetap diterima tetapi hasilnya kosong. Riwayat tetap `GET /api/v1/fields/supervisor/reports?scope=own`; tidak mengubah endpoint submit, tanggal tertua, cutoff atau otorisasi.
 
 Bukti HTTP/PostgreSQL/browser dan batas: [laporan perubahan](PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md).
 
@@ -244,8 +244,37 @@ Tidak mengubah schema, dependency atau izin role. Verifikasi dan batasnya: `docs
 
 ### Percepatan entry auth — 14 Desember 2026
 
-`GET /api/v1/auth/me` mengembalikan `401 AUTH_SESSION_MISSING` ketika cookie access dan refresh sama-sama tidak ada. Frontend langsung menuju Login tanpa request CSRF/refresh tambahan. Jika refresh cookie masih ada, guard mempertahankan `AUTHENTICATION_REQUIRED` untuk alur pemulihan existing. Access cookie tetap diverifikasi melalui JWT/session/account; format sukses tidak berubah. Lihat `PERCEPATAN-SESI-AWAL-2026-12-14.md`.
+`GET /api/v1/auth/me` mengembalikan `401 AUTH_SESSION_MISSING` ketika cookie access dan refresh sama-sama tidak ada. Frontend langsung menuju Login tanpa request CSRF/refresh tambahan. Jika refresh cookie masih ada, guard mempertahankan `AUTHENTICATION_REQUIRED` untuk alur pemulihan existing. Access cookie tetap diverifikasi melalui JWT/session/account; format sukses tidak berubah. Lihat `archive/2026-12/PERCEPATAN-SESI-AWAL-2026-12-14.md`.
 
+---
+
+## Addendum `CR-03` & `CR-04` — Office Finance Periode Fleksibel, XLSX, & Hardening Office (14 Desember 2026)
+
+### 1. Laporan Keuangan Office (`/api/v1/office/expenses`) — Role strictly `OWNER` & `ADMIN`
+- `GET /api/v1/office/expenses`: menerima `projectId?`, `areaId?`, `category?`, `dateFrom?`, `dateTo?`, `sortBy?` (`newest` | `oldest` | `highest`), `page`, `pageSize`. `ExpenseRepository.findMany` menghormati `sortBy` di DB sebelum offset/limit.
+- `GET /api/v1/office/expenses/summary`: menerima `projectId` (UUID wajib), `period` (`daily` | `weekly` [default] | `monthly`), `anchorDate` (`YYYY-MM-DD`, wajib), `areaId?`, `category?`. Mengembalikan `{ projectId, period, anchorDate, dateFrom, dateTo, totalAmount, totalTransactions, categories }`; `categories` berisi kategori dengan `count > 0` diurutkan `amount DESC` (`[]` bila 0 transaksi).
+- `GET /api/v1/office/expenses/weekly-summary`: tetap dipertahankan untuk kompatibilitas mundur.
+- `GET /api/v1/office/expenses/export`: ekspor CSV sesuai filter `(projectId, period, anchorDate, areaId?, category?)` atau legacy `weekStart`. Batas maksimal 5.000 baris (`EXPENSE_EXPORT_TOO_LARGE`).
+- `GET /api/v1/office/expenses/export-xlsx`: ekspor workbook Excel `.xlsx` 2-sheet (`Dashboard & Rekap` + `Data Transaksi` + grafik) memakai shared workbook builder untuk filter `(projectId, period, anchorDate, areaId?, category?)`. Batas maksimal 5.000 baris.
+- Dead route `POST /api/v1/office/expenses` dihapus dari router Office (pencatatan pengeluaran hanya melalui surface Supervisor).
+
+### 2. Hardening Endpoint Office (`CR-04`)
+- `PATCH /api/v1/office/comms/:id`: hanya `OWNER` atau pembuat asli (`createdById === actor.id`) yang boleh mengubah catatan Comms (`BR-35`).
+- `GET /api/v1/office/site-manager/reports`: meneruskan query filter `projectId`, `areaId`, `type` ke service dan mengembalikan ringkasan ringan (`author`, `late`, `eventDate`, `routineWeekStart`, `preview`, `photoCount`) untuk daftar.
+- `GET /api/v1/office/exports/monthly-report-summary`: dikecualikan dari rate limiter `pdfExport` (30 req/jam) karena merupakan preview JSON ringan, bukan renderer PDF.
+- `GET /api/v1/files/:storedFileId/content`: menolak akses stream file `drawing` yang berstatus terarsip (`archivedAt != null`) untuk role selain `OWNER`.
+- `GET /api/v1/office/projects/:id`: menyembunyikan `_count.documents` dari role `ADMIN` (`BR-34`).
+
+---
+
+## Addendum `CR-05` — HR Freelance Berbasis Kontrak, Void-Only, & Catatan Pribadi Owner (16 Desember 2026)
+
+- Namespace baru khusus `OWNER`: **`/api/v1/office/hr/freelancers`** (memakai engine kontrak `agent_contracts` / `agent_payments` / `agent_owner_notes` dengan isolasi ketat `external_payees.type = 'FREELANCE'`, 0 migrasi DB):
+  - `GET /`, `POST /`, `GET /:agentId`, `PATCH /:agentId`: mengelola profil & nilai kontrak Freelance (`phone` **opsional** dan bernilai `null` bila tidak diisi; `contractAmount` terkunci permanen setelah transaksi pertama).
+  - `GET /:agentId/payments`, `POST /:agentId/payments` (wajib `Idempotency-Key` UUID & bukti transfer `proof.storedFileId`), `POST /:agentId/payments/:paymentId/void`: pencatatan cicilan **tanpa endpoint edit** — pembatalan hanya melalui void beralasan.
+  - `GET /:agentId/notes`, `POST /:agentId/notes`, `PATCH /:agentId/notes/:noteId`, `DELETE /:agentId/notes/:noteId`: catatan pribadi Owner per Freelance terisolasi per `ownerId`.
+- Agregasi pembayaran pada `GET /api/v1/office/dashboard/summary` menggabungkan sisa kontrak Freelance pada `agent_contracts` bersama sisa legacy `payment_records`.
+- Endpoint lama `/api/v1/office/payments/*` tetap dipertahankan untuk kompatibilitas mundur.
 
 ## Revisi Keuangan SPV - 15 Desember 2026
 

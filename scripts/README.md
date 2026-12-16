@@ -31,8 +31,8 @@ node --import tsx scripts/verify-upload-concurrency.ts
 Remove-Item Env:UPLOAD_TEST_DATABASE_URL
 ```
 
-URL ini hanya contoh instance uji. Server sementara milik agen sudah dihentikan/dihapus; script tidak memulai server PostgreSQL dan tidak menguji seluruh riwayat migrasi operasional. Jalankan hanya setelah izin operasi database uji tersedia. Hasil checkpoint: 16 reservasi menghasilkan 15 sukses, submit/cancel dan attachment/delete aman, scope lock serta query pada 999 histori terverifikasi. Bukti rinci ada pada [implementasi](../docs/IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).
+URL ini hanya contoh instance uji. Server sementara milik agen sudah dihentikan/dihapus; script tidak memulai server PostgreSQL dan tidak menguji seluruh riwayat migrasi operasional. Jalankan hanya setelah izin operasi database uji tersedia. Hasil checkpoint: 16 reservasi menghasilkan 15 sukses, submit/cancel dan attachment/delete aman, scope lock serta query pada 999 histori terverifikasi. Bukti rinci ada pada [implementasi](../docs/archive/2026-12/IMPLEMENTASI-PERBAIKAN-UPLOAD-DAN-LAPORAN-2026-12-09.md).
 
 ## Seed setelah audit schema — 13 Desember 2026
 
-Seed lama yang mereset dengan TRUNCATE dan menghapus Drive telah diganti. Entry point `prisma/seed.ts` sekarang preview secara default; apply/reset terpisah dengan fingerprint dan hash snapshot. Username memakai role, password 12345678 disimpan bcrypt. Lihat [panduan dan batas persetujuan](../docs/PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md). Generate/migrasi/seed belum dijalankan.
+Seed lama yang mereset dengan TRUNCATE dan menghapus Drive telah diganti. Entry point `prisma/seed.ts` sekarang preview secara default; apply/reset terpisah dengan fingerprint dan hash snapshot. Username memakai role, password 12345678 disimpan bcrypt. Lihat [panduan dan batas persetujuan](../docs/runbooks/schema-and-seed.md). Generate/migrasi/seed belum dijalankan.

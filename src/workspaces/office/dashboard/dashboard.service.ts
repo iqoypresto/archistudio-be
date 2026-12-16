@@ -107,7 +107,12 @@ export class DashboardService {
       reuseOverviewProjectCount
         ? Promise.resolve<number | null>(null)
         : DashboardRepository.countActiveProjects(query.projectId),
-      DashboardRepository.findActiveAreasWithDetails(query.projectId, targetDate, now),
+      DashboardRepository.findActiveAreasWithDetails(
+        query.projectId,
+        targetDate,
+        now,
+        parseDateOnlyUtc(targetDate),
+      ),
       actorRole
         ? DashboardRepository.getSystemOverview(actorRole === Role.OWNER, now)
         : Promise.resolve(undefined),

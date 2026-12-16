@@ -1,4 +1,4 @@
-import { AgentPaymentEntryStatus, Prisma } from "@prisma/client";
+import { AgentPaymentEntryStatus, PayeeType, Prisma } from "@prisma/client";
 import { prisma } from "../../../core/config/prisma.client.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { agentPaymentSelect, buildContractSummaryFields, formatAgentPaymentItem, type RawAgentPaymentRecord } from "./agent-payment.helper.js";
@@ -64,7 +64,7 @@ export class AgentPaymentTxRepository {
     };
   }
 
-  /** Mencatat cicilan Agent secara atomik dengan row-level lock kontrak & idempotency. */
+  /** Mencatat cicilan kontrak secara atomik dengan row-level lock kontrak & idempotency. */
   static async createPaymentAtomic(input: {
     agentId: string;
     amount: bigint;
@@ -74,10 +74,11 @@ export class AgentPaymentTxRepository {
     actorId: string;
     idempotencyKey: string;
     requestHash: string;
+    payeeType?: PayeeType;
   }): Promise<{ requestHash: string; result: AgentPaymentMutationResult }> {
     try {
       const result = await prisma.$transaction(async (tx) => {
-        const contract = await lockAgentContract(tx, input.agentId);
+        const contract = await lockAgentContract(tx, input.agentId, input.payeeType ?? PayeeType.AGENT);
         const stats = await queryContractStats(tx, contract.id);
         const contractAmount = BigInt(contract.contract_amount);
         const nextTotalPaid = BigInt(stats.total_paid) + input.amount;
@@ -117,26 +118,31 @@ export class AgentPaymentTxRepository {
       });
       return { requestHash: input.requestHash, result };
     } catch (error) {
-      const existing = await AgentPaymentTxRepository.findIdempotentPayment(
-        input.actorId,
-        input.idempotencyKey,
-      );
-      if (existing) return existing;
+      try {
+        const existing = await AgentPaymentTxRepository.findIdempotentPayment(
+          input.actorId,
+          input.idempotencyKey,
+        );
+        if (existing) return existing;
+      } catch {
+        // Preserve the original transaction error if idempotency lookup fails.
+      }
       throw error;
     }
   }
 
-  /** Membatalkan (void) cicilan Agent secara atomik tanpa hard-delete & menghitung ulang sisa. */
+  /** Membatalkan (void) cicilan kontrak secara atomik tanpa hard-delete & menghitung ulang sisa. */
   static async voidPaymentAtomic(input: {
     agentId: string;
     paymentId: string;
     actorId: string;
     reason: string;
     now?: Date;
+    payeeType?: PayeeType;
   }): Promise<AgentPaymentMutationResult> {
     const voidedAt = input.now ?? new Date();
     return prisma.$transaction(async (tx) => {
-      const contract = await lockAgentContract(tx, input.agentId);
+      const contract = await lockAgentContract(tx, input.agentId, input.payeeType ?? PayeeType.AGENT);
       const existing = await tx.agentPayment.findFirst({
         where: { id: input.paymentId, contractId: contract.id },
         select: { id: true, status: true },

@@ -1,3 +1,4 @@
+import { Role } from "@prisma/client";
 import { ProjectReadService } from "../../../shared/projects/project-read.service.js";
 import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
 
@@ -5,7 +6,7 @@ import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { assertOwnerProjectAction, assertProjectNotArchived, isProjectInArchive, mapToArchivedProjectItem } from "../../../shared/projects/project.helper.js";
 import { ProjectRepository } from "../../../shared/projects/project.repository.js";
-import type { ArchivedProjectItem, CreateProjectDTO, GetArchiveQuery, ProjectListItem, RestoreProjectDTO, UpdateProjectDTO } from "../../../shared/projects/project.type.js";
+import type { ArchivedProjectItem, CreateProjectDTO, GetArchiveQuery, ProjectDetail, ProjectListItem, RestoreProjectDTO, UpdateProjectDTO } from "../../../shared/projects/project.type.js";
 
 function assertManagerRole(actor: AuthenticatedUser, message: string): void {
   if (actor.role !== "OWNER" && actor.role !== "ADMIN") {
@@ -14,6 +15,16 @@ function assertManagerRole(actor: AuthenticatedUser, message: string): void {
 }
 
 export class ProjectService extends ProjectReadService {
+  /** Mengambil detail project sambil menyembunyikan jumlah Document Out dari non-OWNER (BR-34). */
+  static override async getProjectById(actor: AuthenticatedUser, id: string): Promise<ProjectDetail> {
+    const project = await super.getProjectById(actor, id);
+    if (actor.role !== Role.OWNER && project._count && "documents" in project._count) {
+      const sanitizedCount = { ...project._count };
+      delete sanitizedCount.documents;
+      return { ...project, _count: sanitizedCount };
+    }
+    return project;
+  }
 
   /** Mengambil daftar Archive Project (SELESAI & arsip manual) untuk OWNER/ADMIN (US-22, BR-39). */
   static async getArchivedProjects(

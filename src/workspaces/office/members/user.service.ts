@@ -45,7 +45,8 @@ export class UserService {
       );
     }
 
-    const conflict = await UserRepository.findConflict(dto.username, dto.phone);
+    const normalizedUsername = dto.username.trim().toLowerCase();
+    const conflict = await UserRepository.findConflict(normalizedUsername, dto.phone);
     if (conflict.usernameExists) {
       throw new ResponseError("CONFLICT", "Username sudah terdaftar.");
     }
@@ -64,7 +65,7 @@ export class UserService {
 
     return UserRepository.create({
       name: dto.name,
-      username: dto.username.toLowerCase(),
+      username: normalizedUsername,
       phone: dto.phone,
       passwordHash,
       role: dto.role,
@@ -107,9 +108,10 @@ export class UserService {
       }
     }
 
-    if (dto.username || dto.phone) {
+    const normalizedUsername = dto.username?.trim().toLowerCase();
+    if (normalizedUsername || dto.phone) {
       const conflict = await UserRepository.findConflict(
-        dto.username?.toLowerCase(),
+        normalizedUsername,
         dto.phone,
         targetId,
       );
@@ -123,7 +125,7 @@ export class UserService {
 
     return UserRepository.update(targetId, {
       ...(dto.name && { name: dto.name }),
-      ...(dto.username && { username: dto.username.toLowerCase() }),
+      ...(normalizedUsername && { username: normalizedUsername }),
       ...(dto.phone && { phone: dto.phone }),
       ...(dto.role && { role: dto.role }),
       ...(dto.jobTitle !== undefined && { jobTitle: dto.jobTitle }),

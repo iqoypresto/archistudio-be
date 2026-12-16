@@ -15,7 +15,7 @@ export class FileRepository {
         } } } },
         paymentRecord: { select: { id: true } },
         agentPayment: { select: { id: true } },
-        drawing: { select: { projectId: true } },
+        drawing: { select: { id: true, projectId: true } },
         projectDocument: { select: { id: true } },
         commsEntry: { select: { projectId: true } },
         siteManagerReportPhoto: { select: { report: { select: {
@@ -36,5 +36,13 @@ export class FileRepository {
         } },
       },
     });
+  }
+
+  static async isDrawingArchived(drawingId: string): Promise<boolean> {
+    const drawing = await prisma.drawing.findUnique({
+      where: { id: drawingId },
+      select: { archivedAt: true },
+    });
+    return drawing?.archivedAt != null;
   }
 }
