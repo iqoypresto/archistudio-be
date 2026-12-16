@@ -1,5 +1,20 @@
 # Rencana uji manual unggah foto dan laporan
 
+## Checklist terbaru laporan SM/SPV - 14 Desember 2026
+
+1. Gunakan pasangan FE/BE develop terbaru; tidak perlu migrasi, seed atau instalasi baru untuk paket ini.
+2. SM Rutin dan Mendesak: coba 1, 15 dan 20 foto; ringkasan langsung beralih ke layar penuh. Pastikan ukuran mengikuti file setelah kompresi dan sukses hanya sesudah respons server, bukan ketika progres byte selesai.
+3. Periksa nama file akhir: RPT-kodeProyek-kodeArea-YYYYMMDD-PNN-suffix.jpg. Rutin memakai weekStart, Mendesak eventDate. Urutan mengikuti form/retry; foto pengganti mendapat suffix baru, foto lama/READY tidak diubah retroaktif.
+4. Batal/Back ketika upload meminta konfirmasi; ketika saving pembatalan terkunci. Sukses memakai tema terang/animasi SM khusus; tombol selesai atau Back menuju daftar melalui replace. Back berikutnya tidak membuka form selesai. Buat laporan kedua dan periksa ID/draft tidak bercampur.
+5. Coba Konfirmasi tanpa foto, lalu tambahkan foto valid: pesan validasi lama hilang. Bila server gagal menyimpan, ubah caption/foto dan pastikan error server tidak diam-diam hilang.
+6. Putuskan koneksi saat finalisasi pada lingkungan uji. Aplikasi memeriksa hasil sebelum retry; OPEN mempertahankan foto READY, FINALIZING ditunggu, SUBMITTED menampilkan sukses. Jangan mengirim ulang sebelum status diketahui.
+7. SPV: uji 1 dan 15 foto, status PENDING->ATTACHED/COMMITTED dan hasil respons normal; foto salah scope, belum READY, duplikat atau sudah dipakai ditolak. Error langkah foto hilang setelah pilihan valid. Sukses SPV tidak ikut direstyle.
+8. Di lingkungan uji, gagalkan attachment sebelum commit dan pastikan laporan/status tidak tersimpan sebagian. Retry identik tidak membuat duplikat; payload berbeda dengan sesi yang selesai ditolak.
+
+Bukti otomatis: 281 BE dan 159 FE lulus; uji browser memakai fixture, termasuk viewport 360/390/1440, reduced motion dan Lottie gagal. Backend full suite lulus dengan maxWorkers=4 tanpa melonggarkan timeout tes PDF.
+
+Probe database nyata hanya SELECT dan lock sementara, tanpa INSERT/UPDATE/DELETE: validasi 1 foto 1079->544 ms dan 15 foto 5726->555 ms. Scope pemilik/target/area salah, status bukan READY dan kondisi sudah terkait menghasilkan nol foto eligible. Pengukuran hanya fase validasi; finalisasi penuh dengan penulisan masih memerlukan langkah manual di atas. Untuk mengulang probe dari repo BE gunakan `npx tsx scripts/measure-report-photo-validation.ts <reportId-sesi-OPEN>`; probe tidak membuat data uji baru dan mengambil maksimum 20 foto READY yang sudah ada. Timeout 15 detik hanya milik probe agar versi lama dapat diukur, bukan timeout aplikasi.
+
 Tanggal: 9 Desember 2026. **Status semua skenario: belum dijalankan; pengguna akan menguji kemudian.** Tes otomatis tidak menggantikan daftar ini. Gunakan akun, proyek, area, database dan folder Drive uji. Jangan melakukan percobaan penghapusan pada file operasional.
 
 ## Prasyarat dan aktivasi

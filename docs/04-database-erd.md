@@ -1,5 +1,13 @@
 # 04 — Basis data dan ERD saat ini
 
+## Integritas finalisasi laporan - 14 Desember 2026
+
+Paket ini tidak mengubah schema, enum, relasi, indeks, migrasi atau seed. SiteManagerReportSubmission dan sesi SPV tetap menjadi penanda lifecycle/idempotensi; transaksi mengikat laporan, foto dan perubahan status secara atomik. Kegagalan sebelum commit membatalkan seluruh perubahan transaksi, sementara file READY yang selesai diunggah sebelumnya dapat dipakai ulang oleh retry yang sah.
+
+Kelayakan file dinilai setelah lock existing: READY, pemilik/purpose/target sesuai, area sesuai target SM, dan seluruh referensi domain kosong. Predicate mencakup reportPhoto, paymentRecord, drawing, projectDocument, commsEntry, siteManagerReportPhoto, expensePhoto, expenseProof, serta agentPayment. ReportUploadSessionPhoto PENDING milik sesi SPV bukan attachment domain final dan tetap diizinkan sesuai scope sesi.
+
+StoredFile.fileName diisi dengan pola RPT untuk unggahan SM baru. Tanggal berasal dari weekStart/eventDate sesi terotorisasi; metadata nama dari file pengguna tidak menjadi sumber kode proyek/area/tanggal. Normalisasi gambar existing memperbarui ekstensi akhir menjadi .jpg. Tidak dilakukan backfill atau rename pada foto lama.
+
 ## Perubahan schema dan seed — 13 Desember 2026
 
 Lihat [PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md](PERBAIKAN-SCHEMA-DAN-SEED-2026-12-13.md) untuk keputusan terbaru. Lokasi per laporan harian dan ReportUnlock dikeluarkan dari source/schema target; lokasi proyek tetap ada. Seed baru melakukan reset tabel aplikasi secara eksplisit dan memakai username role. Generate, migrasi, seed, dan validasi constraint baru belum dijalankan serta menunggu persetujuan pengguna. Catatan lama di bawah bersifat historis bila bertentangan dengan perubahan ini.

@@ -25,7 +25,9 @@ export class UploadService extends UploadTargetService {
   static async createSession(body: UploadInitBody, user: AuthenticatedUser): Promise<UploadSessionReceipt> {
     const target = await UploadService.resolveTarget(body, user);
     assertFileAllowed(body.file, target.purpose);
-    const fileName = "reportSessionId" in target
+    const fileName = "photoName" in target && target.photoName
+      ? buildReportPhotoFileName(target.photoName)
+      : "reportSessionId" in target
       ? buildReportPhotoFileName({
         projectCode: target.projectCode,
         areaCode: target.areaCode,
