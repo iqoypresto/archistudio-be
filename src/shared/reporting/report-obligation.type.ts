@@ -21,12 +21,12 @@ export interface SupervisorAreaTaskStatus {
 }
 
 type SupervisorReportWorkFilter = "ALL" | "LATE" | "MISSING";
-type SupervisorReportWorkStatus = "LATE" | "MISSING" | "READY";
-type SupervisorReportWorkAction = "VIEW_REPORT" | "CREATE_REPORT";
+type SupervisorReportWorkStatus = "MISSING" | "READY";
+type SupervisorReportWorkAction = "CREATE_REPORT";
 
 export interface SupervisorReportWorkItem {
   id: string;
-  reportId: string | null;
+  reportId: null;
   projectId: string;
   projectName: string;
   areaId: string;
@@ -37,6 +37,7 @@ export interface SupervisorReportWorkItem {
   action: SupervisorReportWorkAction;
   canCreate: boolean;
   blockedReason: "PREVIOUS_REPORT_REQUIRED" | null;
+  requiredReportDate: string | null;
   wouldBeLate: boolean;
 }
 

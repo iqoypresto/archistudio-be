@@ -29,17 +29,9 @@ export class ReportWorkItemRepository {
           to_char(date,'YYYY-MM-DD') AS "reportDate", CASE WHEN date < ${today}::date THEN 'MISSING' ELSE 'READY' END AS status,
           'CREATE_REPORT' AS action, date = first_date AS "canCreate",
           CASE WHEN date = first_date THEN NULL ELSE 'PREVIOUS_REPORT_REQUIRED' END AS "blockedReason",
+          CASE WHEN date = first_date THEN NULL ELSE to_char(first_date,'YYYY-MM-DD') END AS "requiredReportDate",
           ${now}::timestamptz > ((date + time '17:00') AT TIME ZONE 'Asia/Jakarta') AS "wouldBeLate"
         FROM pending
-        UNION ALL
-        SELECT 'late:' || r.id, r.id, p.id, p.name, a.id, a.code, a.name, to_char(r.report_date,'YYYY-MM-DD'),
-          'LATE', 'VIEW_REPORT', false, NULL, true
-        FROM daily_reports r JOIN areas a ON a.id = r.area_id JOIN projects p ON p.id = a.project_id
-        WHERE r.supervisor_id = ${userId} AND r.status = 'SUBMITTED' AND r.is_late AND r.archived_at IS NULL
-          AND r.report_date <= ${today}::date AND a.deleted_at IS NULL AND p.deleted_at IS NULL
-          AND p.archived_at IS NULL AND p.status <> 'SELESAI'
-          AND EXISTS (SELECT 1 FROM area_assignments aa WHERE aa.area_id = a.id AND aa.supervisor_id = ${userId}
-            AND aa.start_date <= r.report_date AND (aa.end_date IS NULL OR aa.end_date >= r.report_date))
       ), filtered AS (
         SELECT * FROM items WHERE (${query.status} = 'ALL' OR status = ${query.status})
           AND (${search} = '' OR "projectName" ILIKE ${`%${search}%`} OR "areaName" ILIKE ${`%${search}%`} OR "areaCode" ILIKE ${`%${search}%`})
