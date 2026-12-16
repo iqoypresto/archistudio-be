@@ -1,27 +1,77 @@
-import type { Content, TDocumentDefinitions } from "pdfmake/interfaces.js";
-interface ReportPdf { id: string; type: string; bodyText: string; submittedAt: Date; routineWeekStart: Date | null; eventDate: Date | null;
-  area: { code: string; name: string; project: { code: string; name: string } }; author: { name: string }; }
-export function siteManagerPdfDefinition(report: ReportPdf, photos: { image: string; caption: string }[]): TDocumentDefinitions {
-  const format = (date: Date) => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" }).format(date);
-  const type = report.type === "WEEKLY" ? "Laporan Rutin Site Manager" : "Laporan Mendesak Site Manager";
-  const date = report.routineWeekStart ?? report.eventDate ?? report.submittedAt;
-  const content: Content[] = [
-    { text: "ArchiStudio", fontSize: 12, bold: true, margin: [0, 0, 0, 8] },
-    { text: type, fontSize: 19, bold: true, margin: [0, 0, 0, 16] },
-    { text: `${report.area.project.code} — ${report.area.project.name}`, bold: true },
-    { text: `${report.area.code} — ${report.area.name}`, margin: [0, 4, 0, 4] },
-    { text: `${report.type === "WEEKLY" ? "Minggu mulai" : report.eventDate ? "Tanggal kejadian" : "Tanggal kirim"}: ${format(date)}` },
-    { text: `Site Manager: ${report.author.name}`, margin: [0, 4, 0, 4] },
-    { text: `Tanggal kirim: ${format(report.submittedAt)}`, margin: [0, 0, 0, 18] },
-    { text: "Isi Laporan", bold: true, fontSize: 13, margin: [0, 0, 0, 8] },
-    { text: report.bodyText, preserveLeadingSpaces: true, margin: [0, 0, 0, 18] },
-    { text: `Foto Dokumentasi (${photos.length})`, bold: true, fontSize: 13, margin: [0, 0, 0, 12] },
-    ...photos.map((photo): Content => ({ unbreakable: true, stack: [
-      { image: photo.image, fit: [475, 270], alignment: "center" },
-      { text: photo.caption, margin: [0, 8, 0, 18], fontSize: 10 },
-    ] })),
+import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
+import {
+  ARCHI_PDF_DEFAULT_STYLE,
+  ARCHI_PDF_PAGE_MARGINS,
+  buildArchiFooter,
+  buildArchiHeader,
+  buildArchiPhotoTable,
+  buildArchiSignatureBox,
+  formatPdfWibDateTime,
+  pdfBox,
+  pdfField,
+} from "../../core/pdf/archi-pdf-layout.js";
+import { formatPeriodRange, formatSingleDate } from "./site-manager-report-display.helper.js";
+
+interface ReportPdf {
+  id: string; type: string; bodyText: string; submittedAt: Date;
+  routineWeekStart: Date | null; routineWeekEnd?: Date | null; eventDate: Date | null;
+  periodLabel?: string | null; statusLabel?: string;
+  area: { code: string; name: string; project: { code: string; name: string; location?: string | null; clientName?: string | null } };
+  author: { name: string; jobTitle?: string | null };
+}
+
+function resolvePeriodText(report: ReportPdf): string {
+  if (report.periodLabel) return report.periodLabel;
+  if (report.type === "WEEKLY" && report.routineWeekStart) {
+    return report.routineWeekEnd
+      ? formatPeriodRange(report.routineWeekStart, report.routineWeekEnd)
+      : formatSingleDate(report.routineWeekStart);
+  }
+  return formatSingleDate(report.eventDate ?? report.submittedAt);
+}
+
+export function siteManagerPdfDefinition(
+  report: ReportPdf,
+  photos: { image: string; caption: string }[],
+): TDocumentDefinitions {
+  const isWeekly = report.type === "WEEKLY";
+  const periodText = resolvePeriodText(report);
+  const typeLabel = isWeekly ? "Laporan Rutin" : "Laporan Mendesak";
+  const statusLabel = report.statusLabel ?? (isWeekly ? "Terkirim" : "Mendesak");
+  const header = buildArchiHeader({
+    title: isWeekly ? "LAPORAN\nRUTIN SM" : "LAPORAN\nMENDESAK SM",
+    projectName: report.area.project.name,
+    location: report.area.project.location,
+    clientName: report.area.project.clientName,
+    metaColumns: [
+      { label: "KODE PROYEK", value: report.area.project.code },
+      { label: isWeekly ? "PERIODE LAPORAN" : "TANGGAL KEJADIAN", value: periodText },
+      { label: "WAKTU KIRIM (WIB)", value: formatPdfWibDateTime(report.submittedAt) },
+    ],
+  });
+  const content = [
+    ...header,
+    pdfBox([[{ text: `AREA ${report.area.code}: ${report.area.name.toUpperCase()}`, bold: true, fillColor: "#E4E4E7" }]]),
+    pdfBox([[pdfField("JENIS LAPORAN", typeLabel), pdfField("STATUS PENGIRIMAN", statusLabel)]], ["*", 175]),
+    pdfBox([[{ stack: [
+      { text: "ISI LAPORAN", fontSize: 7, color: "#52525B", margin: [0, 0, 0, 4] },
+      { text: report.bodyText || "-", fontSize: 9, preserveLeadingSpaces: true },
+    ] }]]),
+    ...buildArchiPhotoTable(photos.map((photo) => ({ dataUrl: photo.image, caption: photo.caption }))),
+    buildArchiSignatureBox({
+      roleHeading: "Dibuat oleh Site Manager",
+      name: report.author.name,
+      title: report.author.jobTitle || "Site Manager",
+      submittedAt: report.submittedAt,
+    }),
   ];
-  return { pageSize: "A4", pageMargins: [40, 40, 40, 40], info: { title: type, author: "ArchiStudio" },
-    defaultStyle: { font: "Roboto", fontSize: 11, lineHeight: 1.25 }, content,
-    footer: (page, total) => ({ columns: [{ text: "ArchiStudio · Site Manager" }, { text: `Halaman ${page} dari ${total}`, alignment: "right" }], margin: [40, 0, 40, 0], fontSize: 9 }) };
+  return {
+    pageSize: "A4",
+    pageOrientation: "portrait",
+    pageMargins: ARCHI_PDF_PAGE_MARGINS,
+    info: { title: `${typeLabel} - ${report.area.project.code}`, author: "ArchiStudio" },
+    content,
+    footer: buildArchiFooter(`${report.area.project.code} | ${periodText} | ArchiStudio`),
+    defaultStyle: ARCHI_PDF_DEFAULT_STYLE,
+  };
 }

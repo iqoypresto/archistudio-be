@@ -262,6 +262,7 @@ model SiteManagerReport {
   authorId         String                @map("author_id")
   type             SiteManagerReportType
   routineWeekStart DateTime?             @map("routine_week_start") @db.Date
+  routineWeekEnd   DateTime?             @map("routine_week_end") @db.Date
   bodyBlocks       Json                  @map("body_blocks")
   submittedAt      DateTime              @default(now()) @map("submitted_at") @db.Timestamptz(3)
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)

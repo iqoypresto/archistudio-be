@@ -135,16 +135,18 @@ export class FileService {
   }
 
   private static assertSiteManagerReportRead(report: {
-    authorId: string; routineWeekStart: Date | null; eventDate?: Date | null; submittedAt: Date;
+    authorId: string; routineWeekStart: Date | null; routineWeekEnd?: Date | null; eventDate?: Date | null; submittedAt: Date;
     area: { siteManagerAssignments: { siteManagerId: string; startDate: Date; endDate: Date | null }[] };
   }, user: AuthenticatedUser): void {
     if (user.role === Role.OWNER || user.role === Role.ADMIN) return;
     if (user.role !== Role.SITE_MANAGER) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    const reportDate = report.routineWeekStart
-      ? addDaysToDateString(toIsoDateOnly(report.routineWeekStart), 5)
-      : report.eventDate
-        ? toIsoDateOnly(report.eventDate)
-        : toBusinessDateString(report.submittedAt);
+    const reportDate = report.routineWeekEnd
+      ? addDaysToDateString(toIsoDateOnly(report.routineWeekEnd), -1)
+      : report.routineWeekStart
+        ? addDaysToDateString(toIsoDateOnly(report.routineWeekStart), 5)
+        : report.eventDate
+          ? toIsoDateOnly(report.eventDate)
+          : toBusinessDateString(report.submittedAt);
     const assigned = report.area.siteManagerAssignments.some((item) => item.siteManagerId === user.id &&
       reportDate >= toIsoDateOnly(item.startDate) && (!item.endDate || reportDate <= toIsoDateOnly(item.endDate)));
     if (!assigned) throw new ResponseError("AREA_SCOPE_FORBIDDEN");

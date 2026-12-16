@@ -1,4 +1,5 @@
 import { siteManagerReportBlocks, siteManagerReportText } from "./site-manager-report-text.js";
+import { buildReportDisplay } from "./site-manager-report-display.helper.js";
 import { BUSINESS_TIMEZONE } from "../../core/time/business-date.js";
 
 import { Role } from "@prisma/client";
@@ -12,12 +13,29 @@ function readScope(user: AuthenticatedUser): string | undefined {
   if (user.role === Role.OWNER || user.role === Role.ADMIN) return undefined;
   throw new ResponseError("FORBIDDEN");
 }
+
+function isWeeklyLate(report: { submittedAt: Date; routineWeekStart: Date | null; routineWeekEnd?: Date | null }): boolean {
+  const cutoffDate = report.routineWeekEnd
+    ? addDaysToDateString(report.routineWeekEnd.toISOString().slice(0, 10), -1)
+    : report.routineWeekStart
+      ? addDaysToDateString(report.routineWeekStart.toISOString().slice(0, 10), 5)
+      : null;
+  return cutoffDate ? isPastCutoff(report.submittedAt, cutoffDate, BUSINESS_TIMEZONE, 18) : false;
+}
+
 export class SiteManagerReportReadService {
-static async detail(user: AuthenticatedUser, id: string) {
+  static async detail(user: AuthenticatedUser, id: string) {
     const scope = readScope(user);
     const report = await SiteManagerReportRepository.findById(id, scope);
     if (!report) throw new ResponseError("RESOURCE_NOT_FOUND");
-    return { ...report, bodyBlocks: siteManagerReportBlocks(report.bodyBlocks), late: report.routineWeekStart ? isPastCutoff(report.submittedAt, addDaysToDateString(report.routineWeekStart.toISOString().slice(0, 10), 5), BUSINESS_TIMEZONE, 18) : false, photos: report.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })) };
+    const late = isWeeklyLate(report);
+    return {
+      ...report,
+      bodyBlocks: siteManagerReportBlocks(report.bodyBlocks),
+      late,
+      ...buildReportDisplay(report, late),
+      photos: report.photos.map((photo) => ({ ...photo, contentPath: `/files/${photo.storedFileId}/content` })),
+    };
   }
   static async list(
     user: AuthenticatedUser,
@@ -33,24 +51,19 @@ static async detail(user: AuthenticatedUser, id: string) {
       filters,
     );
     const data = items.map((item) => {
-      const late = item.routineWeekStart
-        ? isPastCutoff(
-            item.submittedAt,
-            addDaysToDateString(item.routineWeekStart.toISOString().slice(0, 10), 5),
-            BUSINESS_TIMEZONE,
-            18,
-          )
-        : false;
+      const late = isWeeklyLate(item);
       const preview = siteManagerReportText(item.bodyBlocks).slice(0, 200);
       return {
         id: item.id,
         type: item.type,
         eventDate: item.eventDate,
         routineWeekStart: item.routineWeekStart,
+        routineWeekEnd: item.routineWeekEnd ?? null,
         submittedAt: item.submittedAt,
         area: item.area,
         author: item.author,
         late,
+        ...buildReportDisplay(item, late),
         preview,
         photoCount: item.photos.length,
       };

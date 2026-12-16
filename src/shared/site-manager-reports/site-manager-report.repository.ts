@@ -2,10 +2,17 @@ import { BUSINESS_TIMEZONE } from "../../core/time/business-date.js";
 import { Prisma, SiteManagerReportType } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 
-export const REPORT_SELECT = {
-  id: true, type: true, eventDate: true, routineWeekStart: true, bodyBlocks: true, submittedAt: true,
+export const REPORT_LIST_SELECT = {
+  id: true, type: true, eventDate: true, routineWeekStart: true, routineWeekEnd: true, bodyBlocks: true, submittedAt: true,
   area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true } } } },
   author: { select: { id: true, name: true } },
+  photos: { orderBy: { position: "asc" as const }, select: { storedFileId: true, caption: true, position: true, storedFile: { select: { fileName: true, mimeType: true, sizeBytes: true } } } },
+};
+
+export const REPORT_SELECT = {
+  id: true, type: true, eventDate: true, routineWeekStart: true, routineWeekEnd: true, bodyBlocks: true, submittedAt: true,
+  area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, location: true, clientName: true } } } },
+  author: { select: { id: true, name: true, jobTitle: true } },
   photos: { orderBy: { position: "asc" as const }, select: { storedFileId: true, caption: true, position: true, storedFile: { select: { fileName: true, mimeType: true, sizeBytes: true } } } },
 };
 
@@ -30,7 +37,7 @@ export class SiteManagerReportRepository {
     return prisma.siteManagerAssignment.findMany({
       where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null } } },
       select: {
-        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true, archivedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, submittedAt: true } } } },
+        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true, archivedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, routineWeekEnd: true, submittedAt: true } } } },
       },
       orderBy: { area: { code: "asc" } },
     });
@@ -67,7 +74,7 @@ export class SiteManagerReportRepository {
     ]);
     if (!ids.length) return [[], Number(countRows[0]?.total ?? 0)] as const;
     const items = await prisma.siteManagerReport.findMany({
-      where: { id: { in: ids.map((item) => item.id) } }, select: REPORT_SELECT,
+      where: { id: { in: ids.map((item) => item.id) } }, select: REPORT_LIST_SELECT,
     });
     const byId = new Map(items.map((item) => [item.id, item]));
     return [ids.map((item) => byId.get(item.id)!).filter(Boolean), Number(countRows[0]?.total ?? 0)] as const;

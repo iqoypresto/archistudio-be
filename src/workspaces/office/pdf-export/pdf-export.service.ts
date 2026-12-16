@@ -82,7 +82,7 @@ export class PdfExportService {
       location: project.location,
       clientName: project.clientName,
       reportDate: dateStr,
-      generatedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+      scopeLabel: `${areasData.length} Area`,
       areas: areasData,
     };
 

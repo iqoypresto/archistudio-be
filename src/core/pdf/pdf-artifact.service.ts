@@ -10,7 +10,7 @@ import { PdfArtifactRepository, type PdfArtifactRow } from "./pdf-artifact.repos
 
 /** Call only after authorization and source queries; cache identity includes all printed source data. */
 export async function cachedPdf<T>(source: T, filename: string, build: (signal: AbortSignal) => Promise<Buffer>) {
-  const key = createHash("sha256").update(JSON.stringify({ template: "upload-v2", source })).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ template: "upload-v3", source })).digest("hex");
   const token = await RuntimeLeaseRepository.claim(`pdf:${key}`, 120_000);
   if (!token) throw new ResponseError("CONFLICT", "PDF sedang disiapkan. Coba kembali sebentar.");
   const controller = new AbortController();

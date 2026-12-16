@@ -23,14 +23,14 @@ type ProjectWithReportPhotos = Prisma.ProjectGetPayload<{
 }>;
 
 describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)", () => {
-  it("[BR-31] membangun definisi dokumen pdfmake Template Opsi A dengan kepala biru", () => {
+  it("[BR-31] membangun definisi dokumen pdfmake Template seragam tanpa LOKASI PEKERJAAN dan dalam WIB", () => {
     const docDef = buildTemplateADefinition({
       projectCode: "VLA01",
       projectName: "Villa Canggu",
       location: "Badung, Bali",
       clientName: "Ibu Clara",
       reportDate: "2026-11-05",
-      generatedAt: "2026-11-05 18:00",
+      scopeLabel: "2 Area",
       areas: [
         {
           areaCode: "A",
@@ -44,7 +44,7 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
           obstaclesText: "Tidak ada",
           tomorrowPlanText: "Pemasangan bekisting kolom lantai 3.",
           isLate: false,
-          submittedAt: "2026-11-05T16:30:00.000Z",
+          submittedAt: "2026-11-05T09:30:00.000Z",
           signedByName: "Ahmad Fauzi",
           signedByTitle: "Supervisor Lapangan",
           photos: [],
@@ -61,6 +61,12 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
     expect(docDef.pageSize).toBe("A4");
     expect(docDef.pageOrientation).toBe("portrait");
     expect(Array.isArray(docDef.content)).toBe(true);
+    const serialized = JSON.stringify(docDef);
+    expect(serialized).toContain("A R C H I S T U D I O");
+    expect(serialized).toContain("CAKUPAN");
+    expect(serialized).toContain("16:30 WIB");
+    expect(serialized).not.toContain("LOKASI PEKERJAAN");
+    expect(serialized).not.toContain("(UTC)");
   });
 
   it("[US-15 / BR-30] menghasilkan buffer biner PDF dengan format nama file LH-KODE-YYYYMMDD", async () => {

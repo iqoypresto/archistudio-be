@@ -260,7 +260,7 @@ Tidak mengubah schema, dependency atau izin role. Verifikasi dan batasnya: `docs
 
 ### 2. Hardening Endpoint Office (`CR-04`)
 - `PATCH /api/v1/office/comms/:id`: hanya `OWNER` atau pembuat asli (`createdById === actor.id`) yang boleh mengubah catatan Comms (`BR-35`).
-- `GET /api/v1/office/site-manager/reports`: meneruskan query filter `projectId`, `areaId`, `type` ke service dan mengembalikan ringkasan ringan (`author`, `late`, `eventDate`, `routineWeekStart`, `preview`, `photoCount`) untuk daftar.
+- `GET /api/v1/office/site-manager/reports`: meneruskan query filter `projectId`, `areaId`, `type` ke service dan mengembalikan ringkasan ringan (`author`, `late`, `eventDate`, `routineWeekStart`, `routineWeekEnd`, `periodLabel`, `submittedAtLabel`, `typeLabel`, `statusLabel`, `statusTone`, `preview`, `photoCount`) untuk daftar.
 - `GET /api/v1/office/exports/monthly-report-summary`: dikecualikan dari rate limiter `pdfExport` (30 req/jam) karena merupakan preview JSON ringan, bukan renderer PDF.
 - `GET /api/v1/files/:storedFileId/content`: menolak akses stream file `drawing` yang berstatus terarsip (`archivedAt != null`) untuk role selain `OWNER`.
 - `GET /api/v1/office/projects/:id`: menyembunyikan `_count.documents` dari role `ADMIN` (`BR-34`).

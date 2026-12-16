@@ -6,6 +6,7 @@ import { assertReadyFiles } from "../uploads/upload-lock.repository.js";
 import { lockManagerSession } from "./site-manager-session.repository.js";
 import { assertManagerWrite, type ManagerReportContext } from "./site-manager-write.repository.js";
 import { REPORT_SELECT } from "./site-manager-report.repository.js";
+import { weekEndFromStart } from "./site-manager-report-display.helper.js";
 
 interface SubmitInput extends ManagerReportContext {
   id: string; sessionId: string; blocks: Prisma.InputJsonValue;
@@ -32,8 +33,9 @@ export class SiteManagerSubmitRepository {
       await assertReadyFiles(tx, ids, { purpose: "SITE_MANAGER_REPORT_PHOTO",
         targetType: "SITE_MANAGER_REPORT", targetId: input.id, targetQualifier: input.areaId,
         uploadedById: input.authorId }, "SITE_MANAGER_REPORT_PHOTO_INVALID");
+      const routineWeekEnd = input.type === "WEEKLY" && input.weekStart ? weekEndFromStart(input.weekStart) : null;
       const report = await tx.siteManagerReport.create({ data: { id: input.id, areaId: input.areaId,
-        authorId: input.authorId, type: input.type, routineWeekStart: input.weekStart, eventDate: input.eventDate,
+        authorId: input.authorId, type: input.type, routineWeekStart: input.weekStart, routineWeekEnd, eventDate: input.eventDate,
         bodyBlocks: input.blocks, photos: { create: photos } }, select: { id: true } });
       await tx.siteManagerReportSubmission.update({ where: { id: session.id }, data: {
         status: "SUBMITTED", submittedReportId: report.id, payloadHash: hash,

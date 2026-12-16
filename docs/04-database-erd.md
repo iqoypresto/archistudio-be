@@ -43,7 +43,7 @@ erDiagram
 
 Model lain di schema: `RateLimitBucket`, `ReportUploadSession`, `ReportUploadSessionPhoto`, `PaymentIdempotencyRecord`, `AgentPaymentIdempotencyRecord`, `AgentOwnerNote`. `ReportUnlock` **masih ada sebagai model/tabel historis**, tetapi tidak dipanggil source BE dan tidak mempunyai route aktif. Tidak ada `ReportRevision` aktif karena fitur revisi laporan **dibatalkan**, bukan tertinggal dari implementasi.
 
-Tanggal bisnis (`startDate`, `endDate`, `reportDate`, `routineWeekStart`, `expenseDate`) menggunakan `@db.Date`. Timestamp baru/yang sudah dikonversi menggunakan `@db.Timestamptz(3)`. `DailyReport` unik `(areaId, reportDate)`. Riwayat penugasan area disimpan lewat rentang `startDate/endDate`; pembatasan aktif didukung guard transaksi/indeks parsial di migrasi. Unik weekly SM harus dilihat pada migrasi SQL dan service, bukan diasumsikan dari field Prisma saja.
+Tanggal bisnis (`startDate`, `endDate`, `reportDate`, `routineWeekStart`, `routineWeekEnd`, `expenseDate`) menggunakan `@db.Date`. Timestamp baru/yang sudah dikonversi menggunakan `@db.Timestamptz(3)`. `DailyReport` unik `(areaId, reportDate)`. Riwayat penugasan area disimpan lewat rentang `startDate/endDate`; pembatasan aktif didukung guard transaksi/indeks parsial di migrasi. Unik weekly SM harus dilihat pada migrasi SQL dan service, bukan diasumsikan dari field Prisma saja.
 
 ## Gate migrasi UTC
 
@@ -56,7 +56,7 @@ Migrasi `20261208090000_standardize_utc_instants` tersedia di repo, **belum dite
 | Identitas | `User` (role, hash password, aktif/deleted), `RefreshToken` (hash token, expiry/revoke), `RateLimitBucket` | Username dan phone unik; refresh hash unik; sesi menunjuk user. |
 | Proyek dan penugasan | `Project` (tanggal, status, timezone, hari libur), `Area` (kode per proyek), `AreaAssignment` (SPV), `SiteManagerAssignment` (SM) | Area unik `(projectId, code)`; rentang assignment bertanggal DATE dan histori tidak ditimpa. |
 | Harian SPV | `DailyReport`, `ReportPhoto`, `ReportUploadSession`, `ReportUploadSessionPhoto` | Satu `(areaId, reportDate)`; status laporan aktif `SUBMITTED`; foto terkait file privat. |
-| Laporan SM | `SiteManagerReport`, `SiteManagerReportPhoto` | `WEEKLY` memiliki `routineWeekStart`, `URGENT` tidak; indeks parsial mencegah dua weekly pada area/minggu sama. |
+| Laporan SM | `SiteManagerReport`, `SiteManagerReportPhoto` | `WEEKLY` memiliki `routineWeekStart` dan `routineWeekEnd` (`+6 hari`), `URGENT` tidak; indeks parsial mencegah dua weekly pada area/minggu sama. |
 | Keuangan lapangan | `Expense` | Nominal `BIGINT`, kategori enum, tanggal DATE, satu bukti `StoredFile`; idempotency expense memakai ID yang diberikan caller pada create. |
 | Penyimpanan | `StoredFile`, `DriveUploadSession` | Metadata file berstatus; satu sesi Drive per StoredFile; file domain menunjuk `storedFileId`. |
 | Office | `Drawing`, `ProjectDocument`, `CommsEntry` | Terhubung ke Project dan StoredFile; arah comms `INBOUND/OUTBOUND`, dokumen `QUOTATION/BAST/INVOICE`. |

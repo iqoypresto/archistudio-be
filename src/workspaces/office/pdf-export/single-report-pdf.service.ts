@@ -59,7 +59,7 @@ export class SingleReportPdfService {
       location: record.area.project.location,
       clientName: record.area.project.clientName,
       reportDate: toIsoDateOnly(record.reportDate),
-      generatedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
+      submittedAt: record.submittedAt ? record.submittedAt.toISOString() : null,
       areas: [areaData],
     };
 

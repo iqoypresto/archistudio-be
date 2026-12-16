@@ -22,6 +22,7 @@ export class FileRepository {
           authorId: true,
           type: true,
           routineWeekStart: true,
+          routineWeekEnd: true,
           eventDate: true,
           submittedAt: true,
           area: { select: { deletedAt: true, project: { select: { deletedAt: true } }, siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } },

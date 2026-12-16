@@ -32,7 +32,10 @@ describe("SM lean finalization transaction", () => {
     await expect(SiteManagerSubmitRepository.create(input)).resolves.toEqual({ id: input.id });
     expect(assertManagerWrite).toHaveBeenCalledWith(tx, input, true);
     expect(tx.storedFile.findMany).toHaveBeenCalledTimes(1); expect(tx.storedFile.findUnique).not.toHaveBeenCalled(); expect(tx.storedFile.count).not.toHaveBeenCalled();
-    expect(tx.siteManagerReport.create.mock.calls[0]?.[0]).toMatchObject({ select: { id: true }, data: { photos: { create: input.photos } } });
+    expect(tx.siteManagerReport.create.mock.calls[0]?.[0]).toMatchObject({
+      select: { id: true },
+      data: { routineWeekStart: input.weekStart, routineWeekEnd: new Date("2026-12-13T00:00:00.000Z"), photos: { create: input.photos } },
+    });
     expect(tx.siteManagerReportSubmission.update).toHaveBeenLastCalledWith({ where: { id: input.id }, data: { status: "SUBMITTED", submittedReportId: input.id, payloadHash: expect.any(String) } });
   });
   it("does not mark submitted or load a success response when any photo is ineligible", async () => {
