@@ -1,8 +1,6 @@
-import { ExpenseCategory, Prisma, StoragePurpose, StorageTargetType, StoredFileStatus } from "@prisma/client";
+import { ExpenseCategory, Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
-import { ResponseError } from "../../core/errors/response-error.util.js";
-import { lockUploadFiles } from "../uploads/upload-lock.repository.js";
-import { assertExpenseWriteScope } from "./expense-write.guard.js";
+import { commitExpense, type ExpenseCreateInput } from "./expense-write.repository.js";
 
 const expenseListSelect = {
   id: true, projectId: true, areaId: true, supervisorId: true, category: true,
@@ -14,35 +12,21 @@ const expenseListSelect = {
   supervisor: { select: { id: true, name: true } },
 };
 
-const expenseSelect = { ...expenseListSelect, area: { select: { id: true, code: true, name: true,
+const expenseSelect = { ...expenseListSelect, area: { select: { id: true, code: true, name: true, deletedAt: true,
+  project: { select: { deletedAt: true } },
   siteManagerAssignments: { select: { siteManagerId: true, startDate: true, endDate: true } } } } };
 
 export class ExpenseRepository {
-  static async create(input: { id: string; projectId: string; areaId: string; supervisorId: string; category: ExpenseCategory; expenseDate: Date; amount: bigint; description: string; proofStoredFileId: string; proofStoredFileIds?: string[] }) {
-    const { proofStoredFileIds, ...fields } = input;
-    const ids = proofStoredFileIds ?? [input.proofStoredFileId];
-    if (!ids.length || ids.length > 10 || new Set(ids).size !== ids.length || ids[0] !== input.proofStoredFileId) throw new ResponseError("VALIDATION_ERROR");
-    return prisma.$transaction(async (tx) => {
-      await assertExpenseWriteScope(tx, input);
-      const existing = await tx.expense.findUnique({ where: { id: input.id }, select: expenseListSelect });
-      if (existing) {
-        const same = existing.supervisorId === input.supervisorId && existing.areaId === input.areaId &&
-          existing.projectId === input.projectId && existing.category === input.category &&
-          existing.expenseDate.getTime() === input.expenseDate.getTime() && existing.amount === input.amount &&
-          existing.description === input.description && existing.proofStoredFileId === input.proofStoredFileId &&
-          JSON.stringify(existing.proofs?.length ? existing.proofs.map(photo => photo.storedFileId) : [existing.proofStoredFileId]) === JSON.stringify(ids);
-        if (!same) throw new ResponseError("CONFLICT", "ID pengeluaran sudah digunakan untuk transaksi lain.");
-        return existing;
-      }
-      await lockUploadFiles(tx, ids);
-      const files = await tx.storedFile.findMany({ where: { id: { in: ids }, status: StoredFileStatus.READY,
-        purpose: StoragePurpose.EXPENSE_PROOF, targetType: StorageTargetType.EXPENSE, targetId: input.id,
-        targetQualifier: input.areaId, uploadedById: input.supervisorId }, select: { id: true } });
-      if (files.length !== ids.length) return null;
-      return tx.expense.create({ data: { ...fields, proofs: { create: ids.map((storedFileId, sortOrder) => ({ storedFileId, sortOrder })) } }, select: expenseListSelect });
-    });
+  static async create(input: ExpenseCreateInput) {
+    const committed = await commitExpense(input);
+    if (!committed) return null;
+    // Response-only relations are read after commit, outside the bounded write transaction.
+    return prisma.expense.findUniqueOrThrow({ where: { id: committed.id, supervisorId: input.supervisorId }, select: expenseListSelect });
   }
-  static findById(id: string) { return prisma.expense.findUnique({ where: { id }, select: expenseSelect }); }
+  static findById(id: string, supervisorId?: string) { return prisma.expense.findUnique({ where: { id, ...(supervisorId ? { supervisorId } : {}) }, select: expenseSelect }); }
+  static proofMetadata(ids: string[]) {
+    return prisma.storedFile.findMany({ where: { id: { in: ids } }, select: { id: true, fileName: true, sizeBytes: true, uploadedAt: true } });
+  }
   static findMany(where: { projectId?: string; areaId?: string; supervisorId?: string; dateFrom?: Date; dateTo?: Date; category?: ExpenseCategory; managerId?: string }, skip: number, take: number) {
     const filter = {
       category: where.category, projectId: where.projectId, areaId: where.areaId, supervisorId: where.supervisorId,

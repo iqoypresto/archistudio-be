@@ -37,10 +37,16 @@ export class ExpenseService {
   }
 
   static async detail(user: AuthenticatedUser, expenseId: string) {
-    const row = await ExpenseRepository.findById(expenseId);
-    if (!row) throw new ResponseError("RESOURCE_NOT_FOUND");
+    const row = await ExpenseRepository.findById(expenseId, user.role === Role.SUPERVISOR ? user.id : undefined);
+    if (!row || row.area.deletedAt || row.area.project?.deletedAt) throw new ResponseError("RESOURCE_NOT_FOUND");
     ExpenseService.assertReadScope(user, row);
-    return ExpenseService.present(row);
+    const result = ExpenseService.present(row);
+    const files = await ExpenseRepository.proofMetadata(result.proofPhotos.map(photo => photo.storedFileId));
+    const byId = new Map(files.map(file => [file.id, file]));
+    return { ...result, proofPhotos: result.proofPhotos.map(photo => {
+      const file = byId.get(photo.storedFileId);
+      return { ...photo, fileName: file?.fileName ?? null, sizeBytes: file?.sizeBytes ?? null, uploadedAt: file?.uploadedAt ?? null };
+    }) };
   }
 
   static async weeklySummary(user: AuthenticatedUser, projectId: string, weekStart: string, areaId?: string) {

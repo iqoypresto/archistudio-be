@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  tx: { $queryRaw: vi.fn(), expense: { findUnique: vi.fn(), create: vi.fn() }, storedFile: { findFirst: vi.fn() } },
+  tx: { $queryRaw: vi.fn(), expense: { findUnique: vi.fn(), create: vi.fn() }, storedFile: { findFirst: vi.fn() } }, read: vi.fn(),
 }));
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {
   $transaction: (callback: (tx: unknown) => Promise<unknown>) => callback(mocks.tx),
+  expense: { findUniqueOrThrow: mocks.read },
 } }));
 vi.mock("../src/shared/finance/expense-write.guard.js", () => ({ assertExpenseWriteScope: vi.fn() }));
 import { ExpenseRepository } from "../src/shared/finance/expense.repository.js";
@@ -17,6 +18,7 @@ describe("BR-50 — retry penyimpanan pengeluaran", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.tx.expense.findUnique.mockResolvedValue(input);
+    mocks.read.mockResolvedValue(input);
   });
   it("retry payload identik mengembalikan transaksi yang sama tanpa membuat transaksi kedua", async () => {
     await expect(ExpenseRepository.create(input)).resolves.toEqual(input);

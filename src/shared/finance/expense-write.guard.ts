@@ -6,19 +6,24 @@ import { parseDateOnlyUtc, toBusinessDateString } from "../../core/time/business
 export async function assertExpenseWriteScope(tx: Prisma.TransactionClient, input: {
   supervisorId: string; projectId: string; areaId: string; expenseDate: Date;
 }) {
-  await tx.$queryRaw(Prisma.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${input.supervisorId}, 0))`);
-  await tx.$queryRaw(Prisma.sql`SELECT id FROM projects WHERE id = ${input.projectId} FOR SHARE`);
-  await tx.$queryRaw(Prisma.sql`SELECT id FROM areas WHERE id = ${input.areaId} FOR UPDATE`);
   const today = parseDateOnlyUtc(toBusinessDateString(new Date()));
   if (input.expenseDate > today) throw new ResponseError("REPORT_DATE_IN_FUTURE");
+  const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`WITH actor_lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${input.supervisorId}, 0))
+    ), project_lock AS MATERIALIZED (
+      SELECT p.id FROM projects p CROSS JOIN actor_lock WHERE p.id = ${input.projectId} FOR SHARE OF p
+    ) SELECT a.id FROM areas a CROSS JOIN project_lock p
+      WHERE a.id = ${input.areaId} AND a.project_id = p.id FOR UPDATE OF a`);
+  if (!locked.length) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  // A separate statement gets a fresh snapshot after any lock wait/assignment mutation.
   const assignments = await tx.areaAssignment.findMany({ where: {
     supervisorId: input.supervisorId, startDate: { lte: today },
     OR: [{ endDate: null }, { endDate: { gte: today } }],
     area: { deletedAt: null, project: { deletedAt: null, archivedAt: null, status: "BERJALAN" } },
-  }, take: 2, select: { areaId: true, startDate: true, endDate: true, area: { select: { projectId: true } } } });
+  }, take: 2, select: { areaId: true, startDate: true, endDate: true } });
   if (assignments.length > 1) throw new ResponseError("CONFLICT", "Terdapat penugasan aktif ganda.");
   const active = assignments[0];
-  if (!active || active.areaId !== input.areaId || active.area.projectId !== input.projectId ||
+  if (!active || active.areaId !== input.areaId ||
     input.expenseDate < active.startDate ||
     (active.endDate && input.expenseDate > active.endDate)) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
 }

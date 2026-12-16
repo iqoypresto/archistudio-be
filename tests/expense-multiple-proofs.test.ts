@@ -5,8 +5,8 @@ import type { AuthenticatedUser } from "../src/core/security/express.js";
 const mocks = vi.hoisted(() => ({ tx: {
   $queryRaw: vi.fn(), reportUploadSessionPhoto: { findMany: vi.fn() },
   storedFile: { findMany: vi.fn() }, expense: { findUnique: vi.fn(), create: vi.fn() },
-} }));
-vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: { $transaction: (callback: (tx: unknown) => unknown) => callback(mocks.tx) } }));
+}, read: vi.fn() }));
+vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: { $transaction: (callback: (tx: unknown) => unknown) => callback(mocks.tx), expense: { findUniqueOrThrow: mocks.read } } }));
 vi.mock("../src/shared/finance/expense-write.guard.js", () => ({ assertExpenseWriteScope: vi.fn() }));
 import { ExpenseRepository } from "../src/shared/finance/expense.repository.js";
 import { ExpenseValidation } from "../src/shared/finance/expense.validation.js";
@@ -21,23 +21,26 @@ const input = { id: "expense", supervisorId: "spv", projectId: "project", areaId
 describe("1–10 bukti pengeluaran, commit, retry, akses dan cleanup", () => {
   beforeEach(() => {
     vi.restoreAllMocks(); vi.clearAllMocks();
-    mocks.tx.$queryRaw.mockResolvedValue([]);
+    mocks.tx.$queryRaw.mockResolvedValue(input.proofStoredFileIds.map(id => ({ id })));
     mocks.tx.reportUploadSessionPhoto.findMany.mockResolvedValue([]);
     mocks.tx.expense.findUnique.mockResolvedValue(null);
     mocks.tx.storedFile.findMany.mockResolvedValue(input.proofStoredFileIds.map(id => ({ id })));
     mocks.tx.expense.create.mockResolvedValue({ ...input, proofs: [] });
+    mocks.read.mockResolvedValue({ ...input, proofs: input.proofStoredFileIds.map((storedFileId, sortOrder) => ({ storedFileId, sortOrder })) });
   });
   it("menyimpan 10 relasi urut dalam transaksi setelah semua file READY dan scope cocok", async () => {
     await ExpenseRepository.create(input);
-    expect(mocks.tx.storedFile.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
-      status: "READY", purpose: "EXPENSE_PROOF", targetId: "expense", targetQualifier: "area", uploadedById: "spv",
-    }) }));
+    const query = mocks.tx.$queryRaw.mock.calls[0]![0];
+    expect(query.sql).toContain("status = 'READY' AND purpose = 'EXPENSE_PROOF'");
+    expect(query.sql).toContain("target_type = 'EXPENSE'");
+    expect(query.sql).toContain("ORDER BY id FOR UPDATE");
+    expect(query.values).toEqual([...input.proofStoredFileIds].sort().concat([input.id, input.areaId, input.supervisorId]));
     expect(mocks.tx.expense.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
-      proofs: { create: input.proofStoredFileIds.map((storedFileId, sortOrder) => ({ storedFileId, sortOrder })) },
+      proofs: { createMany: { data: input.proofStoredFileIds.map((storedFileId, sortOrder) => ({ storedFileId, sortOrder })) } },
     }) }));
   });
   it("satu file tidak sesuai ownership/area/status membatalkan seluruh catatan", async () => {
-    mocks.tx.storedFile.findMany.mockResolvedValue([{ id: ids[0]! }]);
+    mocks.tx.$queryRaw.mockResolvedValue([{ id: ids[0]! }]);
     expect(await ExpenseRepository.create(input)).toBeNull();
     expect(mocks.tx.expense.create).not.toHaveBeenCalled();
   });
