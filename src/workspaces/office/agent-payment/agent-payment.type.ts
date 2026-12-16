@@ -9,6 +9,10 @@ export type ListAgentPaymentsQuery = z.infer<typeof AgentPaymentValidation.QUERY
 export type ListAgentNotesQuery = z.infer<typeof AgentPaymentValidation.QUERY.listNotes>;
 export type CreateAgentDTO = z.infer<typeof AgentPaymentValidation.BODY.createAgent>;
 export type UpdateAgentDTO = z.infer<typeof AgentPaymentValidation.BODY.updateAgent>;
+export type CreateFreelancerDTO = z.infer<typeof AgentPaymentValidation.BODY.createFreelancer>;
+export type UpdateFreelancerDTO = z.infer<typeof AgentPaymentValidation.BODY.updateFreelancer>;
+export type CreateContractPayeeDTO = { name: string; phone: string | null; contractAmount: bigint };
+export type UpdateContractPayeeDTO = { name?: string; phone?: string | null; contractAmount?: bigint };
 export type CreateAgentPaymentDTO = z.infer<typeof AgentPaymentValidation.BODY.createPayment>;
 export type VoidAgentPaymentDTO = z.infer<typeof AgentPaymentValidation.BODY.voidPayment>;
 export type UpsertAgentNoteDTO = z.infer<typeof AgentPaymentValidation.BODY.upsertNote>;
@@ -27,7 +31,7 @@ export interface AgentContractSummaryFields {
 export interface AgentListItem extends AgentContractSummaryFields {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
   latestPaidAt: string | null;
   createdAt: string;
   updatedAt: string;

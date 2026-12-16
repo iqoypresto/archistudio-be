@@ -97,10 +97,10 @@ export function buildOwnerOverviewSql(includeOwnerMetrics: boolean, since: Date,
     ? Prisma.sql`
         CROSS JOIN (
           SELECT
-            (fl.freelance_unpaid_count + ag.agent_unpaid_count)::int AS unpaid_count,
-            (fl.freelance_unpaid_amount + ag.agent_remaining_amount) AS total_unpaid_amount,
+            (fl.freelance_unpaid_count + flc.freelance_unpaid_count + ag.agent_unpaid_count)::int AS unpaid_count,
+            (fl.freelance_unpaid_amount + flc.freelance_remaining_amount + ag.agent_remaining_amount) AS total_unpaid_amount,
             fl.overdue_unpaid_count,
-            fl.freelance_unpaid_count,
+            (fl.freelance_unpaid_count + flc.freelance_unpaid_count)::int AS freelance_unpaid_count,
             ag.agent_unpaid_count
           FROM (
             SELECT
@@ -111,6 +111,20 @@ export function buildOwnerOverviewSql(includeOwnerMetrics: boolean, since: Date,
             JOIN external_payees ep ON ep.id = pr.payee_id
             WHERE ep.type = 'FREELANCE' AND pr.status = 'UNPAID'
           ) fl
+          CROSS JOIN (
+            SELECT
+              COUNT(*) FILTER (WHERE fc.remaining > 0)::int AS freelance_unpaid_count,
+              COALESCE(SUM(GREATEST(fc.remaining, 0)), 0)::numeric AS freelance_remaining_amount
+            FROM (
+              SELECT
+                ac.contract_amount - COALESCE(SUM(ap.amount) FILTER (WHERE ap.status = 'ACTIVE'), 0) AS remaining
+              FROM agent_contracts ac
+              JOIN external_payees ep ON ep.id = ac.payee_id
+              LEFT JOIN agent_payments ap ON ap.contract_id = ac.id
+              WHERE ep.type = 'FREELANCE'
+              GROUP BY ac.id, ac.contract_amount
+            ) fc
+          ) flc
           CROSS JOIN (
             SELECT
               COUNT(*) FILTER (WHERE c.remaining > 0)::int AS agent_unpaid_count,

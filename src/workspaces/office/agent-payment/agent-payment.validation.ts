@@ -27,6 +27,38 @@ const phoneSchema = z
   .max(25, "Nomor HP maksimal 25 karakter.")
   .regex(PHONE_REGEX, "Format nomor HP tidak valid.");
 
+function parseOptionalPhone(raw: string | null | undefined): { ok: true; value: string | null } | { ok: false } {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (trimmed.length < 6 || trimmed.length > 25 || !PHONE_REGEX.test(trimmed)) return { ok: false };
+  return { ok: true, value: trimmed };
+}
+
+const createFreelancerPhoneSchema = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((raw, ctx) => {
+    const parsed = parseOptionalPhone(raw);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: "custom", message: "Format nomor HP tidak valid." });
+      return z.NEVER;
+    }
+    return parsed.value;
+  });
+
+const updateFreelancerPhoneSchema = z
+  .union([z.string(), z.null()])
+  .transform((raw, ctx) => {
+    const parsed = parseOptionalPhone(raw);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: "custom", message: "Format nomor HP tidak valid." });
+      return z.NEVER;
+    }
+    return parsed.value;
+  })
+  .optional();
+
 export class AgentPaymentValidation {
   static readonly HEADER = {
     idempotencyKey: z.string().uuid("Idempotency-Key harus berupa UUID."),
@@ -78,6 +110,21 @@ export class AgentPaymentValidation {
         contractAmount: positiveRupiahSchema.optional(),
       })
       .refine((data) => Object.keys(data).length > 0, "Setidaknya satu perubahan wajib disertakan."),
+    createFreelancer: z.object({
+      name: z.string().trim().min(1, "Nama Freelance wajib diisi.").max(120, "Nama maksimal 120 karakter."),
+      phone: createFreelancerPhoneSchema,
+      contractAmount: positiveRupiahSchema,
+    }),
+    updateFreelancer: z
+      .object({
+        name: z.string().trim().min(1, "Nama Freelance tidak boleh kosong.").max(120).optional(),
+        phone: updateFreelancerPhoneSchema,
+        contractAmount: positiveRupiahSchema.optional(),
+      })
+      .refine(
+        (data) => data.name !== undefined || data.phone !== undefined || data.contractAmount !== undefined,
+        "Setidaknya satu perubahan wajib disertakan.",
+      ),
     createPayment: z.object({
       amount: positiveRupiahSchema,
       paidAt: isoDateSchema,

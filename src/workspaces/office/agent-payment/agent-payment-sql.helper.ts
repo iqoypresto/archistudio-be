@@ -1,6 +1,6 @@
-import { Prisma } from "@prisma/client";
+import { PayeeType, Prisma } from "@prisma/client";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
-import { buildContractSummaryFields } from "./agent-payment.helper.js";
+import { buildContractSummaryFields, getPayeeNotFoundMessage } from "./agent-payment.helper.js";
 import type { AgentListItem, ListAgentsQuery } from "./agent-payment.type.js";
 
 export interface AgentSqlRow {
@@ -53,7 +53,7 @@ export function mapAgentSqlRow(row: AgentSqlRow): AgentListItem {
   return {
     id: row.id,
     name: row.name,
-    phone: row.phone ?? "",
+    phone: row.phone ?? null,
     latestPaidAt: row.latest_paid_at ? row.latest_paid_at.toISOString().slice(0, 10) : null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -77,39 +77,44 @@ export function buildAgentOrderSql(sortBy: ListAgentsQuery["sortBy"], sortOrder:
     : Prisma.sql`ORDER BY a.created_at DESC, a.id DESC`;
 }
 
-export const AGENT_BASE_CTE = Prisma.sql`
-  SELECT
-    ep.id,
-    ep.name,
-    ep.phone,
-    ep.created_at,
-    ep.updated_at,
-    ac.id AS contract_id,
-    ac.contract_amount,
-    COALESCE(SUM(ap.amount) FILTER (WHERE ap.status = 'ACTIVE'), 0)::bigint AS total_paid,
-    COUNT(ap.id) FILTER (WHERE ap.status = 'ACTIVE')::int AS active_payment_count,
-    COUNT(ap.id)::int AS total_payment_count,
-    MAX(ap.paid_at) FILTER (WHERE ap.status = 'ACTIVE') AS latest_paid_at
-  FROM external_payees ep
-  JOIN agent_contracts ac ON ac.payee_id = ep.id
-  LEFT JOIN agent_payments ap ON ap.contract_id = ac.id
-  WHERE ep.type = 'AGENT'
-  GROUP BY ep.id, ep.name, ep.phone, ep.created_at, ep.updated_at, ac.id, ac.contract_amount
-`;
+export function buildPayeeContractCte(payeeType: PayeeType): Prisma.Sql {
+  return Prisma.sql`
+    SELECT
+      ep.id,
+      ep.name,
+      ep.phone,
+      ep.created_at,
+      ep.updated_at,
+      ac.id AS contract_id,
+      ac.contract_amount,
+      COALESCE(SUM(ap.amount) FILTER (WHERE ap.status = 'ACTIVE'), 0)::bigint AS total_paid,
+      COUNT(ap.id) FILTER (WHERE ap.status = 'ACTIVE')::int AS active_payment_count,
+      COUNT(ap.id)::int AS total_payment_count,
+      MAX(ap.paid_at) FILTER (WHERE ap.status = 'ACTIVE') AS latest_paid_at
+    FROM external_payees ep
+    JOIN agent_contracts ac ON ac.payee_id = ep.id
+    LEFT JOIN agent_payments ap ON ap.contract_id = ac.id
+    WHERE ep.type = ${payeeType}::"PayeeType"
+    GROUP BY ep.id, ep.name, ep.phone, ep.created_at, ep.updated_at, ac.id, ac.contract_amount
+  `;
+}
+
+export const AGENT_BASE_CTE = buildPayeeContractCte(PayeeType.AGENT);
 
 export async function lockAgentContract(
   tx: Prisma.TransactionClient,
-  agentId: string,
+  payeeId: string,
+  payeeType: PayeeType = PayeeType.AGENT,
 ): Promise<LockedContractRow> {
   const rows = await tx.$queryRaw<LockedContractRow[]>(Prisma.sql`
     SELECT ac.id, ac.contract_amount
     FROM agent_contracts ac
     JOIN external_payees ep ON ep.id = ac.payee_id
-    WHERE ac.payee_id = ${agentId} AND ep.type = 'AGENT'
+    WHERE ac.payee_id = ${payeeId} AND ep.type = ${payeeType}::"PayeeType"
     FOR UPDATE OF ac
   `);
   const contract = rows[0];
-  if (!contract) throw new ResponseError("RESOURCE_NOT_FOUND", "Data Agent tidak ditemukan.");
+  if (!contract) throw new ResponseError("RESOURCE_NOT_FOUND", getPayeeNotFoundMessage(payeeType));
   return contract;
 }
 

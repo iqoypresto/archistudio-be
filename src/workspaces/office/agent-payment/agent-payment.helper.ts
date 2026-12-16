@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Prisma, Role } from "@prisma/client";
+import { PayeeType, Prisma, Role } from "@prisma/client";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import type { AgentContractStatus, AgentContractSummaryFields, AgentOwnerNoteItem, AgentPaymentItem, CreateAgentPaymentDTO } from "./agent-payment.type.js";
@@ -17,6 +17,28 @@ export const AGENT_PAYMENT_MESSAGES = {
   NOTE_UPDATED: "Catatan pribadi berhasil diperbarui.",
   NOTE_DELETED: "Catatan pribadi berhasil dihapus.",
 } as const;
+
+export const FREELANCER_PAYMENT_MESSAGES = {
+  AGENTS_FETCHED: "Daftar pembayaran Freelance berhasil diambil.",
+  AGENT_FETCHED: "Detail Freelance berhasil diambil.",
+  AGENT_CREATED: "Data Freelance dan kontrak berhasil ditambahkan.",
+  AGENT_UPDATED: "Data Freelance berhasil diperbarui.",
+  PAYMENTS_FETCHED: "Riwayat cicilan Freelance berhasil diambil.",
+  PAYMENT_CREATED: "Pembayaran cicilan Freelance berhasil dicatat.",
+  PAYMENT_VOIDED: "Transaksi pembayaran Freelance berhasil dibatalkan.",
+  NOTES_FETCHED: "Catatan pribadi Owner berhasil diambil.",
+  NOTE_CREATED: "Catatan pribadi berhasil ditambahkan.",
+  NOTE_UPDATED: "Catatan pribadi berhasil diperbarui.",
+  NOTE_DELETED: "Catatan pribadi berhasil dihapus.",
+} as const;
+
+export function getPaymentMessages(payeeType: PayeeType) {
+  return payeeType === PayeeType.FREELANCE ? FREELANCER_PAYMENT_MESSAGES : AGENT_PAYMENT_MESSAGES;
+}
+
+export function getPayeeNotFoundMessage(payeeType: PayeeType): string {
+  return payeeType === PayeeType.FREELANCE ? "Data Freelance tidak ditemukan." : "Data Agent tidak ditemukan.";
+}
 
 export const agentPaymentSelect = Prisma.validator<Prisma.AgentPaymentSelect>()({
   id: true,
@@ -40,9 +62,10 @@ export type RawAgentPaymentRecord = Prisma.AgentPaymentGetPayload<{
   select: typeof agentPaymentSelect;
 }>;
 
-export function assertOwnerOnlyAccess(actor: AuthenticatedUser): void {
+export function assertOwnerOnlyAccess(actor: AuthenticatedUser, payeeType: PayeeType = PayeeType.AGENT): void {
   if (actor.role !== Role.OWNER) {
-    throw new ResponseError("FORBIDDEN", "Modul Pembayaran Agent hanya dapat diakses oleh Owner.");
+    const label = payeeType === PayeeType.FREELANCE ? "Freelance" : "Agent";
+    throw new ResponseError("FORBIDDEN", `Modul Pembayaran ${label} hanya dapat diakses oleh Owner.`);
   }
 }
 
