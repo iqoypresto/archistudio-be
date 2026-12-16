@@ -1,5 +1,15 @@
 # 05 — Kontrak API yang dimount
 
+## Revisi akun dan daftar SPV — 15 Desember 2026
+
+Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-RIWAYAT-SPV-2026-12-15.md). Drawer akun bawah membuka Profil/Bantuan khusus SPV; navbar tetap existing. Laporan Tertunda memakai total respons server, kartu aktif Perlu Segera Dibuat dan antrean terkunci. DTO kewajiban menambah `requiredReportDate` dari server. Riwayat memakai kartu bertanggal/status/waktu kirim/Detail dengan pagination. Query detail SPV memaksa pemilik pada kondisi repository; daftar/penugasan tetap dari aktor sesi. Tidak ada endpoint atau schema baru.
+
+## Delta kewajiban SPV — 15 Desember 2026
+
+`GET /api/v1/fields/supervisor/reports/my-obligations` hanya mengembalikan tanggal wajib yang belum dibuat: `reportId: null`, `action: CREATE_PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md`, status MISSING/READY. SUBMITTED dikecualikan sebelum count/pagination, termasuk laporan terkirim terlambat. `status=ALL` berarti seluruh kewajiban belum dibuat; parameter legacy LATE tetap diterima tetapi hasilnya kosong. Riwayat tetap `GET /api/v1/fields/supervisor/reports?scope=own`; tidak mengubah endpoint submit, tanggal tertua, cutoff atau otorisasi.
+
+Bukti HTTP/PostgreSQL/browser dan batas: [laporan perubahan](PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md).
+
 ## Kontrak pengiriman foto SM dan finalisasi SM/SPV - 14 Desember 2026
 
 ### Sesi unggah foto SM
@@ -235,3 +245,19 @@ Tidak mengubah schema, dependency atau izin role. Verifikasi dan batasnya: `docs
 ### Percepatan entry auth — 14 Desember 2026
 
 `GET /api/v1/auth/me` mengembalikan `401 AUTH_SESSION_MISSING` ketika cookie access dan refresh sama-sama tidak ada. Frontend langsung menuju Login tanpa request CSRF/refresh tambahan. Jika refresh cookie masih ada, guard mempertahankan `AUTHENTICATION_REQUIRED` untuk alur pemulihan existing. Access cookie tetap diverifikasi melalui JWT/session/account; format sukses tidak berubah. Lihat `PERCEPATAN-SESI-AWAL-2026-12-14.md`.
+
+
+## Revisi Keuangan SPV - 15 Desember 2026
+
+`GET /api/v1/fields/supervisor/expenses/periods?projectId=&areaId=&month=YYYY-MM&page=1&pageSize=12` mengembalikan `{success,data:[{weekStart,weekEnd,totalAmount}],meta,earliestWeek}`. Project/area wajib UUID; bulan opsional; page 1-10000 dan pageSize 1-12. Kalender memakai minggu Senin-Minggu berdasarkan tanggal bisnis Asia/Jakarta. Filter bulan mengikuti tanggal Senin. Batas awal berasal dari penugasan/transaksi pemilik, hingga minggu kini; minggu tanpa transaksi tetap bernilai nol. Filter pemilik berasal dari sesi dan dipasang sebelum aggregate. Page di luar hasil kosong. Scope asing tidak membocorkan batas tanggal (`earliestWeek: null`). Endpoint ini terdaftar sebelum `/:expenseId`.
+
+Detail `GET /api/v1/fields/supervisor/expenses/:expenseId` membatasi pemilik dalam query untuk role Supervisor; ID asing menghasilkan 404 sebelum hidrasi metadata file. Detail menambah metadata pada `proofPhotos`: `fileName`, `sizeBytes`, `uploadedAt` (nullable). List tetap memakai metadata minimal. Byte file tetap melalui endpoint privat dan pemeriksaan izin existing; tidak ada URL publik/ID Drive pada DTO.
+
+Nama unggahan baru dari UI SPV: `Bukti-Pengeluaran-YYYY-MM-DD-01.jpg`, tanggal transaksi dan urutan foto (01-10), ekstensi mengikuti MIME. Normalisasi JPEG server menyesuaikan ekstensi akhir. Tidak mengubah kunci/relasi DB: expense dan stored file tetap UUID, nama bukan unique key. Nama sama lintas akun tidak menimpa data. Antrean pengeluaran tetap berurutan melalui upload session/chunk dan retry existing, menyimpan transaksi setelah seluruh bukti selesai. Tidak ada perubahan schema atau kuota 10 bukti.
+
+
+## Perbaikan timeout commit dan batch bukti SPV - 15 Desember 2026
+
+Create expense tetap menerima payload 1-10 ID bukti READY dan bersifat idempotent berdasarkan expenseId + payload identik. Implementasi write menggabungkan query lock dan bukti, memakai createMany untuk relasi bukti, serta membaca respons setelah commit. Validasi penugasan memakai statement terpisah setelah lock agar snapshot tidak stale. Batas transaksi expense eksplisit maxWait 5 detik/timeout 20 detik; request create FE 45 detik. Semua batas ini lokal pada penyimpanan expense.
+
+Antrean FE Keuangan kini memakai uploadPhotoBatch shared SPV/SM, maksimum dua foto bersamaan, dengan upload session/chunk/complete existing. Tidak memulai transfer baru setelah kegagalan, menunggu worker aktif sebelum membuka retry, mempertahankan foto READY dan ID expense, serta menyimpan setelah semua bukti selesai. Keterangan antrean serial pada snapshot sebelumnya digantikan pembaruan ini. Nama file dan kontrak DB/API tidak berubah; tanpa migrasi.

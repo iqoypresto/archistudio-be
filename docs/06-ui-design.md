@@ -1,5 +1,15 @@
 # 06 — Spesifikasi UI yang terpasang
 
+## Revisi akun dan daftar SPV — 15 Desember 2026
+
+Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-RIWAYAT-SPV-2026-12-15.md). Drawer akun bawah membuka Profil/Bantuan khusus SPV; navbar tetap existing. Laporan Tertunda memakai total respons server, kartu aktif Perlu Segera Dibuat dan antrean terkunci. DTO kewajiban menambah `requiredReportDate` dari server. Riwayat memakai kartu bertanggal/status/waktu kirim/Detail dengan pagination. Query detail SPV memaksa pemilik pada kondisi repository; daftar/penugasan tetap dari aktor sesi. Tidak ada endpoint atau schema baru.
+
+## Standar visual dan daftar Laporan SPV — 15 Desember 2026
+
+Laporan hanya menampilkan kewajiban yang belum dibuat, tanpa kartu Lihat laporan atau riwayat SUBMITTED. Riwayat/detail tetap menampilkan laporan terkirim milik SPV. Empty state kewajiban menjelaskan bahwa seluruh kewajiban telah dipenuhi dan laporan tersedia di Riwayat.
+
+Tema SPV memetakan token khusus ke variabel umum primitive shared melalui `.supervisor-ui` pada shell/portal. Judul Plus Jakarta Sans, isi/kontrol/angka Inter, lantai teks 14 px, target sentuh 48 px, radius 12/16/32 px dan satu overlap panel. Warna Belum Dikirim = bahaya, Terlambat = peringatan. Overlay sukses SPV tetap gelap; overlay SM tetap miliknya sendiri. Kalender menjaga target 48 px melalui scroll lokal pada modal sempit. Rincian implementasi dan verifikasi: [laporan perubahan](PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md).
+
 ## Alur aktif SM Rutin/Mendesak dan validasi foto Fields - 14 Desember 2026
 
 | Tahap | Tampilan dan perilaku |

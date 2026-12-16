@@ -1,5 +1,15 @@
 # 02 — PRD dan status implementasi E2E
 
+## Revisi akun dan daftar SPV — 15 Desember 2026
+
+Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-RIWAYAT-SPV-2026-12-15.md). Drawer akun bawah membuka Profil/Bantuan khusus SPV; navbar tetap existing. Laporan Tertunda memakai total respons server, kartu aktif Perlu Segera Dibuat dan antrean terkunci. DTO kewajiban menambah `requiredReportDate` dari server. Riwayat memakai kartu bertanggal/status/waktu kirim/Detail dengan pagination. Query detail SPV memaksa pemilik pada kondisi repository; daftar/penugasan tetap dari aktor sesi. Tidak ada endpoint atau schema baru.
+
+## Penyelarasan SPV dan kewajiban belum dibuat — 15 Desember 2026
+
+Keputusan terbaru menggantikan daftar campuran kewajiban/riwayat pada catatan lama: halaman Laporan SPV hanya memuat tanggal wajib yang belum memiliki laporan SUBMITTED. Tepat waktu maupun terlambat yang sudah terkirim hanya tersedia pada Riwayat/detail milik akun. Count, urutan dan pagination dihitung backend setelah mengecualikan laporan terkirim; tanggal berikutnya tetap terkunci sampai kewajiban tertua selesai. Tidak mengubah cutoff, assignment, foto atau scope izin.
+
+Standar visual SPV ditetapkan: Plus Jakarta Sans untuk judul, Inter untuk isi/kontrol/angka; lantai 14 px, area sentuh 48 px, token warna/radius/spasi, dan satu overlap panel. Belum Dikirim memakai bahaya, Terlambat memakai peringatan. Overlay sukses SPV tetap gelap dan terpisah dari SM. Implementasi/batas uji: [laporan perubahan](PENYELARASAN-DESAIN-DAN-KEWAJIBAN-SPV-2026-12-15.md).
+
 ## Kebutuhan aktif pengiriman laporan SM/SPV - 14 Desember 2026
 
 Bagian ini memperbarui perilaku pengiriman `US-33` / `BR-46/47` dan integritas foto laporan harian SPV `BR-44/45`. Snapshot bertanggal sebelumnya tetap menjadi riwayat; aturan cutoff, assignment, dan kewajiban tidak berubah.

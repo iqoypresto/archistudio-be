@@ -61,3 +61,9 @@ Revisi lanjutan: [Modal responsif dan validasi tanggal pengeluaran](REVISI-MODAL
 Terbaru: [Tanggal DD/MM/YYYY, Back perangkat dan 10 bukti SPV](IMPLEMENTASI-TANGGAL-BACK-DAN-10-BUKTI-SPV-2026-12-09.md) — migrasi/backfill database terhubung sudah terverifikasi; uji manual tetap terpisah.
 
 Status tim dan langkah deployment: [Catatan rilis SPV 9 Desember 2026](CATATAN-RILIS-SPV-2026-12-09.md).
+
+
+SPV Keuangan 15 Desember 2026: endpoint periode berizin, detail dengan metadata bukti dan pengujian nama file sama dijelaskan pada [laporan FE/BE](../../fe/docs/REVISI-KEUANGAN-PAGINATION-LOADING-SPV-2026-12-15.md) dan kontrak API revisi terbaru. Tidak memerlukan migrasi database.
+
+
+Perbaikan SPV terbaru: [timeout simpan pengeluaran dan batch dua worker](../../fe/docs/PERBAIKAN-TIMEOUT-SIMPAN-DAN-BATCH-KEUANGAN-SPV-2026-12-15.md). Bukti regresi mencakup commit lebih dari 5 detik, idempotensi 10 foto dan perubahan assignment selama lock. Tidak ada migrasi.
