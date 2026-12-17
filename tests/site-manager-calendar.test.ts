@@ -64,11 +64,11 @@ describe("SM AC01–04: independent submission/timeliness and bounded historical
     const tx = { siteManagerAssignment: { findFirst: find } } as unknown as Prisma.TransactionClient;
     await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "WEEKLY", weekStart: new Date("2026-11-30"), eventDate: null });
     expect(find.mock.calls[0]?.[0].where.area.project.AND).toEqual(expect.arrayContaining([
-      { OR: [{ archivedAt: null }, { archivedAt: { gte: new Date("2026-12-04T17:00:00Z") } }] },
+      { OR: [{ completedAt: null }, { completedAt: { gte: new Date("2026-12-04T17:00:00Z") } }] },
     ]));
     await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") });
     expect(find.mock.calls[1]?.[0].where.AND[0]).toMatchObject({ startDate: { lte: new Date("2026-12-10") } });
-    expect(JSON.stringify(find.mock.calls[1])).toContain('"archivedAt":null');
+    expect(JSON.stringify(find.mock.calls[1])).toContain('"not":"SELESAI"');
     find.mockResolvedValue(null);
     await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") })).rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
   });

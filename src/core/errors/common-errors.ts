@@ -39,10 +39,10 @@ AGENT_CONTRACT_LOCKED: {
     status: StatusCodes.CONFLICT,
     message: "Nilai kontrak Agent dikunci permanen setelah pembayaran pertama tercatat.",
   },
-AGENT_PAYMENT_ALREADY_VOIDED: {
-    code: "AGENT_PAYMENT_ALREADY_VOIDED",
+AGENT_PAYMENT_ALREADY_CANCELLED: {
+    code: "AGENT_PAYMENT_ALREADY_CANCELLED",
     status: StatusCodes.CONFLICT,
-    message: "Transaksi pembayaran Agent ini sudah dibatalkan sebelumnya.",
+    message: "Transaksi pembayaran ini sudah dibatalkan sebelumnya.",
   },
 AGENT_PROOF_REQUIRED: {
     code: "AGENT_PROOF_REQUIRED",

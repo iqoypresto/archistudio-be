@@ -9,6 +9,11 @@ const projectTimezoneSchema = z.string().trim().min(1).refine(isValidIanaTimeZon
   message: "Zona waktu harus berupa identifier IANA yang valid.",
 });
 const activeProjectStatusSchema = z.enum([ProjectStatus.PERSIAPAN, ProjectStatus.BERJALAN]);
+const allProjectStatusSchema = z.enum([
+  ProjectStatus.PERSIAPAN,
+  ProjectStatus.BERJALAN,
+  ProjectStatus.SELESAI,
+]);
 
 export class ProjectValidation {
   static readonly QUERY = {
@@ -16,15 +21,9 @@ export class ProjectValidation {
       page: z.coerce.number().int().positive().default(1),
       pageSize: z.coerce.number().int().positive().max(100).default(10),
       search: z.string().trim().optional(),
-      status: activeProjectStatusSchema.optional(),
+      status: allProjectStatusSchema.optional(),
       sortBy: z.enum(["name", "code", "startDate", "createdAt"]).default("createdAt"),
       sortOrder: z.enum(["asc", "desc"]).default("desc"),
-    }),
-
-    getArchive: z.object({
-      archiveType: z.enum(["ALL", "COMPLETED", "MANUAL"]).optional(),
-      year: z.coerce.number().int().min(2000).max(2100).optional(),
-      search: z.string().trim().optional(),
     }),
   };
 
@@ -75,7 +74,7 @@ export class ProjectValidation {
         clientName: z.string().trim().min(1, "Nama client tidak boleh kosong.").max(100).optional(),
         startDate: projectDateSchema.optional(),
         endDate: projectDateSchema.nullable().optional(),
-        status: activeProjectStatusSchema.optional(),
+        status: allProjectStatusSchema.optional(),
         timezone: projectTimezoneSchema.optional(),
         routineHolidays: z.array(z.number().int().min(0).max(6)).optional(),
       })
@@ -87,9 +86,5 @@ export class ProjectValidation {
           path: ["endDate"],
         },
       ),
-
-    restore: z.object({
-      status: activeProjectStatusSchema,
-    }),
   };
 }

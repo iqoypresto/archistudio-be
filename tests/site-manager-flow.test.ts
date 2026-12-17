@@ -57,7 +57,7 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
     vi.spyOn(AreaRepository, "findById").mockResolvedValue({
       id: "area-1", projectId: PROJ_ID, code: "A", name: "Area A", createdAt: now, updatedAt: now,
       activeAssignment: null,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null },
+      project: { status: ProjectStatus.BERJALAN },
     });
     vi.spyOn(UserRepository, "findById").mockResolvedValue({
       id: SM_ID, name: "Budi SM", username: "sm1", phone: "081234", role: Role.SITE_MANAGER,

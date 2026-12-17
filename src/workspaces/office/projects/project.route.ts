@@ -13,12 +13,6 @@ projectRouter.get(
 );
 
 projectRouter.get(
-  "/archive",
-  AuthMiddleware.authorizeRoles("OWNER", "ADMIN"),
-  ProjectController.getArchivedProjects,
-);
-
-projectRouter.get(
   "/:id",
   AuthMiddleware.authorizeRoles("OWNER", "ADMIN", "SITE_MANAGER", "SUPERVISOR"),
   ProjectController.getProjectById,
@@ -34,22 +28,4 @@ projectRouter.patch(
   "/:id",
   AuthMiddleware.authorizeRoles("OWNER", "ADMIN"),
   ProjectController.updateProject,
-);
-
-projectRouter.post(
-  "/:id/complete",
-  AuthMiddleware.authorizeRoles("OWNER"),
-  ProjectController.completeProject,
-);
-
-projectRouter.post(
-  "/:id/archive",
-  AuthMiddleware.authorizeRoles("OWNER"),
-  ProjectController.archiveProject,
-);
-
-projectRouter.post(
-  "/:id/restore",
-  AuthMiddleware.authorizeRoles("OWNER"),
-  ProjectController.restoreProject,
 );

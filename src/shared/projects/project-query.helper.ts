@@ -14,7 +14,6 @@ export const projectSelect = Prisma.validator<Prisma.ProjectSelect>()({
   timezone: true,
   routineHolidays: true,
   completedAt: true,
-  archivedAt: true,
   createdAt: true,
   updatedAt: true,
   _count: {

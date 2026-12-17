@@ -1,15 +1,13 @@
-import { ProjectArchiveViewService } from "./project-archive-view.service.js";
 import type { Request, Response } from "express";
 import { PROJECT_MESSAGES } from "../../../core/http/message.constant.js";
 import { ResponseHelper } from "../../../core/http/response.helper.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { validate } from "../../../core/http/validate.js";
-import { PROJECT_ARCHIVE_MESSAGES } from "../../../shared/projects/project.helper.js";
 import { ProjectService } from "./project.service.js";
 import { ProjectValidation } from "../../../shared/projects/project.validation.js";
 
 export class ProjectController {
-  /** Mengambil daftar project aktif berpaginasi (US-04). */
+  /** Mengambil daftar project berpaginasi lintas 3 status untuk Office (US-04, CR-06.9). */
   static async getProjects(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const query = validate(ProjectValidation.QUERY.getProjects, req.query);
@@ -21,14 +19,6 @@ export class ProjectController {
       result.meta,
       result.statusCounts ? { statusCounts: result.statusCounts } : undefined,
     );
-  }
-
-  /** Mengambil daftar Archive Project untuk OWNER/ADMIN (US-22, BR-39). */
-  static async getArchivedProjects(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const query = validate(ProjectValidation.QUERY.getArchive, req.query);
-    const result = await ProjectArchiveViewService.get(req.user, query);
-    ResponseHelper.ok(res, PROJECT_ARCHIVE_MESSAGES.ARCHIVE_FETCHED, result.data, { archiveView: result.archiveView });
   }
 
   /** Mengambil detail project berdasarkan ID (US-04). */
@@ -47,37 +37,12 @@ export class ProjectController {
     ResponseHelper.created(res, PROJECT_MESSAGES.CREATED, project);
   }
 
-  /** Memperbarui master project aktif (US-04). */
+  /** Memperbarui master project termasuk transisi status SELESAI / reopen oleh OWNER (US-04, CR-06.9). */
   static async updateProject(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
     const params = validate(ProjectValidation.PARAMS.id, req.params);
     const body = validate(ProjectValidation.BODY.update, req.body);
     const project = await ProjectService.updateProject(req.user, params.id, body);
     ResponseHelper.ok(res, PROJECT_MESSAGES.UPDATED, project);
-  }
-
-  /** Menandai project selesai & masuk Archive oleh OWNER (US-22, BR-12, BR-39). */
-  static async completeProject(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const params = validate(ProjectValidation.PARAMS.id, req.params);
-    const project = await ProjectService.completeProject(req.user, params.id);
-    ResponseHelper.ok(res, PROJECT_ARCHIVE_MESSAGES.COMPLETED, project);
-  }
-
-  /** Mengarsipkan project secara manual oleh OWNER (US-22, BR-39). */
-  static async archiveProject(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const params = validate(ProjectValidation.PARAMS.id, req.params);
-    const project = await ProjectService.archiveProject(req.user, params.id);
-    ResponseHelper.ok(res, PROJECT_ARCHIVE_MESSAGES.ARCHIVED, project);
-  }
-
-  /** Memulihkan project dari Archive oleh OWNER (US-22, BR-39). */
-  static async restoreProject(req: Request, res: Response): Promise<void> {
-    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
-    const params = validate(ProjectValidation.PARAMS.id, req.params);
-    const body = validate(ProjectValidation.BODY.restore, req.body);
-    const project = await ProjectService.restoreProject(req.user, params.id, body);
-    ResponseHelper.ok(res, PROJECT_ARCHIVE_MESSAGES.RESTORED, project);
   }
 }

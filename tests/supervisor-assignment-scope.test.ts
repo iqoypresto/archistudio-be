@@ -51,7 +51,6 @@ const baseProject = {
 
 function buildArea(id: string, projectId: string, code: string, overrides?: {
   status?: ProjectStatus;
-  archivedAt?: Date | null;
   withActiveSupervisor?: boolean;
 }) {
   return {
@@ -61,7 +60,7 @@ function buildArea(id: string, projectId: string, code: string, overrides?: {
     name: `Area ${code}`,
     createdAt: now,
     updatedAt: now,
-    project: { status: overrides?.status ?? ProjectStatus.BERJALAN, archivedAt: overrides?.archivedAt ?? null },
+    project: { status: overrides?.status ?? ProjectStatus.BERJALAN },
     activeAssignment: overrides?.withActiveSupervisor
       ? { id: "assign-1", supervisorId: "user-sup-1", startDate: new Date("2026-11-01T00:00:00.000Z"), endDate: null, supervisor: activeSupervisor }
       : null,
@@ -175,19 +174,19 @@ describe("Penugasan satu area aktif SPV (BR-43)", () => {
     ).rejects.toMatchObject({ code: "CONFLICT", statusCode: 409 });
   });
 
-  it("[BR-12 / BR-39] Menolak 422 PROJECT_ALREADY_COMPLETED saat mutasi area/penugasan pada project selesai atau arsip", async () => {
+  it("[BR-12 / CR-06.9] Menolak 422 PROJECT_ALREADY_COMPLETED saat mutasi area/penugasan pada project selesai", async () => {
     mockProjectAccessMeta({ id: baseProject.id, status: ProjectStatus.SELESAI });
     await expect(
       AreaService.createArea(ownerActor, "proj-1", {
         code: "C",
-        name: "Area Arsip",
+        name: "Area Selesai",
         initialSupervisorId: "user-sup-1",
         startDate: "2026-11-10",
       }),
     ).rejects.toMatchObject({ code: "PROJECT_ALREADY_COMPLETED", statusCode: 422 });
 
     vi.spyOn(AreaRepository, "findById").mockResolvedValue(
-      buildArea("area-1", "proj-1", "A", { archivedAt: new Date("2026-11-18T00:00:00.000Z") }),
+      buildArea("area-1", "proj-1", "A", { status: ProjectStatus.SELESAI }),
     );
     await expect(
       AreaService.assignSupervisor(ownerActor, "area-1", {

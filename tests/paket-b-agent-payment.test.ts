@@ -62,9 +62,9 @@ function makePaymentItem(status: AgentPaymentEntryStatus = AgentPaymentEntryStat
     paidAt: "2026-12-01",
     note: "Termin 1",
     status,
-    voidReason: status === AgentPaymentEntryStatus.VOIDED ? "Salah nominal" : null,
-    voidedAt: status === AgentPaymentEntryStatus.VOIDED ? nowIso : null,
-    voidedById: status === AgentPaymentEntryStatus.VOIDED ? "owner-1" : null,
+    cancelReason: status === AgentPaymentEntryStatus.CANCELLED ? "Salah nominal" : null,
+    cancelledAt: status === AgentPaymentEntryStatus.CANCELLED ? nowIso : null,
+    cancelledById: status === AgentPaymentEntryStatus.CANCELLED ? "owner-1" : null,
     proofStoredFileId: PROOF_ID,
     proofFileName: "bukti.jpg",
     proofMimeType: "image/jpeg",
@@ -172,9 +172,9 @@ describe("Paket B — Pembayaran Agent Khusus Owner (E2E-13, E2E-14, E2E-15)", (
     expect(overpay.status).toBe(409);
     expect(overpay.body.error.code).toBe("CONTRACT_AMOUNT_EXCEEDED");
 
-    // Void cicilan -> status VOIDED & saldo kembali
-    vi.spyOn(AgentPaymentTxRepository, "voidPaymentAtomic").mockResolvedValueOnce({
-      payment: makePaymentItem(AgentPaymentEntryStatus.VOIDED),
+    // Batal cicilan -> status CANCELLED & saldo kembali
+    vi.spyOn(AgentPaymentTxRepository, "cancelPaymentAtomic").mockResolvedValueOnce({
+      payment: makePaymentItem(AgentPaymentEntryStatus.CANCELLED),
       contract: {
         contractId: CONTRACT_ID,
         contractAmount: "20000000",
@@ -186,15 +186,15 @@ describe("Paket B — Pembayaran Agent Khusus Owner (E2E-13, E2E-14, E2E-15)", (
         isContractLocked: true,
       },
     });
-    const voided = await invokeApp<{ data: { payment: { status: string }; contract: { remaining: string } } }>(app, {
+    const cancelled = await invokeApp<{ data: { payment: { status: string }; contract: { remaining: string } } }>(app, {
       method: "POST",
-      path: `/api/v1/office/hr/agents/${AGENT_ID}/payments/${PAYMENT_ID}/void`,
+      path: `/api/v1/office/hr/agents/${AGENT_ID}/payments/${PAYMENT_ID}/cancel`,
       headers: authHeader(Role.OWNER),
       body: { reason: "Salah nominal transfer" },
     });
-    expect(voided.status).toBe(200);
-    expect(voided.body.data.payment.status).toBe("VOIDED");
-    expect(voided.body.data.contract.remaining).toBe("20000000");
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data.payment.status).toBe("CANCELLED");
+    expect(cancelled.body.data.contract.remaining).toBe("20000000");
   });
 
   it("[E2E-15] mengisolasi catatan pribadi per ownerId, menolak ADMIN 403, dan menolak AGENT di endpoint Freelance", async () => {

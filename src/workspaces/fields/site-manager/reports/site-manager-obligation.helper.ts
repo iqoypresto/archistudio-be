@@ -6,7 +6,7 @@ interface ObligationAssignment {
   startDate: Date;
   endDate: Date | null;
   area: { id: string; code: string; name: string;
-    project: { id: string; code: string; name: string; startDate: Date; endDate: Date | null; completedAt?: Date | null; archivedAt?: Date | null };
+    project: { id: string; code: string; name: string; startDate: Date; endDate: Date | null; completedAt?: Date | null };
     siteManagerReports: { id: string; routineWeekStart: Date | null; routineWeekEnd?: Date | null; submittedAt: Date }[] };
 }
 
@@ -18,8 +18,7 @@ export function weeklyObligations(rows: ObligationAssignment[], currentWeek: str
     const firstSaturday = addDaysToDateString(start, (6 - day + 7) % 7);
     const end = [addDaysToDateString(currentWeek, 5), row.endDate?.toISOString().slice(0, 10),
       row.area.project.endDate?.toISOString().slice(0, 10),
-      row.area.project.completedAt ? toBusinessDateString(row.area.project.completedAt) : null,
-      row.area.project.archivedAt ? toBusinessDateString(row.area.project.archivedAt) : null].filter((value): value is string => Boolean(value)).sort()[0]!;
+      row.area.project.completedAt ? toBusinessDateString(row.area.project.completedAt) : null].filter((value): value is string => Boolean(value)).sort()[0]!;
     const reports = new Map(row.area.siteManagerReports.map(item => [item.routineWeekStart?.toISOString().slice(0, 10), item]));
     const results = [];
     for (let saturday = firstSaturday; saturday <= end; saturday = addDaysToDateString(saturday, 7)) {

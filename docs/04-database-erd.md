@@ -123,3 +123,45 @@ Expense 1:N ExpenseProof; StoredFile 1:0..1 ExpenseProof. Field: id, expenseId (
 ## Delta schema SM — belum dipasang pada database aplikasi
 
 `SiteManagerReport.eventDate DATE NULL`; model `SiteManagerReportSubmission` mengikat author/area/reportId/type/weekStart/eventDate, status/expiry, submittedReportId unik dan payloadHash. Terdapat FK/check/unique/index serta trigger assignment SM. Migrasi `20261210120000_site_manager_e2e` telah diuji dari layout pra-SM pada database dummy lokal; membutuhkan fungsi `app_lock_assignment_area()` dari migrasi sebelumnya. Legacy urgent tetap NULL. Lihat laporan implementasi sebelum menjalankan migrasi pada target lain.
+
+---
+
+## Addendum `CR-06` — Pembatalan Pembayaran HR & Penghapusan Archive Project (Disetujui 17 Desember 2026)
+
+Perubahan skema berikut berlaku sebagai kontrak delta final untuk `CR-06.1`, `CR-06.3`, `CR-06.6`, dan `CR-06.9` (merujuk `docs/02-prd.md` bagian Delta Kebutuhan `CR-06` dan `docs/change-requests.md`).
+
+### 1. Perubahan Enum & Model Prisma
+
+| ID | Model / Tabel | Perubahan Skema | Aturan Bisnis & Kompatibilitas |
+| --- | --- | --- | --- |
+| `CR-06.1` | Enum `AgentPaymentEntryStatus` & `AgentPayment` (`agent_payments`) | Nilai enum `VOIDED` diganti nama menjadi `CANCELLED` (`ACTIVE \| CANCELLED`). Kolom fisik `void_reason`, `voided_at`, dan `voided_by_id` **dipertahankan** di tabel database untuk menghindari rewrite kolom. | Data historis `VOIDED` otomatis terbaca sebagai `CANCELLED` tanpa kehilangan audit trail. Layer DTO/API memetakan kolom fisik tersebut ke `cancelReason`, `cancelledAt`, dan `cancelledById` agar bebas istilah `void`. |
+| `CR-06.3` | `StoredFile` (`stored_files`) | Tidak ada perubahan kolom/indeks. `file_name` menyimpan nama file server-side `BP-{AGT\|FRL}-{NAMA}-{YYYYMMDD}-{6HEX}.{ext}` untuk unggahan baru ber-`purpose = PAYMENT_PROOF`. | Tidak ada backfill/rename retroaktif untuk bukti pembayaran historis. |
+| `CR-06.6` | `SiteManagerReport` (`site_manager_reports`) | Tidak ada perubahan kolom/indeks. Filter rentang tanggal Office memakai `event_date` (`URGENT`) dan `routine_week_start` (`WEEKLY`) dengan fallback `(submitted_at AT TIME ZONE 'Asia/Jakarta')::date` bila keduanya `NULL` pada data lama. | Menjaga kompatibilitas penuh terhadap record legacy `URGENT` dengan `event_date IS NULL`. |
+| `CR-06.9` | `Project` (`projects`) | **Hapus kolom `archived_at`** (`archivedAt` dihapus dari model `Project`). Kolom `completed_at` (`TIMESTAMPTZ(3) NULL`), enum `ProjectStatus` (`PERSIAPAN \| BERJALAN \| SELESAI`), dan `@@index([status, deletedAt])` **dipertahankan**. | Proyek arsip manual historis (`archived_at IS NOT NULL` dan `status <> 'SELESAI'`) dikonversi ke `status = 'SELESAI'` dengan `completed_at = COALESCE(completed_at, archived_at)` sebelum kolom di-drop. **`drawings.archived_at` (Arsip Drawing) TIDAK dihapus dan tetap dipertahankan.** |
+
+### 2. Rancangan Migrasi SQL (`CR-06` — Human Gate Wajib)
+
+Urutan pernyataan SQL yang wajib dimuat pada migrasi Prisma baru (dijalankan oleh manusia melalui `npx prisma migrate deploy` / `migrate dev` setelah backup DB):
+
+```sql
+-- CR-06.1: Rename nilai enum AgentPaymentEntryStatus VOIDED -> CANCELLED (metadata-only, mempertahankan data historis)
+ALTER TYPE "AgentPaymentEntryStatus" RENAME VALUE 'VOIDED' TO 'CANCELLED';
+
+-- CR-06.9: Konversi aman proyek arsip manual lama (bila ada) ke SELESAI sebelum drop kolom archived_at
+UPDATE "projects"
+SET "status" = 'SELESAI',
+    "completed_at" = COALESCE("completed_at", "archived_at")
+WHERE "archived_at" IS NOT NULL
+  AND "status" <> 'SELESAI';
+
+-- CR-06.9: Hapus kolom projects.archived_at (drawings.archived_at tetap dipertahankan)
+ALTER TABLE "projects" DROP COLUMN "archived_at";
+```
+
+### 3. Perintah Terminal Human Gate (Dijalankan Manusia Setelah Update `prisma/schema.prisma`)
+
+```bash
+cd archistudio-backend
+npx prisma migrate dev --name cr06_cancel_payment_and_drop_project_archive
+npx prisma generate
+```

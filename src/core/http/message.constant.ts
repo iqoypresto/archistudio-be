@@ -19,7 +19,6 @@ export const PROJECT_MESSAGES = {
   DETAIL_FETCHED: "Detail project berhasil diambil.",
   CREATED: "Project berhasil dibuat.",
   UPDATED: "Data project berhasil diperbarui.",
-  ARCHIVED: "Project berhasil diarsipkan.",
 } as const;
 
 export const AREA_MESSAGES = {

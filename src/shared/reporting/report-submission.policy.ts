@@ -13,7 +13,6 @@ export interface ReportSubmissionArea {
     startDate: Date;
     endDate: Date | null;
     status: ProjectStatus;
-    archivedAt: Date | null;
     timezone: string;
     routineHolidays: number[];
   };
@@ -58,7 +57,7 @@ function assertProjectAcceptsDate(
   reportDate: string,
   now: Date,
 ): void {
-  if (project.status === ProjectStatus.SELESAI || project.archivedAt !== null) {
+  if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError("PROJECT_ALREADY_COMPLETED");
   }
   if (!isValidDateOnly(reportDate)) throw new ResponseError("REPORT_DATE_INVALID");

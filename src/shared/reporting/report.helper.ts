@@ -72,7 +72,6 @@ export function mapReportListItem(record: ReportListRecord): DailyReportListItem
       name: record.area.project.name,
       timezone: record.area.project.timezone,
       status: record.area.project.status,
-      archivedAt: record.area.project.archivedAt ? record.area.project.archivedAt.toISOString() : null,
     },
     supervisor: {
       id: record.supervisor.id,

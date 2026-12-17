@@ -1,5 +1,5 @@
 import { FieldAttachmentUploadService } from "./upload-field-attachment.service.js";
-import { Role, StoragePurpose, StorageTargetType } from "@prisma/client";
+import { Role, StoragePurpose, StorageTargetType, type PayeeType } from "@prisma/client";
 
 import { isCommsMutationAllowedRole } from "../guards/role-policy.js";
 import type { AuthenticatedUser } from "../../core/security/express.js";
@@ -10,6 +10,18 @@ import { ReportUploadSessionService } from "../reporting/report-upload-session.s
 import { UploadRepository } from "./upload.repository.js";
 
 import type { FieldAttachmentUploadBody, FieldUploadBody, OfficeUploadBody, UploadInitBody } from "./upload.type.js";
+
+interface OfficeUploadTarget {
+  purpose: StoragePurpose;
+  targetType: StorageTargetType;
+  targetId: string;
+  targetQualifier: string | null;
+  paymentProofName?: {
+    payeeType: PayeeType;
+    payeeName: string;
+    contentType: string;
+  };
+}
 function assertSupervisorScope(area: Awaited<ReturnType<typeof UploadRepository.findAreaWithAssignments>>, userId: string, reportDate: string): asserts area is NonNullable<typeof area> {
   if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
   const assignments = area.assignments.filter((item) => item.supervisorId === userId);
@@ -41,16 +53,28 @@ protected static async resolveReportTarget(body: FieldUploadBody, user: Authenti
       areaCode: area.code,
     };
   }
-protected static async resolveOfficeTarget(body: OfficeUploadBody, user: AuthenticatedUser) {
+protected static async resolveOfficeTarget(body: OfficeUploadBody, user: AuthenticatedUser): Promise<OfficeUploadTarget> {
     const target = UploadTargetService.officeTarget(body);
     if (body.purpose === "comms-attachment") {
       if (!isCommsMutationAllowedRole(user.role)) throw new ResponseError("FORBIDDEN");
       await ProjectService.assertCanAccessProject(user, body.projectId);
     } else if (user.role !== Role.OWNER) throw new ResponseError("FORBIDDEN");
+    if (body.purpose === "payment-proof") {
+      const payee = await UploadRepository.findPayeeForUpload(body.payeeId);
+      if (!payee) throw new ResponseError("RESOURCE_NOT_FOUND");
+      return {
+        ...target,
+        paymentProofName: {
+          payeeType: payee.type,
+          payeeName: payee.name,
+          contentType: body.file.contentType,
+        },
+      };
+    }
     await UploadTargetService.assertOfficeTargetExists(body);
     return target;
   }
-protected static officeTarget(body: OfficeUploadBody) {
+protected static officeTarget(body: OfficeUploadBody): OfficeUploadTarget {
     if (body.purpose === "report-photo") return { purpose: StoragePurpose.REPORT_PHOTO, targetType: StorageTargetType.REPORT, targetId: body.reportId, targetQualifier: null };
     if (body.purpose === "payment-proof") return { purpose: StoragePurpose.PAYMENT_PROOF, targetType: StorageTargetType.PAYEE, targetId: body.payeeId, targetQualifier: null };
     if (body.purpose === "drawing") return { purpose: StoragePurpose.DRAWING, targetType: StorageTargetType.PROJECT, targetId: body.projectId, targetQualifier: null };

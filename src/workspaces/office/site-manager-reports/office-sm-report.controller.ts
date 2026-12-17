@@ -15,6 +15,8 @@ export class OfficeSmReportController {
       projectId: query.projectId,
       areaId: query.areaId,
       type: query.type,
+      dateFrom: query.dateFrom,
+      dateTo: query.dateTo,
     });
     ResponseHelper.paginated(res, "Riwayat laporan Site Manager berhasil diambil.", result.data, result.meta);
   }

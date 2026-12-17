@@ -13,12 +13,9 @@ import { assertDriveFileMatchesStoredFile, deleteDriveFile, downloadDriveFileBuf
 import { cancelAndDeleteDriveUpload } from "../../core/storage/drive-cleanup.adapter.js";
 import { decryptDriveSessionUri } from "../../core/storage/drive-session.crypto.js";
 import { hasExpectedFileSignature, requiresFullContentSignatureCheck } from "../../core/storage/file-signature.helper.js";
-
-
-
 import { UploadSessionRepository } from "./upload-session.repository.js";
+import { buildPaymentProofFileName } from "./payment-proof-file-name.js";
 import { buildReportPhotoFileName } from "./report-photo-file-name.js";
-
 import type { UploadChunkRange, UploadInitBody, UploadSessionReceipt } from "./upload.type.js";
 
 export class UploadService extends UploadTargetService {
@@ -27,6 +24,8 @@ export class UploadService extends UploadTargetService {
     assertFileAllowed(body.file, target.purpose);
     const fileName = "photoName" in target && target.photoName
       ? buildReportPhotoFileName(target.photoName)
+      : "paymentProofName" in target && target.paymentProofName
+      ? buildPaymentProofFileName(target.paymentProofName)
       : "reportSessionId" in target
       ? buildReportPhotoFileName({
         projectCode: target.projectCode,

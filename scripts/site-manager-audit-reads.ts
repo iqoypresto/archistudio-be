@@ -30,7 +30,7 @@ export async function verifyManagerReads(prisma: PrismaClient, f: ManagerAuditFi
   // A finished/archived project retains a weekly obligation from the old assignment only.
   const oldMonday = new Date(monday); oldMonday.setUTCDate(oldMonday.getUTCDate() - 7);
   const saturday = new Date(oldMonday); saturday.setUTCDate(saturday.getUTCDate() + 5);
-  const historic = await prisma.project.create({ data: { code: "HIST", name: "Arsip", location: "Local", clientName: "Dummy", startDate: oldMonday, endDate: saturday, status: "SELESAI", archivedAt: new Date(), completedAt: new Date() } });
+  const historic = await prisma.project.create({ data: { code: "HIST", name: "Arsip", location: "Local", clientName: "Dummy", startDate: oldMonday, endDate: saturday, status: "SELESAI", completedAt: new Date() } });
   const area = await prisma.area.create({ data: { projectId: historic.id, code: "H-01", name: "Area lama" } });
   await prisma.siteManagerAssignment.create({ data: { areaId: area.id, siteManagerId: f.user.id, assignedById: f.user.id, startDate: oldMonday, endDate: saturday } });
   const id = randomUUID(); const oldContext = { authorId: f.user.id, areaId: area.id, type: "WEEKLY" as const, weekStart: oldMonday, eventDate: null };

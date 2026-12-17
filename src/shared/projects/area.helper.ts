@@ -45,7 +45,6 @@ export const areaWithProjectSelect = Prisma.validator<Prisma.AreaSelect>()({
   project: {
     select: {
       status: true,
-      archivedAt: true,
     },
   },
 });
@@ -67,13 +66,13 @@ export function assertCanManageArea(actor: AuthenticatedUser, message: string): 
   }
 }
 
-/** Memastikan project belum selesai atau diarsipkan sebelum mengubah area/penugasan (BR-12, BR-39). */
+/** Memastikan project belum selesai sebelum mengubah area/penugasan (BR-12, CR-06.9). */
 export function assertProjectMutable(project?: ProjectLifecycleState | null): void {
   if (!project) return;
-  if (project.status === ProjectStatus.SELESAI || project.archivedAt != null) {
+  if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError(
       "PROJECT_ALREADY_COMPLETED",
-      "Project sudah selesai atau diarsipkan sehingga area dan penugasan bersifat baca saja.",
+      "Project sudah berstatus selesai dan bersifat baca saja.",
     );
   }
 }

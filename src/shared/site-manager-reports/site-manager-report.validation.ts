@@ -18,7 +18,32 @@ const common = z.object({
 
 export class SiteManagerReportValidation {
   static readonly PARAMS = { reportId: z.object({ reportId: z.string().uuid() }) };
-  static readonly QUERY = { obligations: z.object({ projectId: z.string().uuid().optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }), list: z.object({ projectId: z.string().uuid().optional(), areaId: z.string().uuid().optional(), type: z.enum(["WEEKLY", "URGENT"]).optional(), page: z.coerce.number().int().positive().default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) }) };
+  static readonly QUERY = {
+    obligations: z.object({
+      projectId: z.string().uuid().optional(),
+      page: z.coerce.number().int().positive().default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    }),
+    list: z
+      .object({
+        projectId: z.string().uuid().optional(),
+        areaId: z.string().uuid().optional(),
+        type: z.enum(["WEEKLY", "URGENT"]).optional(),
+        dateFrom: dateOnly.optional(),
+        dateTo: dateOnly.optional(),
+        page: z.coerce.number().int().positive().default(1),
+        pageSize: z.coerce.number().int().min(1).max(100).default(20),
+      })
+      .superRefine((value, ctx) => {
+        if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["dateTo"],
+            message: "Tanggal akhir tidak boleh lebih awal dari tanggal mulai.",
+          });
+        }
+      }),
+  };
   static readonly BODY = {
     weekly: common.extend({ weekStart: dateOnly }),
     urgent: common.extend({ eventDate: dateOnly }),

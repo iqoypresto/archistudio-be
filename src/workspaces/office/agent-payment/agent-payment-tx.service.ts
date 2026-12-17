@@ -14,9 +14,9 @@ import { AgentPaymentRepository } from "./agent-payment.repository.js";
 import { AgentPaymentTxRepository } from "./agent-payment-tx.repository.js";
 import type {
   AgentPaymentMutationResult,
+  CancelAgentPaymentDTO,
   CreateAgentPaymentDTO,
   ListAgentPaymentsQuery,
-  VoidAgentPaymentDTO,
 } from "./agent-payment.type.js";
 
 function resolveIdempotentResult(
@@ -44,7 +44,7 @@ export class AgentPaymentTxService {
     const { page, pageSize, skip, take } = PaginationHelper.getSkipTake(query.page, query.pageSize);
     const [rows, totalItems] = await AgentPaymentTxRepository.findPaymentsPaginated({
       contractId: agent.contractId,
-      includeVoided: query.includeVoided,
+      includeCancelled: query.includeCancelled,
       skip,
       take,
     });
@@ -92,16 +92,16 @@ export class AgentPaymentTxService {
     return resolveIdempotentResult(outcome, requestHash);
   }
 
-  /** Membatalkan (void) cicilan beralasan tanpa hard-delete & menghitung ulang saldo kontrak (A2). */
-  static async voidPayment(
+  /** Membatalkan cicilan beralasan tanpa hard-delete & menghitung ulang saldo kontrak (CR-06.1). */
+  static async cancelPayment(
     actor: AuthenticatedUser,
     agentId: string,
     paymentId: string,
-    dto: VoidAgentPaymentDTO,
+    dto: CancelAgentPaymentDTO,
     payeeType: PayeeType = PayeeType.AGENT,
   ): Promise<AgentPaymentMutationResult> {
     assertOwnerOnlyAccess(actor, payeeType);
-    return AgentPaymentTxRepository.voidPaymentAtomic({
+    return AgentPaymentTxRepository.cancelPaymentAtomic({
       agentId,
       paymentId,
       actorId: actor.id,

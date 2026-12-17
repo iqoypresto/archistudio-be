@@ -35,7 +35,6 @@ export function makeReportRecord(overrides?: {
   isLate?: boolean;
   timezone?: string;
   projectStatus?: ProjectStatus;
-  projectArchivedAt?: Date | null;
   submittedDates?: Date[];
   photosCount?: number;
 }) {
@@ -100,7 +99,6 @@ export function makeReportRecord(overrides?: {
         clientName: "Ibu Clara",
         timezone: overrides?.timezone ?? "Asia/Jakarta",
         status: overrides?.projectStatus ?? ProjectStatus.BERJALAN,
-        archivedAt: overrides?.projectArchivedAt ?? null,
         startDate: new Date("2026-11-16T00:00:00.000Z"),
         endDate: null,
         routineHolidays: [0],

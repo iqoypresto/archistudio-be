@@ -19,7 +19,7 @@ export async function assertExpenseWriteScope(tx: Prisma.TransactionClient, inpu
   const assignments = await tx.areaAssignment.findMany({ where: {
     supervisorId: input.supervisorId, startDate: { lte: today },
     OR: [{ endDate: null }, { endDate: { gte: today } }],
-    area: { deletedAt: null, project: { deletedAt: null, archivedAt: null, status: "BERJALAN" } },
+    area: { deletedAt: null, project: { deletedAt: null, status: "BERJALAN" } },
   }, take: 2, select: { areaId: true, startDate: true, endDate: true } });
   if (assignments.length > 1) throw new ResponseError("CONFLICT", "Terdapat penugasan aktif ganda.");
   const active = assignments[0];

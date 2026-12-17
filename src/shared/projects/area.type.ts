@@ -9,7 +9,6 @@ export type AssignSiteManagerDTO = z.infer<typeof AreaValidation.BODY.assignSite
 
 export interface ProjectLifecycleState {
   status: ProjectStatus;
-  archivedAt?: Date | null;
 }
 
 interface SupervisorSummary {

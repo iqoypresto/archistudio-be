@@ -47,7 +47,6 @@ export interface DailyReportListItem {
     clientName?: string;
     timezone: string;
     status?: ProjectStatus;
-    archivedAt?: string | null;
   };
   supervisor: { id: string; name: string; jobTitle: string; role?: Role };
 }

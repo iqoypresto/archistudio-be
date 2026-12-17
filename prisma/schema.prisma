@@ -104,7 +104,7 @@ enum PaymentStatus {
 
 enum AgentPaymentEntryStatus {
   ACTIVE
-  VOIDED
+  CANCELLED
 }
 
 enum ProjectDocumentType {
@@ -183,8 +183,7 @@ model Project {
   status          ProjectStatus @default(PERSIAPAN)
   timezone        String        @default("Asia/Jakarta")     /// Lihat BR-18 & NFR-04
   routineHolidays Int[]         @default([0]) @map("routine_holidays") /// 0=Minggu..6=Sabtu, Lihat BR-11
-  completedAt     DateTime?     @map("completed_at") @db.Timestamptz(3) /// Diisi Owner saat status SELESAI, tahun arsip BR-39
-  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(3) /// Waktu arsip manual, tahun arsip BR-39
+  completedAt     DateTime?     @map("completed_at") @db.Timestamptz(3) /// Diisi Owner saat status SELESAI (CR-06.9)
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(3)
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -509,7 +508,7 @@ model AgentContract {
   @@map("agent_contracts")
 }
 
-/// Riwayat cicilan/pelunasan Agent (E2E-14); pembatalan memakai mekanisme void beralasan tanpa hard-delete (Keputusan A2).
+/// Riwayat cicilan/pelunasan Agent & Freelance (E2E-14, CR-06.1); pembatalan beralasan tanpa hard-delete (ACTIVE | CANCELLED).
 model AgentPayment {
   id                String                  @id @default(uuid())
   contractId        String                  @map("contract_id")
@@ -517,7 +516,7 @@ model AgentPayment {
   paidAt            DateTime                @map("paid_at") @db.Date
   note              String?                 @db.VarChar(500)
   proofStoredFileId String                  @unique @map("proof_stored_file_id") /// Wajib bukti transfer PAYMENT_PROOF (E2E-14)
-  status            AgentPaymentEntryStatus @default(ACTIVE) /// ACTIVE | VOIDED (Keputusan A2)
+  status            AgentPaymentEntryStatus @default(ACTIVE) /// ACTIVE | CANCELLED (CR-06.1)
   voidReason        String?                 @map("void_reason") @db.VarChar(500)
   voidedAt          DateTime?               @map("voided_at") @db.Timestamptz(3)
   voidedById        String?                 @map("voided_by_id")

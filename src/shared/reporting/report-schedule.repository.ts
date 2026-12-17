@@ -4,7 +4,7 @@ import { BUSINESS_TIMEZONE } from "../../core/time/business-date.js";
 export const SUBMISSION_AREA_SELECT = Prisma.validator<Prisma.AreaSelect>()({
   id: true, code: true,
   project: { select: { id: true, code: true, startDate: true, endDate: true,
-    status: true, archivedAt: true, timezone: true, routineHolidays: true } },
+    status: true, timezone: true, routineHolidays: true } },
   assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
   reports: { select: { id: true, reportDate: true, status: true, supervisorId: true } },
 });

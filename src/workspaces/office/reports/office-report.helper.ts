@@ -79,7 +79,6 @@ export function mapOfficeReportListItem(record: OfficeReportListRecord): OfficeR
       name: record.area.project.name,
       timezone: record.area.project.timezone,
       status: record.area.project.status,
-      archivedAt: record.area.project.archivedAt ? record.area.project.archivedAt.toISOString() : null,
     },
     supervisor: {
       id: record.supervisor.id,
@@ -111,7 +110,6 @@ export function mapOfficeReportDetail(record: OfficeReportDetailRecord): OfficeR
       name: record.area.project.name,
       timezone: record.area.project.timezone,
       status: record.area.project.status,
-      archivedAt: record.area.project.archivedAt ? record.area.project.archivedAt.toISOString() : null,
     },
     supervisor: record.supervisor,
     progressText: record.progressText,

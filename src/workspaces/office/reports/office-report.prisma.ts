@@ -17,7 +17,7 @@ export const OFFICE_REPORT_LIST_SELECT = Prisma.validator<Prisma.DailyReportSele
       code: true,
       name: true,
       project: {
-        select: { id: true, code: true, name: true, timezone: true, status: true, archivedAt: true },
+        select: { id: true, code: true, name: true, timezone: true, status: true },
       },
     },
   },
@@ -45,7 +45,6 @@ export const OFFICE_REPORT_DETAIL_INCLUDE = Prisma.validator<Prisma.DailyReportI
           clientName: true,
           timezone: true,
           status: true,
-          archivedAt: true,
           deletedAt: true,
         },
       },

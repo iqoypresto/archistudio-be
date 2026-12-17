@@ -14,23 +14,26 @@ vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 interface ApiEnvelope<T = unknown> {
   success: boolean;
   data?: T;
+  statusCounts?: { all: number; PERSIAPAN: number; BERJALAN: number; SELESAI: number };
   error?: { code: string; message: string };
 }
 
 const ownerActor: AuthenticatedUser = { id: "u-owner", role: Role.OWNER, username: "owner", name: "Owner", jobTitle: "Owner" };
 const adminActor: AuthenticatedUser = { id: "u-admin", role: Role.ADMIN, username: "admin", name: "Admin", jobTitle: "Admin" };
-const supActor: AuthenticatedUser = { id: "u-sup", role: Role.SUPERVISOR, username: "sup", name: "Sup", jobTitle: "Supervisor" };
 
-const makeToken = (actor: AuthenticatedUser) =>
-  signAccessToken({ sid: "a".repeat(64), sub: actor.id, role: actor.role, username: actor.username, name: actor.name, jobTitle: actor.jobTitle });
+const authHeader = (actor: AuthenticatedUser) => ({
+  Cookie: `${AUTH_COOKIES.access}=${signAccessToken({
+    sid: "a".repeat(64),
+    sub: actor.id,
+    role: actor.role,
+    username: actor.username,
+    name: actor.name,
+    jobTitle: actor.jobTitle,
+  })}`,
+});
 
-function makeProject(overrides?: Partial<{
-  id: string;
-  status: ProjectStatus;
-  completedAt: Date | null;
-  archivedAt: Date | null;
-}>) {
-  const now = new Date("2026-11-19T00:00:00.000Z");
+function makeProject(overrides?: Partial<{ id: string; status: ProjectStatus; completedAt: Date | null }>) {
+  const now = new Date("2026-12-17T00:00:00.000Z");
   return {
     id: overrides?.id ?? "proj-1",
     code: "VLA01",
@@ -40,135 +43,144 @@ function makeProject(overrides?: Partial<{
     startDate: new Date("2026-01-01T00:00:00.000Z"),
     endDate: null,
     status: overrides?.status ?? ProjectStatus.BERJALAN,
-    timezone: "Asia/Makassar",
+    timezone: "Asia/Jakarta",
     routineHolidays: [0],
     completedAt: overrides?.completedAt ?? null,
-    archivedAt: overrides?.archivedAt ?? null,
     createdAt: now,
     updatedAt: now,
-    areas: [],
   };
 }
 
-describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (US-22, BR-12, BR-39)", () => {
+describe("CR-06.9 — Penghapusan Archive Project & Siklus 3 Status Project", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    mockProjectAccessMeta();
+    mockProjectAccessMeta({
+      name: "Villa Ubud",
+      location: "Ubud",
+      clientName: "PT Graha",
+      routineHolidays: [0],
+    });
   });
 
-  it("[AC-22.1 / BR-12, BR-39] OWNER menandai project SELESAI (POST /:id/complete) -> completedAt terisi", async () => {
-    mockProjectAccessMeta();
-    const completedAt = new Date("2026-11-19T12:00:00.000Z");
-    const completeSpy = vi
-      .spyOn(ProjectRepository, "markCompleted")
-      .mockResolvedValue(makeProject({ status: ProjectStatus.SELESAI, completedAt }));
-
-    const res = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
-      method: "POST",
-      path: "/api/v1/office/projects/proj-1/complete",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
-    });
-
-    expect(res.status).toBe(200);
-    expect(res.body.data?.status).toBe("SELESAI");
-    expect(completeSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("[AC-22.1 / BR-39] OWNER mengarsipkan manual (POST /:id/archive) -> archivedAt terisi", async () => {
-    mockProjectAccessMeta();
-    const archivedAt = new Date("2026-11-19T12:00:00.000Z");
-    const archiveSpy = vi
-      .spyOn(ProjectRepository, "markArchived")
-      .mockResolvedValue(makeProject({ archivedAt }));
-
-    const res = await invokeApp<ApiEnvelope<{ archivedAt: string }>>(app, {
-      method: "POST",
-      path: "/api/v1/office/projects/proj-1/archive",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
-    });
-
-    expect(res.status).toBe(200);
-    expect(res.body.data?.archivedAt).toBe(archivedAt.toISOString());
-    expect(archiveSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("[AC-22.1 / BR-39] OWNER memulihkan project (POST /:id/restore) dengan PERSIAPAN/BERJALAN; tolak SELESAI & project aktif", async () => {
-    mockProjectAccessMeta({ status: ProjectStatus.SELESAI });
-    const restoreSpy = vi
-      .spyOn(ProjectRepository, "restoreProject")
-      .mockResolvedValue(makeProject({ status: ProjectStatus.PERSIAPAN }));
-
-    const okRes = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
-      method: "POST",
-      path: "/api/v1/office/projects/proj-1/restore",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
-      body: { status: "PERSIAPAN" },
-    });
-    expect(okRes.status).toBe(200);
-    expect(okRes.body.data?.status).toBe("PERSIAPAN");
-    expect(restoreSpy).toHaveBeenCalledWith("proj-1", ProjectStatus.PERSIAPAN);
-
-    const invalidStatus = await invokeApp<ApiEnvelope>(app, {
-      method: "POST",
-      path: "/api/v1/office/projects/proj-1/restore",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
-      body: { status: "SELESAI" },
-    });
-    expect(invalidStatus.status).toBe(422);
-    expect(invalidStatus.body.error?.code).toBe("VALIDATION_ERROR");
-
-    mockProjectAccessMeta();
-    await expect(
-      ProjectService.restoreProject(ownerActor, "proj-1", { status: ProjectStatus.BERJALAN }),
-    ).rejects.toMatchObject({ code: "CONFLICT", statusCode: 409 });
-  });
-
-  it("[AC-22.1 / BR-39] GET /projects/archive memfilter tahun tindakan & menolak SUPERVISOR (403)", async () => {
-    vi.spyOn(ProjectRepository, "findArchived").mockResolvedValue([
-      makeProject({ id: "p-2026", status: ProjectStatus.SELESAI, completedAt: new Date("2026-06-10T05:00:00.000Z") }),
-      makeProject({ id: "p-2025", status: ProjectStatus.BERJALAN, archivedAt: new Date("2025-08-20T05:00:00.000Z") }),
-    ]);
-
-    const adminRes = await invokeApp<ApiEnvelope<Array<{ id: string; archiveYear: number; archiveType: string }>>>(app, {
-      method: "GET",
-      path: "/api/v1/office/projects/archive?year=2025",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` },
-    });
-    expect(adminRes.status).toBe(200);
-    expect(adminRes.body.data).toHaveLength(1);
-    expect(adminRes.body.data?.[0]?.id).toBe("p-2025");
-    expect(adminRes.body.data?.[0]?.archiveType).toBe("MANUAL");
-    expect(adminRes.body.data?.[0]?.archiveYear).toBe(2025);
-
-    const supRes = await invokeApp<ApiEnvelope>(app, {
-      method: "GET",
-      path: "/api/v1/office/projects/archive",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(supActor)}` },
-    });
-    expect(supRes.status).toBe(403);
-    expect(supRes.body.error?.code).toBe("FORBIDDEN");
-  });
-
-  it("[AC-22.1 / BR-39] ADMIN ditolak 403 FORBIDDEN untuk complete, archive, dan restore", async () => {
-    const headers = { Cookie: `${AUTH_COOKIES.access}=${makeToken(adminActor)}` };
-    const [cRes, aRes, rRes] = await Promise.all([
+  it("endpoint archive lama (/archive, /:id/complete, /:id/archive, /:id/restore) mengembalikan 404", async () => {
+    vi.spyOn(ProjectRepository, "findById").mockResolvedValue(null);
+    const headers = authHeader(ownerActor);
+    const [listRes, completeRes, archiveRes, restoreRes] = await Promise.all([
+      invokeApp<ApiEnvelope>(app, { method: "GET", path: "/api/v1/office/projects/archive", headers }),
       invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/complete", headers }),
       invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/archive", headers }),
-      invokeApp<ApiEnvelope>(app, { method: "POST", path: "/api/v1/office/projects/proj-1/restore", headers, body: { status: "BERJALAN" } }),
+      invokeApp<ApiEnvelope>(app, {
+        method: "POST",
+        path: "/api/v1/office/projects/proj-1/restore",
+        headers,
+        body: { status: "BERJALAN" },
+      }),
     ]);
-    expect([cRes.status, aRes.status, rRes.status]).toEqual([403, 403, 403]);
+    expect([listRes.status, completeRes.status, archiveRes.status, restoreRes.status]).toEqual([404, 404, 404, 404]);
   });
 
-  it("[BR-12 / BR-39] PATCH menolak mutasi project arsip (422) & form create menolak status SELESAI", async () => {
-    mockProjectAccessMeta({ archivedAt: new Date("2026-11-19T00:00:00.000Z") });
-    await expect(
-      ProjectService.updateProject(ownerActor, "proj-1", { name: "Ubah Arsip" }),
-    ).rejects.toMatchObject({ code: "PROJECT_ALREADY_COMPLETED", statusCode: 422 });
+  it("GET /office/projects menampilkan 3 status & statusCounts { all, PERSIAPAN, BERJALAN, SELESAI }", async () => {
+    const listSpy = vi.spyOn(ProjectRepository, "findManyAndCount").mockResolvedValue([
+      [makeProject({ id: "p-1", status: ProjectStatus.BERJALAN }), makeProject({ id: "p-2", status: ProjectStatus.SELESAI })],
+      2,
+    ]);
+    vi.spyOn(ProjectRepository, "countByStatus").mockResolvedValue({
+      all: 4,
+      PERSIAPAN: 1,
+      BERJALAN: 2,
+      SELESAI: 1,
+    });
 
-    const invalidCreate = await invokeApp<ApiEnvelope>(app, {
+    const res = await invokeApp<ApiEnvelope<Array<{ id: string; status: string }>>>(app, {
+      method: "GET",
+      path: "/api/v1/office/projects?status=SELESAI",
+      headers: authHeader(adminActor),
+    });
+
+    expect(res.status).toBe(200);
+    expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ status: ProjectStatus.SELESAI }));
+    expect(res.body.statusCounts).toEqual({ all: 4, PERSIAPAN: 1, BERJALAN: 2, SELESAI: 1 });
+  });
+
+  it("PATCH /:id — OWNER dapat menandai SELESAI (isi completedAt); ADMIN ditolak 403 FORBIDDEN", async () => {
+    const now = new Date("2026-12-17T08:00:00.000Z");
+    const updateSpy = vi.spyOn(ProjectRepository, "update").mockResolvedValue(
+      makeProject({ status: ProjectStatus.SELESAI, completedAt: now }),
+    );
+
+    const updated = await ProjectService.updateProject(ownerActor, "proj-1", { status: ProjectStatus.SELESAI }, now);
+    expect(updated.status).toBe(ProjectStatus.SELESAI);
+    expect(updateSpy).toHaveBeenCalledWith("proj-1", expect.objectContaining({ status: ProjectStatus.SELESAI, completedAt: now }));
+
+    const adminRes = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/office/projects/proj-1",
+      headers: authHeader(adminActor),
+      body: { status: "SELESAI" },
+    });
+    expect(adminRes.status).toBe(403);
+    expect(adminRes.body.error?.code).toBe("FORBIDDEN");
+    expect(adminRes.body.error?.message).toBe("Hanya Owner yang dapat menandai project selesai.");
+  });
+
+  it("PATCH /:id — proyek SELESAI: OWNER reopen (termasuk routineHolidays urutan beda); edit field lain ditolak 422", async () => {
+    mockProjectAccessMeta({
+      status: ProjectStatus.SELESAI, name: "Villa Ubud", location: "Ubud", clientName: "PT Graha", routineHolidays: [0, 6],
+    });
+    const updateSpy = vi.spyOn(ProjectRepository, "update").mockResolvedValue(
+      makeProject({ status: ProjectStatus.BERJALAN, completedAt: null }),
+    );
+
+    const reopenRes = await invokeApp<ApiEnvelope<{ status: string }>>(app, {
+      method: "PATCH", path: "/api/v1/office/projects/proj-1", headers: authHeader(ownerActor),
+      body: { status: "BERJALAN", routineHolidays: [6, 0] },
+    });
+    expect(reopenRes.status).toBe(200);
+    expect(updateSpy).toHaveBeenCalledWith("proj-1", { status: ProjectStatus.BERJALAN, completedAt: null });
+
+    const editFieldRes = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH", path: "/api/v1/office/projects/proj-1", headers: authHeader(ownerActor),
+      body: { status: "BERJALAN", name: "Nama Baru" },
+    });
+    expect(editFieldRes.status).toBe(422);
+    expect(editFieldRes.body.error?.code).toBe("PROJECT_ALREADY_COMPLETED");
+
+    const editHolidayRes = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH", path: "/api/v1/office/projects/proj-1", headers: authHeader(ownerActor),
+      body: { status: "BERJALAN", routineHolidays: [0, 5] },
+    });
+    expect(editHolidayRes.status).toBe(422);
+    expect(editHolidayRes.body.error?.code).toBe("PROJECT_ALREADY_COMPLETED");
+  });
+
+  it("PATCH /:id — proyek SELESAI: ADMIN reopen ditolak 403; ADMIN edit field ditolak 422", async () => {
+    mockProjectAccessMeta({ status: ProjectStatus.SELESAI });
+    const headers = authHeader(adminActor);
+
+    const reopenRes = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/office/projects/proj-1",
+      headers,
+      body: { status: "PERSIAPAN" },
+    });
+    expect(reopenRes.status).toBe(403);
+    expect(reopenRes.body.error?.message).toBe("Hanya Owner yang dapat membuka kembali project yang sudah selesai.");
+
+    const editRes = await invokeApp<ApiEnvelope>(app, {
+      method: "PATCH",
+      path: "/api/v1/office/projects/proj-1",
+      headers,
+      body: { name: "Ubah Admin" },
+    });
+    expect(editRes.status).toBe(422);
+    expect(editRes.body.error?.code).toBe("PROJECT_ALREADY_COMPLETED");
+  });
+
+  it("POST /office/projects tetap menolak status SELESAI saat pembuatan awal (422)", async () => {
+    const res = await invokeApp<ApiEnvelope>(app, {
       method: "POST",
       path: "/api/v1/office/projects",
-      headers: { Cookie: `${AUTH_COOKIES.access}=${makeToken(ownerActor)}` },
+      headers: authHeader(ownerActor),
       body: {
         code: "VLA99",
         name: "Villa Selesai Langsung",
@@ -178,7 +190,7 @@ describe("TASK-17 Archive Project — Complete, Manual Archive, Restore & RBAC (
         status: "SELESAI",
       },
     });
-    expect(invalidCreate.status).toBe(422);
-    expect(invalidCreate.body.error?.code).toBe("VALIDATION_ERROR");
+    expect(res.status).toBe(422);
+    expect(res.body.error?.code).toBe("VALIDATION_ERROR");
   });
 });

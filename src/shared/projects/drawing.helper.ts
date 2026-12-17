@@ -22,7 +22,6 @@ export const drawingWithProjectSelect = Prisma.validator<Prisma.DrawingSelect>()
   project: {
     select: {
       status: true,
-      archivedAt: true,
       deletedAt: true,
     },
   },
@@ -40,15 +39,14 @@ export function assertOwnerDrawingAction(actor: AuthenticatedUser, message: stri
   }
 }
 
-/** Menolak mutasi Drawing bila project sudah selesai atau diarsipkan (BR-12, BR-39). */
+/** Menolak mutasi Drawing bila project sudah berstatus selesai (BR-12, CR-06.9). */
 export function assertDrawingProjectMutable(project: {
   status: ProjectStatus;
-  archivedAt?: Date | null;
 }): void {
-  if (project.status === ProjectStatus.SELESAI || project.archivedAt != null) {
+  if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError(
       "PROJECT_ALREADY_COMPLETED",
-      "Project sudah selesai atau diarsipkan sehingga Drawing bersifat baca saja.",
+      "Project sudah berstatus selesai dan bersifat baca saja.",
     );
   }
 }

@@ -14,7 +14,7 @@ export type UpdateFreelancerDTO = z.infer<typeof AgentPaymentValidation.BODY.upd
 export type CreateContractPayeeDTO = { name: string; phone: string | null; contractAmount: bigint };
 export type UpdateContractPayeeDTO = { name?: string; phone?: string | null; contractAmount?: bigint };
 export type CreateAgentPaymentDTO = z.infer<typeof AgentPaymentValidation.BODY.createPayment>;
-export type VoidAgentPaymentDTO = z.infer<typeof AgentPaymentValidation.BODY.voidPayment>;
+export type CancelAgentPaymentDTO = z.infer<typeof AgentPaymentValidation.BODY.cancelPayment>;
 export type UpsertAgentNoteDTO = z.infer<typeof AgentPaymentValidation.BODY.upsertNote>;
 
 export interface AgentContractSummaryFields {
@@ -55,9 +55,9 @@ export interface AgentPaymentItem {
   paidAt: string;
   note: string | null;
   status: AgentPaymentEntryStatus;
-  voidReason: string | null;
-  voidedAt: string | null;
-  voidedById: string | null;
+  cancelReason: string | null;
+  cancelledAt: string | null;
+  cancelledById: string | null;
   proofStoredFileId: string;
   proofFileName: string | null;
   proofMimeType: string | null;

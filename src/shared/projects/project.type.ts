@@ -3,12 +3,15 @@ import type { z } from "zod";
 import type { ProjectValidation } from "./project.validation.js";
 
 export type GetProjectsQuery = z.infer<typeof ProjectValidation.QUERY.getProjects>;
-export type GetArchiveQuery = z.infer<typeof ProjectValidation.QUERY.getArchive>;
 export type CreateProjectDTO = z.infer<typeof ProjectValidation.BODY.create>;
 export type UpdateProjectDTO = z.infer<typeof ProjectValidation.BODY.update>;
-export type RestoreProjectDTO = z.infer<typeof ProjectValidation.BODY.restore>;
 
-export type ArchiveType = "COMPLETED" | "MANUAL";
+export interface ProjectStatusCounts {
+  all: number;
+  PERSIAPAN: number;
+  BERJALAN: number;
+  SELESAI: number;
+}
 
 export interface ProjectListItem {
   id: string;
@@ -22,7 +25,6 @@ export interface ProjectListItem {
   timezone: string;
   routineHolidays: number[];
   completedAt?: Date | null;
-  archivedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   _count?: {
@@ -43,10 +45,8 @@ export interface ProjectDetail extends ProjectListItem {
   areas: ProjectAreaSummary[];
 }
 
-export type ProjectAccessMeta = Pick<ProjectListItem, "id" | "status" | "archivedAt" | "timezone" | "startDate" | "endDate" | "code">;
-
-export interface ArchivedProjectItem extends ProjectListItem {
-  archiveType: ArchiveType;
-  archiveYear: number;
-  archivedActionAt: Date;
-}
+export type ProjectAccessMeta = Pick<
+  ProjectListItem,
+  "id" | "status" | "timezone" | "startDate" | "endDate" | "code"
+> &
+  Partial<Pick<ProjectListItem, "name" | "location" | "clientName" | "routineHolidays">>;

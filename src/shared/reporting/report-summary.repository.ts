@@ -21,7 +21,7 @@ export function assignmentSummarySql(supervisorId: string, now: Date) {
           least(p.end_date, aa.end_date, ${today}::date)::timestamp, interval '1 day') d
         WHERE aa.supervisor_id = ${supervisorId} AND aa.start_date <= ${today}::date
           AND (aa.end_date IS NULL OR aa.end_date >= ${today}::date)
-          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status <> 'SELESAI'
+          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'SELESAI'
           AND NOT (extract(dow FROM d)::integer = ANY(p.routine_holidays))
       )
       SELECT count(*) FILTER (WHERE r.supervisor_id = ${supervisorId} AND NOT r.is_late)::integer AS "onTime",

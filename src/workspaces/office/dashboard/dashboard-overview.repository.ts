@@ -39,11 +39,11 @@ export class DashboardOverviewRepository {
         ${ownerFragments}
       FROM (
         SELECT
-          COUNT(*) FILTER (WHERE archived_at IS NULL AND status = 'BERJALAN')::int AS running_projects,
-          COUNT(*) FILTER (WHERE archived_at IS NULL AND status = 'PERSIAPAN')::int AS preparing_projects,
+          COUNT(*) FILTER (WHERE status = 'BERJALAN')::int AS running_projects,
+          COUNT(*) FILTER (WHERE status = 'PERSIAPAN')::int AS preparing_projects,
           COUNT(*) FILTER (WHERE status = 'SELESAI')::int AS completed_projects,
-          COUNT(*) FILTER (WHERE archived_at IS NOT NULL AND status <> 'SELESAI')::int AS archived_manual_projects,
-          (SELECT COUNT(*)::int FROM areas a JOIN projects p ON p.id = a.project_id WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status = 'BERJALAN' AND NOT EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = a.id AND sma.start_date <= ${todayJakarta} AND (sma.end_date IS NULL OR sma.end_date >= ${todayJakarta}))) AS areas_without_site_manager
+          0::int AS archived_manual_projects,
+          (SELECT COUNT(*)::int FROM areas a JOIN projects p ON p.id = a.project_id WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'BERJALAN' AND NOT EXISTS (SELECT 1 FROM site_manager_assignments sma WHERE sma.area_id = a.id AND sma.start_date <= ${todayJakarta} AND (sma.end_date IS NULL OR sma.end_date >= ${todayJakarta}))) AS areas_without_site_manager
         FROM projects
         WHERE deleted_at IS NULL
       ) proj
@@ -79,7 +79,7 @@ export class DashboardOverviewRepository {
           )::int AS inactive_supervisor_areas
         FROM areas a
         JOIN projects p ON p.id = a.project_id
-        WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status = 'BERJALAN'
+        WHERE a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'BERJALAN'
       ) ar
       CROSS JOIN (
         SELECT

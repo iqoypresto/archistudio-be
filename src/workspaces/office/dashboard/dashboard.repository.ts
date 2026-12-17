@@ -4,12 +4,11 @@ import { prisma } from "../../../core/config/prisma.client.js";
 import { DashboardOverviewRepository } from "./dashboard-overview.repository.js";
 
 export class DashboardRepository {
-  /** Menghitung jumlah proyek aktif berstatus BERJALAN (non-arsip & non-selesai). */
+  /** Menghitung jumlah proyek aktif berstatus BERJALAN (non-selesai). */
   static async countActiveProjects(projectId?: string) {
     return prisma.project.count({
       where: {
         deletedAt: null,
-        archivedAt: null,
         status: ProjectStatus.BERJALAN,
         ...(projectId ? { id: projectId } : {}),
       },
@@ -37,7 +36,6 @@ export class DashboardRepository {
       JOIN projects p ON p.id = a.project_id
       WHERE a.deleted_at IS NULL
         AND p.deleted_at IS NULL
-        AND p.archived_at IS NULL
         AND p.status = 'BERJALAN'
         AND
         ${assignmentPredicate}
@@ -49,7 +47,6 @@ export class DashboardRepository {
         deletedAt: null,
         project: {
           deletedAt: null,
-          archivedAt: null,
           status: ProjectStatus.BERJALAN,
           ...(projectId ? { id: projectId } : {}),
         },

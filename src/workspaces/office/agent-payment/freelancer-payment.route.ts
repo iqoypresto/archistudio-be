@@ -17,7 +17,7 @@ freelancerPaymentRouter.patch("/:agentId", handlers.updateAgent);
 
 freelancerPaymentRouter.get("/:agentId/payments", handlers.listPayments);
 freelancerPaymentRouter.post("/:agentId/payments", handlers.createPayment);
-freelancerPaymentRouter.post("/:agentId/payments/:paymentId/void", handlers.voidPayment);
+freelancerPaymentRouter.post("/:agentId/payments/:paymentId/cancel", handlers.cancelPayment);
 
 freelancerPaymentRouter.get("/:agentId/notes", handlers.listOwnerNotes);
 freelancerPaymentRouter.post("/:agentId/notes", handlers.createOwnerNote);

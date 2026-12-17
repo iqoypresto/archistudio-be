@@ -1,17 +1,84 @@
-import { Role } from "@prisma/client";
+import { Prisma, ProjectStatus, Role } from "@prisma/client";
 import { ProjectReadService } from "../../../shared/projects/project-read.service.js";
 import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
-
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
-import { assertOwnerProjectAction, assertProjectNotArchived, isProjectInArchive, mapToArchivedProjectItem } from "../../../shared/projects/project.helper.js";
+import {
+  assertOwnerProjectAction,
+  isProjectCompleted,
+  PROJECT_COMPLETED_EDIT_STATUS_FIRST_MESSAGE,
+  PROJECT_COMPLETED_READONLY_MESSAGE,
+} from "../../../shared/projects/project.helper.js";
 import { ProjectRepository } from "../../../shared/projects/project.repository.js";
-import type { ArchivedProjectItem, CreateProjectDTO, GetArchiveQuery, ProjectDetail, ProjectListItem, RestoreProjectDTO, UpdateProjectDTO } from "../../../shared/projects/project.type.js";
+import type {
+  CreateProjectDTO,
+  ProjectAccessMeta,
+  ProjectDetail,
+  ProjectListItem,
+  UpdateProjectDTO,
+} from "../../../shared/projects/project.type.js";
 
 function assertManagerRole(actor: AuthenticatedUser, message: string): void {
   if (actor.role !== "OWNER" && actor.role !== "ADMIN") {
     throw new ResponseError("FORBIDDEN", message);
   }
+}
+
+function sameHolidays(a: number[], b?: number[]): boolean {
+  if (!b) return false;
+  const setA = new Set(a);
+  const setB = new Set(b);
+  return setA.size === setB.size && [...setA].every((day) => setB.has(day));
+}
+
+function hasOtherFieldChanges(dto: UpdateProjectDTO, existing: ProjectAccessMeta): boolean {
+  const curStart = existing.startDate.toISOString().slice(0, 10);
+  const curEnd = existing.endDate ? existing.endDate.toISOString().slice(0, 10) : null;
+  if (dto.code !== undefined && dto.code !== existing.code) return true;
+  if (dto.name !== undefined && dto.name !== existing.name) return true;
+  if (dto.location !== undefined && dto.location !== existing.location) return true;
+  if (dto.clientName !== undefined && dto.clientName !== existing.clientName) return true;
+  if (dto.startDate !== undefined && dto.startDate !== curStart) return true;
+  if (dto.endDate !== undefined && dto.endDate !== curEnd) return true;
+  if (dto.timezone !== undefined && dto.timezone !== existing.timezone) return true;
+  if (dto.routineHolidays !== undefined && !sameHolidays(dto.routineHolidays, existing.routineHolidays)) return true;
+  return false;
+}
+
+function resolveCompletedProjectUpdate(
+  actor: AuthenticatedUser,
+  existing: ProjectAccessMeta,
+  dto: UpdateProjectDTO,
+): Prisma.ProjectUpdateInput {
+  const isReopening = dto.status !== undefined && dto.status !== ProjectStatus.SELESAI;
+  if (actor.role !== Role.OWNER) {
+    if (isReopening) {
+      throw new ResponseError(
+        "FORBIDDEN",
+        "Hanya Owner yang dapat membuka kembali project yang sudah selesai.",
+      );
+    }
+    throw new ResponseError("PROJECT_ALREADY_COMPLETED", PROJECT_COMPLETED_READONLY_MESSAGE);
+  }
+  if (!isReopening || hasOtherFieldChanges(dto, existing)) {
+    throw new ResponseError("PROJECT_ALREADY_COMPLETED", PROJECT_COMPLETED_EDIT_STATUS_FIRST_MESSAGE);
+  }
+  return { status: dto.status, completedAt: null };
+}
+
+function buildActiveUpdateData(dto: UpdateProjectDTO, now: Date): Prisma.ProjectUpdateInput {
+  return {
+    ...(dto.code && { code: dto.code }),
+    ...(dto.name && { name: dto.name }),
+    ...(dto.location && { location: dto.location }),
+    ...(dto.clientName && { clientName: dto.clientName }),
+    ...(dto.startDate && { startDate: parseDateOnlyUtc(dto.startDate) }),
+    ...(dto.endDate !== undefined && { endDate: dto.endDate ? parseDateOnlyUtc(dto.endDate) : null }),
+    ...(dto.status && { status: dto.status }),
+    ...(dto.status === ProjectStatus.SELESAI && { completedAt: now }),
+    ...(dto.timezone && { timezone: dto.timezone }),
+    ...(dto.routineHolidays && { routineHolidays: dto.routineHolidays }),
+  };
 }
 
 export class ProjectService extends ProjectReadService {
@@ -24,21 +91,6 @@ export class ProjectService extends ProjectReadService {
       return { ...project, _count: sanitizedCount };
     }
     return project;
-  }
-
-  /** Mengambil daftar Archive Project (SELESAI & arsip manual) untuk OWNER/ADMIN (US-22, BR-39). */
-  static async getArchivedProjects(
-    actor: AuthenticatedUser,
-    query: GetArchiveQuery,
-  ): Promise<ArchivedProjectItem[]> {
-    assertManagerRole(actor, "Hanya Owner atau Admin yang dapat melihat Archive Project.");
-    const projects = await ProjectRepository.findArchived(query.search);
-    const mapped = projects
-      .map(mapToArchivedProjectItem)
-      .sort((a, b) => b.archivedActionAt.getTime() - a.archivedActionAt.getTime());
-
-    return mapped.filter(item => (!query.year || item.archiveYear === query.year) &&
-      (!query.archiveType || query.archiveType === "ALL" || item.archiveType === query.archiveType));
   }
 
   /** Membuat master project baru (US-04, AC-04.1, BR-07, BR-11, BR-13, BR-41). */
@@ -64,17 +116,23 @@ export class ProjectService extends ProjectReadService {
     });
   }
 
-  /** Memperbarui data project aktif (US-04, BR-07, BR-11, BR-12, BR-39, BR-41). */
+  /** Memperbarui data project serta transisi status SELESAI / reopen khusus OWNER (US-04, BR-12, CR-06.9). */
   static async updateProject(
     actor: AuthenticatedUser,
     id: string,
     dto: UpdateProjectDTO,
+    now = new Date(),
   ): Promise<ProjectListItem> {
     assertManagerRole(actor, "Hanya Owner atau Admin yang dapat mengubah project.");
     const existing = await ProjectRepository.findAccessMeta(id);
     if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    assertProjectNotArchived(existing);
 
+    if (isProjectCompleted(existing)) {
+      return ProjectRepository.update(id, resolveCompletedProjectUpdate(actor, existing, dto));
+    }
+    if (dto.status === ProjectStatus.SELESAI) {
+      assertOwnerProjectAction(actor, "Hanya Owner yang dapat menandai project selesai.");
+    }
     if (dto.code && dto.code !== existing.code && (await ProjectRepository.findByCode(dto.code, id))) {
       throw new ResponseError("CONFLICT", "Kode project sudah digunakan.");
     }
@@ -84,57 +142,6 @@ export class ProjectService extends ProjectReadService {
     const effectiveEnd = dto.endDate !== undefined ? dto.endDate : currentEnd;
     if (effectiveEnd && effectiveEnd < effectiveStart) throw new ResponseError("INVALID_PROJECT_DATES");
 
-    return ProjectRepository.update(id, {
-      ...(dto.code && { code: dto.code }),
-      ...(dto.name && { name: dto.name }),
-      ...(dto.location && { location: dto.location }),
-      ...(dto.clientName && { clientName: dto.clientName }),
-      ...(dto.startDate && { startDate: parseDateOnlyUtc(dto.startDate) }),
-      ...(dto.endDate !== undefined && { endDate: dto.endDate ? parseDateOnlyUtc(dto.endDate) : null }),
-      ...(dto.status && { status: dto.status }),
-      ...(dto.timezone && { timezone: dto.timezone }),
-      ...(dto.routineHolidays && { routineHolidays: dto.routineHolidays }),
-    });
-  }
-
-  /** Menandai project SELESAI & otomatis masuk Archive menurut tahun tindakan (US-22, BR-12, BR-39). */
-  static async completeProject(
-    actor: AuthenticatedUser,
-    id: string,
-    now = new Date(),
-  ): Promise<ProjectListItem> {
-    assertOwnerProjectAction(actor, "Hanya Owner yang dapat menandai project selesai.");
-    const existing = await ProjectRepository.findAccessMeta(id);
-    if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    assertProjectNotArchived(existing);
-    return ProjectRepository.markCompleted(id, now);
-  }
-
-  /** Mengarsipkan project secara manual oleh Owner (US-22, BR-39). */
-  static async archiveProject(
-    actor: AuthenticatedUser,
-    id: string,
-    now = new Date(),
-  ): Promise<ProjectListItem> {
-    assertOwnerProjectAction(actor, "Hanya Owner yang dapat mengarsipkan project.");
-    const existing = await ProjectRepository.findAccessMeta(id);
-    if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    assertProjectNotArchived(existing);
-    return ProjectRepository.markArchived(id, now);
-  }
-
-  /** Memulihkan project dari Archive ke status PERSIAPAN atau BERJALAN oleh Owner (US-22, BR-39). */
-  static async restoreProject(
-    actor: AuthenticatedUser,
-    id: string,
-    dto: RestoreProjectDTO,
-  ): Promise<ProjectListItem> {
-    assertOwnerProjectAction(actor, "Hanya Owner yang dapat memulihkan project dari Archive.");
-    const existing = await ProjectRepository.findAccessMeta(id);
-    if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Project tidak ditemukan.");
-    if (!isProjectInArchive(existing)) {
-      throw new ResponseError("CONFLICT", "Project tidak sedang berada di Archive.");
-    }
-    return ProjectRepository.restoreProject(id, dto.status);
+    return ProjectRepository.update(id, buildActiveUpdateData(dto, now));
   }
 }

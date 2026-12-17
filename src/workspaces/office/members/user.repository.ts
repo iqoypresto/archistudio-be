@@ -58,7 +58,6 @@ export class UserRepository extends UserSessionRepository {
             WHERE aa.supervisor_id IN (${Prisma.join(userIds.map((id) => Prisma.sql`${id}`))})
               AND a.deleted_at IS NULL
               AND p.deleted_at IS NULL
-              AND p.archived_at IS NULL
               AND p.status <> 'SELESAI'
               AND aa.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE ${BUSINESS_TIMEZONE})::date
               AND (aa.end_date IS NULL OR aa.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE ${BUSINESS_TIMEZONE})::date)

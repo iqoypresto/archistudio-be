@@ -158,7 +158,11 @@ describe("TASK-16 Pembayaran Freelance/Agent Global (US-17, AC-17.1, BR-36)", ()
   });
 
   it("[AC-17.1 / BR-36] Menolak bukti non-JPG/PNG (400), > 2 MB (413), dan referensi file invalid (400)", async () => {
-    vi.spyOn(UploadRepository, "payeeExists").mockResolvedValue(true);
+    vi.spyOn(UploadRepository, "findPayeeForUpload").mockResolvedValue({
+      id: PERSON_ID,
+      type: PayeeType.FREELANCE,
+      name: "Budi Freelance",
+    });
 
     await expect(
       UploadService.createSession(

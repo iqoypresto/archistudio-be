@@ -45,7 +45,7 @@ static async getProjects(actor: AuthenticatedUser, query: GetProjectsQuery) {
         supervisorUserId,
         siteManagerUserId,
       }),
-      isOffice ? ProjectRepository.countActiveByStatus() : Promise.resolve(undefined),
+      isOffice ? ProjectRepository.countByStatus() : Promise.resolve(undefined),
     ]);
     return {
       projects,

@@ -12,7 +12,7 @@ async function main() {
   if (!user) throw new Error("Supervisor tidak ditemukan.");
   const assignments = await prisma.areaAssignment.findMany({ where: {
     supervisorId: user.id, ...activeAssignmentDates(), area: { deletedAt: null,
-      project: { deletedAt: null, archivedAt: null, status: { not: "SELESAI" } } },
+      project: { deletedAt: null, status: { not: "SELESAI" } } },
   }, select: { areaId: true, area: { select: { projectId: true } } } });
   const expected = [...new Set(assignments.map(row => row.area.projectId))].sort();
   const [projects, count] = await ProjectReadRepository.findManyAndCount({ supervisorUserId: user.id, skip: 0, take: 100 });

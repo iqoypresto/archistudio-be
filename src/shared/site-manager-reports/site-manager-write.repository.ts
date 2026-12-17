@@ -30,8 +30,7 @@ export async function assertManagerWrite(tx: Prisma.TransactionClient, input: Ma
     area: { deletedAt: null, project: { deletedAt: null, startDate: { lte: target },
       AND: [{ OR: [{ endDate: null }, { endDate: { gte: target } }] },
         { OR: [{ completedAt: null }, { completedAt: { gte: new Date(target.toISOString().slice(0, 10) + "T00:00:00+07:00") } }] },
-        { OR: [{ archivedAt: null }, { archivedAt: { gte: new Date(target.toISOString().slice(0, 10) + "T00:00:00+07:00") } }] },
-        ...(input.type === "URGENT" ? [{ archivedAt: null, status: { not: "SELESAI" as const } }] : [])] } },
+        ...(input.type === "URGENT" ? [{ status: { not: "SELESAI" as const } }] : [])] } },
   }, select: { area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true } } } } } });
   if (!assignment) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
   return assignment.area;

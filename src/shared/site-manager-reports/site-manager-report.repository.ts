@@ -27,6 +27,10 @@ function managerAssignmentScope(userId: string) {
   )`;
 }
 
+function effectiveReportDateSql() {
+  return Prisma.sql`CASE WHEN sr.type = 'WEEKLY' THEN COALESCE(sr.routine_week_start, (sr.submitted_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date) ELSE COALESCE(sr.event_date, (sr.submitted_at AT TIME ZONE ${BUSINESS_TIMEZONE})::date) END`;
+}
+
 export class SiteManagerReportRepository {
   static findProjects(userId: string) {
     return prisma.$queryRaw<{ id: string; code: string; name: string }[]>(Prisma.sql`
@@ -37,7 +41,7 @@ export class SiteManagerReportRepository {
     return prisma.siteManagerAssignment.findMany({
       where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null } } },
       select: {
-        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true, archivedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, routineWeekEnd: true, submittedAt: true } } } },
+        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, routineWeekEnd: true, submittedAt: true } } } },
       },
       orderBy: { area: { code: "asc" } },
     });
@@ -54,12 +58,19 @@ export class SiteManagerReportRepository {
       : null);
   }
 
-  static async findMany(userId: string | undefined, skip: number, take: number, filters: { projectId?: string; areaId?: string; type?: string } = {}) {
+  static async findMany(
+    userId: string | undefined,
+    skip: number,
+    take: number,
+    filters: { projectId?: string; areaId?: string; type?: string; dateFrom?: string; dateTo?: string } = {},
+  ) {
     const conditions = [Prisma.sql`EXISTS (SELECT 1 FROM areas a JOIN projects p ON p.id=a.project_id WHERE a.id=sr.area_id AND a.deleted_at IS NULL AND p.deleted_at IS NULL)`];
     if (userId) conditions.push(managerAssignmentScope(userId));
     if (filters.areaId) conditions.push(Prisma.sql`sr.area_id=${filters.areaId}`);
     if (filters.projectId) conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM areas a WHERE a.id=sr.area_id AND a.project_id=${filters.projectId})`);
     if (filters.type) conditions.push(Prisma.sql`sr.type::text=${filters.type}`);
+    if (filters.dateFrom) conditions.push(Prisma.sql`(${effectiveReportDateSql()}) >= ${filters.dateFrom}::date`);
+    if (filters.dateTo) conditions.push(Prisma.sql`(${effectiveReportDateSql()}) <= ${filters.dateTo}::date`);
     const scope = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
     const [ids, countRows] = await Promise.all([
       prisma.$queryRaw<{ id: string }[]>(Prisma.sql`

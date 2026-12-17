@@ -8,13 +8,13 @@ import type { AgentContractSummaryFields, AgentPaymentMutationResult } from "./a
 export class AgentPaymentTxRepository {
   static async findPaymentsPaginated(params: {
     contractId: string;
-    includeVoided: boolean;
+    includeCancelled: boolean;
     skip: number;
     take: number;
   }): Promise<readonly [RawAgentPaymentRecord[], number]> {
     const where: Prisma.AgentPaymentWhereInput = {
       contractId: params.contractId,
-      ...(params.includeVoided ? {} : { status: AgentPaymentEntryStatus.ACTIVE }),
+      ...(params.includeCancelled ? {} : { status: AgentPaymentEntryStatus.ACTIVE }),
     };
     const [rows, totalItems] = await Promise.all([
       prisma.agentPayment.findMany({
@@ -131,8 +131,8 @@ export class AgentPaymentTxRepository {
     }
   }
 
-  /** Membatalkan (void) cicilan kontrak secara atomik tanpa hard-delete & menghitung ulang sisa. */
-  static async voidPaymentAtomic(input: {
+  /** Membatalkan cicilan kontrak secara atomik tanpa hard-delete & menghitung ulang sisa (CR-06.1). */
+  static async cancelPaymentAtomic(input: {
     agentId: string;
     paymentId: string;
     actorId: string;
@@ -140,7 +140,7 @@ export class AgentPaymentTxRepository {
     now?: Date;
     payeeType?: PayeeType;
   }): Promise<AgentPaymentMutationResult> {
-    const voidedAt = input.now ?? new Date();
+    const cancelledAt = input.now ?? new Date();
     return prisma.$transaction(async (tx) => {
       const contract = await lockAgentContract(tx, input.agentId, input.payeeType ?? PayeeType.AGENT);
       const existing = await tx.agentPayment.findFirst({
@@ -148,16 +148,16 @@ export class AgentPaymentTxRepository {
         select: { id: true, status: true },
       });
       if (!existing) throw new ResponseError("RESOURCE_NOT_FOUND", "Transaksi pembayaran tidak ditemukan.");
-      if (existing.status === AgentPaymentEntryStatus.VOIDED) {
-        throw new ResponseError("AGENT_PAYMENT_ALREADY_VOIDED");
+      if (existing.status === AgentPaymentEntryStatus.CANCELLED) {
+        throw new ResponseError("AGENT_PAYMENT_ALREADY_CANCELLED");
       }
 
       const updated = await tx.agentPayment.update({
         where: { id: existing.id },
         data: {
-          status: AgentPaymentEntryStatus.VOIDED,
+          status: AgentPaymentEntryStatus.CANCELLED,
           voidReason: input.reason,
-          voidedAt,
+          voidedAt: cancelledAt,
           voidedById: input.actorId,
         },
         select: agentPaymentSelect,

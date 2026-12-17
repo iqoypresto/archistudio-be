@@ -159,12 +159,12 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
     }));
   });
 
-  it("[BR-39] Owner berhasil mengarsipkan project secara manual ke Archive", async () => {
+  it("[CR-06.9] Owner berhasil menandai project SELESAI melalui updateProject dan mengisi completedAt", async () => {
     const ownerActor = { ...adminActor, id: "user-owner-1", role: Role.OWNER, username: "owner1" };
     mockProjectAccessMeta({ timezone: "Asia/Makassar" });
 
-    const archivedAt = new Date("2026-11-19T12:00:00.000Z");
-    const archiveSpy = vi.spyOn(ProjectRepository, "markArchived").mockResolvedValue({
+    const completedAt = new Date("2026-11-19T12:00:00.000Z");
+    const updateSpy = vi.spyOn(ProjectRepository, "update").mockResolvedValue({
       id: "proj-1",
       code: "VLA01",
       name: "Villa Ubud Bali",
@@ -172,19 +172,27 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
       clientName: "PT Graha Indah",
       startDate: new Date("2026-11-01T00:00:00.000Z"),
       endDate: null,
-      status: ProjectStatus.BERJALAN,
+      status: ProjectStatus.SELESAI,
       timezone: "Asia/Makassar",
       routineHolidays: [0],
-      completedAt: null,
-      archivedAt,
+      completedAt,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
-    const result = await ProjectService.archiveProject(ownerActor, "proj-1", archivedAt);
+    const result = await ProjectService.updateProject(
+      ownerActor,
+      "proj-1",
+      { status: ProjectStatus.SELESAI },
+      completedAt,
+    );
     expect(result.id).toBe("proj-1");
-    expect(result.archivedAt).toEqual(archivedAt);
-    expect(archiveSpy).toHaveBeenCalledWith("proj-1", archivedAt);
+    expect(result.status).toBe(ProjectStatus.SELESAI);
+    expect(result.completedAt).toEqual(completedAt);
+    expect(updateSpy).toHaveBeenCalledWith(
+      "proj-1",
+      expect.objectContaining({ status: ProjectStatus.SELESAI, completedAt }),
+    );
   });
 
   it("[API Integration] Endpoint GET /api/v1/office/projects mengembalikan daftar berpaginasi", async () => {
@@ -218,13 +226,16 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
       1,
     ]);
 
-    vi.spyOn(ProjectRepository, "countActiveByStatus").mockResolvedValue({
+    vi.spyOn(ProjectRepository, "countByStatus").mockResolvedValue({
       all: 3,
       BERJALAN: 2,
       PERSIAPAN: 1,
+      SELESAI: 0,
     });
 
-    const res = await invokeApp<ApiEnvelope<unknown[]> & { statusCounts?: { all: number; BERJALAN: number; PERSIAPAN: number } }>(app, {
+    const res = await invokeApp<
+      ApiEnvelope<unknown[]> & { statusCounts?: { all: number; BERJALAN: number; PERSIAPAN: number; SELESAI: number } }
+    >(app, {
       method: "GET",
       path: "/api/v1/office/projects?page=1&pageSize=10",
       headers: {
@@ -235,6 +246,6 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(Array.isArray(res.body.data)).toBe(true);
-    expect(res.body.statusCounts).toEqual({ all: 3, BERJALAN: 2, PERSIAPAN: 1 });
+    expect(res.body.statusCounts).toEqual({ all: 3, BERJALAN: 2, PERSIAPAN: 1, SELESAI: 0 });
   });
 });

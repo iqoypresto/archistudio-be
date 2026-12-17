@@ -32,7 +32,6 @@ export const commsWithProjectSelect = Prisma.validator<Prisma.CommsEntrySelect>(
   project: {
     select: {
       status: true,
-      archivedAt: true,
       deletedAt: true,
     },
   },
@@ -57,15 +56,14 @@ export function assertCommsMutationAccess(actor: AuthenticatedUser): void {
   }
 }
 
-/** Menolak mutasi Comms bila project sudah selesai atau diarsipkan (BR-12, BR-39). */
+/** Menolak mutasi Comms bila project sudah berstatus selesai (BR-12, CR-06.9). */
 export function assertCommsProjectMutable(project: {
   status: ProjectStatus;
-  archivedAt?: Date | null;
 }): void {
-  if (project.status === ProjectStatus.SELESAI || project.archivedAt != null) {
+  if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError(
       "PROJECT_ALREADY_COMPLETED",
-      "Project sudah selesai atau diarsipkan sehingga Comms bersifat baca saja.",
+      "Project sudah berstatus selesai dan bersifat baca saja.",
     );
   }
 }

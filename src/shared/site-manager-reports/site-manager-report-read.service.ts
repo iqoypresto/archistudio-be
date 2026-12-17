@@ -41,7 +41,7 @@ export class SiteManagerReportReadService {
     user: AuthenticatedUser,
     page: number,
     pageSize: number,
-    filters: { projectId?: string; areaId?: string; type?: string } = {},
+    filters: { projectId?: string; areaId?: string; type?: string; dateFrom?: string; dateTo?: string } = {},
   ) {
     const scope = readScope(user);
     const [items, totalItems] = await SiteManagerReportRepository.findMany(

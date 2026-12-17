@@ -25,7 +25,7 @@ export class ReportAreaStatusRepository {
       ) dates ON true
       WHERE aa.supervisor_id = ${userId} AND aa.start_date <= ${today}::date
         AND (aa.end_date IS NULL OR aa.end_date >= ${today}::date)
-        AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status <> 'SELESAI'
+        AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'SELESAI'
       ORDER BY p.name, a.code, a.id`);
   }
 }

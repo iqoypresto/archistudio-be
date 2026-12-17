@@ -115,7 +115,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     vi.spyOn(CommsRepository, "findByIdWithProject").mockResolvedValue({
       ...rawEntry,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+      project: { status: ProjectStatus.BERJALAN, deletedAt: null },
     });
     vi.spyOn(CommsRepository, "update").mockResolvedValue({ ...rawEntry, direction: CommsDirection.OUTBOUND });
     const patchRes = await invokeApp<ApiEnvelope<{ direction: string }>>(app, {
@@ -204,7 +204,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
 
     vi.spyOn(CommsRepository, "findByIdWithProject").mockResolvedValue({
       ...smEntry,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+      project: { status: ProjectStatus.BERJALAN, deletedAt: null },
     });
     vi.spyOn(CommsRepository, "update").mockResolvedValue(smEntry);
 
@@ -235,7 +235,7 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     const adminEntry = makeRawEntry(adminActor, { id: "comms-admin" });
     vi.spyOn(CommsRepository, "findByIdWithProject").mockResolvedValueOnce({
       ...adminEntry,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+      project: { status: ProjectStatus.BERJALAN, deletedAt: null },
     });
     vi.spyOn(CommsRepository, "update").mockResolvedValueOnce(adminEntry);
     const adminEditOwn = await invokeApp<ApiEnvelope>(app, {
@@ -260,8 +260,8 @@ describe("TASK-20 & REV-03 Comms In & Out Project — 4 Role, Audit Trail & Edit
     expect(supOutScope.body.error?.code).toBe("AREA_SCOPE_FORBIDDEN");
   });
 
-  it("[BR-12 / BR-39 & Validation] Menolak mutasi pada project arsip (422) & validasi subjek/rentang tanggal invalid", async () => {
-    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar", archivedAt: now });
+  it("[BR-12 / CR-06.9 & Validation] Menolak mutasi pada project selesai (422) & validasi subjek/rentang tanggal invalid", async () => {
+    mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Makassar", status: ProjectStatus.SELESAI });
     await expect(
       CommsService.createEntry(ownerActor, PROJ_ID, {
         entryDate: "2026-11-20",

@@ -22,7 +22,6 @@ export const projectDocumentWithProjectSelect = Prisma.validator<Prisma.ProjectD
   project: {
     select: {
       status: true,
-      archivedAt: true,
       deletedAt: true,
     },
   },
@@ -45,15 +44,14 @@ export function assertOwnerDocumentAccess(actor: AuthenticatedUser): void {
   }
 }
 
-/** Menolak mutasi dokumen keluar bila project sudah selesai atau diarsipkan (BR-12, BR-39). */
+/** Menolak mutasi dokumen keluar bila project sudah berstatus selesai (BR-12, CR-06.9). */
 export function assertDocumentProjectMutable(project: {
   status: ProjectStatus;
-  archivedAt?: Date | null;
 }): void {
-  if (project.status === ProjectStatus.SELESAI || project.archivedAt != null) {
+  if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError(
       "PROJECT_ALREADY_COMPLETED",
-      "Project sudah selesai atau diarsipkan sehingga dokumen keluar bersifat baca saja.",
+      "Project sudah berstatus selesai dan bersifat baca saja.",
     );
   }
 }

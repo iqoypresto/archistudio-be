@@ -89,7 +89,7 @@ export class AgentPaymentValidation {
     listPayments: z.object({
       page: z.coerce.number().int().positive().default(DEFAULT_PAGE),
       pageSize: z.coerce.number().int().positive().max(MAX_PAGE_SIZE).default(AGENT_DEFAULT_PAGE_SIZE),
-      includeVoided: z.enum(["true", "false"]).optional().transform((val) => val === "true"),
+      includeCancelled: z.enum(["true", "false"]).optional().transform((val) => val === "true"),
     }),
     listNotes: z.object({
       page: z.coerce.number().int().positive().default(DEFAULT_PAGE),
@@ -134,7 +134,7 @@ export class AgentPaymentValidation {
         storedFileId: z.string().uuid("ID file bukti transfer tidak valid."),
       }),
     }),
-    voidPayment: z.object({
+    cancelPayment: z.object({
       reason: z
         .string()
         .trim()

@@ -154,3 +154,21 @@ US-28 dan US-34/35 diperinci pada [rancangan SPV](RANCANGAN-PERBAIKAN-SPV-2026-1
 ## Delta kebutuhan SM pada branch implementasi
 
 US-32/33: empat tab, kewajiban/susulan terpisah dari lateness, form bertahap dengan sesi dan tanggal kejadian. US-36: cakupan expense per tanggal penugasan, agregasi backend dan XLSX dua sheet pilihan pengguna. SM-00–SM-14 telah dikerjakan pada level kode/dokumentasi; validasi lingkungan nyata yang belum dilakukan tetap pending sesuai laporan implementasi, bukan dianggap lolos.
+
+---
+
+## Delta Kebutuhan `CR-06` — Disetujui 17 Desember 2026
+
+Aturan berikut menggantikan bagian historis terkait Archive Project (`US-22`/`BR-39` untuk proyek) dan menyempurnakan alur Internal Office (`OWNER`/`ADMIN`) tanpa mengubah alur mobile `(fields)`:
+
+| ID / Area | Status | Aturan Bisnis & Kriteria Penerimaan (`CR-06`) |
+| :--- | :--- | :--- |
+| `CR-06.1` Pembayaran HR (Agent & Freelance) | `Disepakati` | Status transaksi pembayaran berbasis kontrak hanya memiliki 2 enum: `ACTIVE` dan `CANCELLED` (menggantikan `VOIDED`). Seluruh penamaan di UI menggunakan istilah **Batal Pembayaran** / **Dibatalkan** (tanpa istilah "Void"). Pembatalan tetap bersifat non-destruktif (alasan wajib) dan menghitung ulang saldo kontrak otomatis. |
+| `CR-06.2` Input Nominal Kontrak & Cicilan | `Disepakati` | Format pemisah ribuan Rupiah ditampilkan langsung di dalam input field nominal tanpa baris teks pratinjau terpisah di bawahnya; nilai yang dikirim ke API tetap berupa string digit integer bersih. |
+| `CR-06.3` Penamaan Bukti Pembayaran | `Disepakati` | Setiap unggahan `PAYMENT_PROOF` diberi nama file otomatis oleh server mengikuti pola `BP-{AGT\|FRL}-{NAMA}-{YYYYMMDD}-{6HEX}.{ext}` berdasarkan tipe & nama penerima (`ExternalPayee`) serta tanggal WIB saat unggah. |
+| `CR-06.4` Filter Periode Laporan Harian | `Disepakati` | Input rentang tanggal (`Dari tanggal` – `Sampai tanggal`) pada daftar Laporan Harian Office memakai konfirmasi tombol **"Terapkan"** (dan tombol `Enter`) agar permintaan pencarian tidak langsung terpicu saat mengetik. |
+| `CR-06.5` Navigasi Child Project Detail | `Disepakati` | Seluruh halaman turunan di bawah Detail Project (`Drawing`, `Comms In`, `Comms Out`, `Document Out`, `Daily Report`, `Monthly Report`) menyediakan tombol kembali `← Kembali ke Overview & Area` menuju `/office/projects/[projectId]`. |
+| `CR-06.6` Filter Tanggal Laporan SM | `Disepakati` | Daftar Laporan Site Manager di Office mendukung filter rentang tanggal `dateFrom`–`dateTo` berdasarkan tanggal laporan/periode (`eventDate` untuk Mendesak, `routineWeekStart` untuk Rutin Mingguan) dengan tombol konfirmasi **"Terapkan"**. `submittedAt` tetap digunakan pada tampilan detail untuk memperjelas waktu pengiriman. |
+| `CR-06.7` Detail Project & `AreaCard` | `Disepakati` | Penamaan tombol header Detail Project diseragamkan ke istilah `"Project"` (`"Kembali ke Semua Project"`, `"Edit Project"`). Pada `AreaCard`, aksi `Riwayat` & `Edit` berupa tombol ikon aksesibel di kanan atas, dan 2 tombol assignment (`Ganti/Tugaskan SPV` & `Ganti/Tugaskan SM`) ditata sejajar rapi 2 kolom di footer. |
+| `CR-06.8` Tanggal di Detail Laporan Harian | `Disepakati` | Di bawah judul halaman Detail Laporan Harian hanya menampilkan tanggal laporan (`reportDate`) tanpa detail jam; kartu **Paraf Pengirim** menampilkan tanggal dan jam aktual pengiriman dari `submittedAt` pada zona waktu proyek. |
+| `CR-06.9` Penghapusan Archive Project | `Disepakati` | Fitur Archive Project dihapus end-to-end (menu sidebar, halaman `/office/archive`, endpoint arsip/pulihkan/complete, dan kolom `projects.archived_at`). Enum `ProjectStatus` terdiri dari 3 status: `PERSIAPAN`, `BERJALAN`, dan `SELESAI`, seluruhnya tampil di `/office/projects` dengan filter default **Semua Status** (`Semua` \| `Berjalan` \| `Persiapan` \| `Selesai`). Perubahan status dilakukan lewat form `Edit Project`; proyek berstatus `SELESAI` bersifat baca-saja untuk area/dokumen/laporan namun **Owner** tetap dapat mengubah statusnya kembali. Fitur **Arsip Drawing** (`drawings.archived_at`) tetap dipertahankan. |

@@ -17,7 +17,7 @@ export class ReportWorkItemRepository {
         FROM area_assignments aa JOIN areas a ON a.id = aa.area_id JOIN projects p ON p.id = a.project_id
         WHERE aa.supervisor_id = ${userId} AND aa.start_date <= ${today}::date
           AND (aa.end_date IS NULL OR aa.end_date >= ${today}::date)
-          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.status <> 'SELESAI'
+          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'SELESAI'
       ), pending AS (
         SELECT a.*, d::date AS date, min(d::date) OVER (PARTITION BY a.id) AS first_date
         FROM active a CROSS JOIN LATERAL generate_series(a.start_date::timestamp, a.end_date::timestamp, interval '1 day') d

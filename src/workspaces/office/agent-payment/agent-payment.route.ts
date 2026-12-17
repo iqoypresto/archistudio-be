@@ -16,7 +16,7 @@ agentPaymentRouter.patch("/:agentId", AgentPaymentController.updateAgent);
 
 agentPaymentRouter.get("/:agentId/payments", AgentPaymentController.listPayments);
 agentPaymentRouter.post("/:agentId/payments", AgentPaymentController.createPayment);
-agentPaymentRouter.post("/:agentId/payments/:paymentId/void", AgentPaymentController.voidPayment);
+agentPaymentRouter.post("/:agentId/payments/:paymentId/cancel", AgentPaymentController.cancelPayment);
 
 agentPaymentRouter.get("/:agentId/notes", AgentPaymentController.listOwnerNotes);
 agentPaymentRouter.post("/:agentId/notes", AgentPaymentController.createOwnerNote);

@@ -118,7 +118,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     vi.spyOn(DrawingRepository, "findByIdWithProject").mockResolvedValue({
       ...rawDrawing,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+      project: { status: ProjectStatus.BERJALAN, deletedAt: null },
     });
     vi.spyOn(DrawingRepository, "markArchived").mockResolvedValue({
       ...rawDrawing,
@@ -200,7 +200,7 @@ describe("TASK-19 & REV-02 Drawing (1 Arah) & Dokumen Keluar Project (US-18, US-
 
     vi.spyOn(ProjectDocumentRepository, "findByIdWithProject").mockResolvedValue({
       ...rawDoc,
-      project: { status: ProjectStatus.BERJALAN, archivedAt: null, deletedAt: null },
+      project: { status: ProjectStatus.BERJALAN, deletedAt: null },
     });
     const queueSpy = vi.spyOn(ProjectDocumentRepository, "deleteAndQueueFile").mockResolvedValue(DOC_FILE_ID);
     const deleteDriveSpy = vi.spyOn(driveFileAdapter, "deleteDriveFile").mockResolvedValue();

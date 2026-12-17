@@ -290,3 +290,150 @@ Nama unggahan baru dari UI SPV: `Bukti-Pengeluaran-YYYY-MM-DD-01.jpg`, tanggal t
 Create expense tetap menerima payload 1-10 ID bukti READY dan bersifat idempotent berdasarkan expenseId + payload identik. Implementasi write menggabungkan query lock dan bukti, memakai createMany untuk relasi bukti, serta membaca respons setelah commit. Validasi penugasan memakai statement terpisah setelah lock agar snapshot tidak stale. Batas transaksi expense eksplisit maxWait 5 detik/timeout 20 detik; request create FE 45 detik. Semua batas ini lokal pada penyimpanan expense.
 
 Antrean FE Keuangan kini memakai uploadPhotoBatch shared SPV/SM, maksimum dua foto bersamaan, dengan upload session/chunk/complete existing. Tidak memulai transfer baru setelah kegagalan, menunggu worker aktif sebelum membuka retry, mempertahankan foto READY dan ID expense, serta menyimpan setelah semua bukti selesai. Keterangan antrean serial pada snapshot sebelumnya digantikan pembaruan ini. Nama file dan kontrak DB/API tidak berubah; tanpa migrasi.
+
+---
+
+## Addendum `CR-06` — Batal Pembayaran HR, Penamaan Bukti Pembayaran, Filter Tanggal SM, & Penghapusan Archive Project (Disetujui 17 Desember 2026)
+
+Kontrak delta berikut menggantikan bagian terkait pada kontrak sebelumnya untuk namespace Office (`OWNER`/`ADMIN`) dan sesi unggah `payment-proof`, tanpa mengubah kontrak workspace lapangan `/api/v1/fields/*`.
+
+### 1. `CR-06.1` — Batal Pembayaran HR (Agent & Freelance)
+
+Berlaku seragam pada namespace khusus **`OWNER`**:
+- `/api/v1/office/hr/agents` (`PayeeType.AGENT`)
+- `/api/v1/office/hr/freelancers` (`PayeeType.FREELANCE`)
+
+#### Perubahan Endpoint
+- **Dihapus (`404`):**
+  - `POST /api/v1/office/hr/agents/:agentId/payments/:paymentId/void`
+  - `POST /api/v1/office/hr/freelancers/:agentId/payments/:paymentId/void`
+- **Aktif (baru, CSRF wajib):**
+  - `POST /api/v1/office/hr/agents/:agentId/payments/:paymentId/cancel`
+  - `POST /api/v1/office/hr/freelancers/:agentId/payments/:paymentId/cancel`
+  - Request body: `{ "reason": string }` (wajib, `trim`, min 3, max 500 karakter).
+  - Respons `200 OK`: `{ success: true, message: "Transaksi pembayaran Agent/Freelance berhasil dibatalkan.", data: { payment: AgentPaymentItem, contract: AgentContractSummaryFields } }`.
+- **Daftar Cicilan (`GET .../agents/:agentId/payments` & `GET .../freelancers/:agentId/payments`):**
+  - Query param `includeVoided` diganti menjadi **`includeCancelled`** (`"true" | "false"`, default `false`).
+  - Query lain tetap: `page` (default `1`), `pageSize` (default `20`, max `100`).
+
+#### Kontrak DTO `AgentPaymentItem` (Bebas Istilah `void`)
+```json
+{
+  "id": "<UUID>",
+  "agentId": "<UUID ExternalPayee>",
+  "contractId": "<UUID AgentContract>",
+  "amount": "5000000",
+  "paidAt": "2026-12-17",
+  "note": "Termin 1",
+  "status": "ACTIVE",
+  "cancelReason": null,
+  "cancelledAt": null,
+  "cancelledById": null,
+  "proofStoredFileId": "<UUID>",
+  "proofFileName": "BP-AGT-BUDI-SANTOSO-20261217-A1B2C3.jpg",
+  "proofMimeType": "image/jpeg",
+  "proofSizeBytes": 245120,
+  "proofContentPath": "/files/<UUID>/content",
+  "createdById": "<UUID>",
+  "createdAt": "2026-12-17T05:00:00.000Z",
+  "updatedAt": "2026-12-17T05:00:00.000Z"
+}
+```
+- `status` bernilai `"ACTIVE"` atau `"CANCELLED"`.
+- `cancelReason`, `cancelledAt` (ISO-8601 UTC), dan `cancelledById` dipetakan dari kolom DB `void_reason`, `voided_at`, dan `voided_by_id`. Field lama `voidReason`, `voidedAt`, `voidedById` tidak lagi dikirim.
+- Pembatalan mengurangi `totalPaid` & `activePaymentCount` serta menghitung ulang `remaining` & `contractStatus` (`UNPAID | PARTIALLY_PAID | PAID`), tetapi `totalPaymentCount` tetap tidak berkurang sehingga `isContractLocked` tetap `true`.
+
+#### Pembaruan Katalog `AppErrors` (`CR-06.1`)
+| Kode Error | HTTP | Pesan Standar | Keterangan |
+| --- | --- | --- | --- |
+| `AGENT_PAYMENT_ALREADY_CANCELLED` | `409` | `"Transaksi pembayaran ini sudah dibatalkan sebelumnya."` | Menggantikan `AGENT_PAYMENT_ALREADY_VOIDED`. |
+
+---
+
+### 2. `CR-06.3` — Template Nama File Bukti Pembayaran (`PAYMENT_PROOF`)
+
+Pada `POST /api/v1/uploads/sessions` (Role: `OWNER`, CSRF wajib) dengan payload:
+
+```json
+{
+  "purpose": "payment-proof",
+  "payeeId": "<UUID ExternalPayee>",
+  "file": {
+    "requestId": "<UUID opsional>",
+    "fileName": "transfer.png",
+    "contentType": "image/png",
+    "fileSizeBytes": 350000
+  }
+}
+```
+
+- Kebijakan MIME & ukuran tetap: `image/jpeg` atau `image/png`, maksimal `2 MiB` (`UNSUPPORTED_FILE_TYPE` / `FILE_TOO_LARGE`).
+- Server **mengabaikan** `file.fileName` dari klien dan membentuk nama file secara deterministik dari `ExternalPayee` di DB:
+  - Format: **`BP-{TYPE}-{NAMA}-{YYYYMMDD}-{6HEX}.{ext}`**
+  - `{TYPE}`: `AGT` bila `ExternalPayee.type === "AGENT"`, `FRL` bila `ExternalPayee.type === "FREELANCE"`.
+  - `{NAMA}`: `ExternalPayee.name` dinormalisasi (`NFKD`, hapus diacritics, ganti non-ASCII-alphanumeric dengan `-`, gabung `-` berulang, trim `-`, maksimal **24 karakter**, trim trailing `-`, uppercase; fallback `"PAYEE"` bila kosong).
+  - `{YYYYMMDD}`: tanggal saat sesi dibuat dalam zona waktu **`Asia/Jakarta` (WIB)**.
+  - `{6HEX}`: 6 karakter heksadesimal acak uppercase.
+  - `{ext}`: `png` (`image/png`) atau `jpg` (`image/jpeg`). Setelah `POST /api/v1/uploads/sessions/:uploadSessionId/complete` menyelesaikan normalisasi JPEG (`UploadCompleteService.image`), ekstensi akhir `StoredFile.fileName` tersinkron menjadi `.jpg`.
+- Contoh: `BP-AGT-BUDI-SANTOSO-20261217-A1B2C3.jpg`, `BP-FRL-CV-KARYA-MANDIRI-20261217-9F4E2D.jpg`.
+- `fileName` hasil server dikembalikan pada receipt `POST /uploads/sessions`, respons `POST /uploads/sessions/:id/complete`, serta `proofFileName` pada daftar pembayaran HR.
+
+---
+
+### 3. `CR-06.6` — Filter Rentang Tanggal Laporan Site Manager
+
+- Endpoint: `GET /api/v1/office/site-manager/reports` (Role: `OWNER`, `ADMIN`).
+- Query parameter lengkap:
+  - `projectId` (UUID, opsional)
+  - `areaId` (UUID, opsional)
+  - `type` (`"WEEKLY" | "URGENT"`, opsional)
+  - **`dateFrom`** (`YYYY-MM-DD`, opsional — batas bawah inklusif)
+  - **`dateTo`** (`YYYY-MM-DD`, opsional — batas atas inklusif)
+  - `page` (int ≥ 1, default `1`), `pageSize` (int 1..100, default `20`)
+- Validasi: jika `dateFrom` dan `dateTo` keduanya diisi dan `dateFrom > dateTo` → **`HTTP 422 VALIDATION_ERROR`** (`fields: { dateTo: ["Tanggal akhir tidak boleh lebih awal dari tanggal mulai."] }`).
+- Semantik penyaringan menggunakan tanggal efektif laporan:
+  - `WEEKLY` → `COALESCE(routine_week_start, (submitted_at AT TIME ZONE 'Asia/Jakarta')::date)`
+  - `URGENT` → `COALESCE(event_date, (submitted_at AT TIME ZONE 'Asia/Jakarta')::date)`
+- Urutan default tetap `submitted_at DESC, id DESC`. Bentuk DTO item daftar dan detail tidak berubah.
+
+---
+
+### 4. `CR-06.9` — Penghapusan Archive Project End-to-End
+
+#### Endpoint yang Dihapus (`404 Not Found`)
+- `GET /api/v1/office/projects/archive`
+- `POST /api/v1/office/projects/:id/complete`
+- `POST /api/v1/office/projects/:id/archive`
+- `POST /api/v1/office/projects/:id/restore`
+- *(Catatan: Endpoint **Arsip Drawing** `POST /api/v1/office/drawings/:id/archive` dan `POST /api/v1/office/projects/:projectId/drawings/:id/archive` **TETAP AKTIF**.)*
+
+#### `GET /api/v1/office/projects` (`OWNER`, `ADMIN`)
+- Query params: `page` (default `1`), `pageSize` (default `10`, max `100`), `search` (opsional), **`status`** (opsional: `"PERSIAPAN" | "BERJALAN" | "SELESAI"`), `sortBy` (`"name" | "code" | "startDate" | "createdAt"`, default `"createdAt"`), `sortOrder` (`"asc" | "desc"`, default `"desc"`).
+- Bila `status` tidak dikirim, mengembalikan seluruh proyek (`deletedAt IS NULL`) lintas **ketiga status** (`PERSIAPAN`, `BERJALAN`, `SELESAI`).
+- Field ringkasan `statusCounts` (khusus Office):
+  ```json
+  {
+    "all": 12,
+    "PERSIAPAN": 3,
+    "BERJALAN": 6,
+    "SELESAI": 3
+  }
+  ```
+- Field `archivedAt` dihapus dari DTO `ProjectListItem` dan `ProjectDetail`; `completedAt` (`string | null`) dipertahankan.
+- Scope lapangan (`GET /api/v1/fields/supervisor/projects` dan `GET /api/v1/fields/site-manager/projects`) tetap menyaring proyek non-`SELESAI` (`status != 'SELESAI'`) sesuai penugasan aktif.
+
+#### `PATCH /api/v1/office/projects/:id` (`OWNER`, `ADMIN`)
+- Body (minimal 1 field): `code?`, `name?`, `location?`, `clientName?`, `startDate?`, `endDate?`, `timezone?`, `routineHolidays?`, **`status?: "PERSIAPAN" | "BERJALAN" | "SELESAI"`**.
+- Matriks aturan transisi & baca-saja proyek `SELESAI`:
+
+| Status Awal | Aktor | Payload | Perilaku & Respons |
+| --- | --- | --- | --- |
+| `PERSIAPAN` / `BERJALAN` | `OWNER` | `status: "SELESAI"` (dengan/tanpa field lain) | **200 OK** — set `status = 'SELESAI'` dan `completedAt = now()`. |
+| `PERSIAPAN` / `BERJALAN` | `ADMIN` | `status: "SELESAI"` | **403 `FORBIDDEN`** — `"Hanya Owner yang dapat menandai project selesai."` |
+| `PERSIAPAN` / `BERJALAN` | `OWNER` / `ADMIN` | Mutasi field / `status` ∈ `{PERSIAPAN, BERJALAN}` | **200 OK** — update normal (`completedAt` tetap `null`). |
+| `SELESAI` | `OWNER` | `status` ∈ `{PERSIAPAN, BERJALAN}` tanpa mengubah nilai field lain | **200 OK** — reopen proyek: set `status = dto.status` dan **`completedAt = null`**. |
+| `SELESAI` | `OWNER` | Mengubah field selain `status`, atau `status` tidak keluar dari `SELESAI` | **422 `PROJECT_ALREADY_COMPLETED`** — `"Project sudah berstatus selesai dan bersifat baca saja. Ubah status terlebih dahulu untuk mengedit data project."` |
+| `SELESAI` | `ADMIN` | `status` ∈ `{PERSIAPAN, BERJALAN}` | **403 `FORBIDDEN`** — `"Hanya Owner yang dapat membuka kembali project yang sudah selesai."` |
+| `SELESAI` | `ADMIN` | Mutasi field lain tanpa membuka status | **422 `PROJECT_ALREADY_COMPLETED`** — `"Project sudah berstatus selesai dan bersifat baca saja."` |
+
+- Selama `project.status === 'SELESAI'`, seluruh mutasi sub-resource proyek (Area, Penugasan SPV/SM, Drawing, Document Out, Comms, Upload file proyek `projectAcceptsFiles`, Laporan Harian/SM, dan Expense) tetap ditolak dengan **`422 PROJECT_ALREADY_COMPLETED`** (`"Project sudah berstatus selesai dan bersifat baca saja."`).

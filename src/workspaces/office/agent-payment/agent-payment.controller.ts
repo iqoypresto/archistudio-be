@@ -69,12 +69,12 @@ export function createContractPaymentHandlers(payeeType: PayeeType) {
       ResponseHelper.created(res, messages.PAYMENT_CREATED, result);
     },
 
-    async voidPayment(req: Request, res: Response): Promise<void> {
+    async cancelPayment(req: Request, res: Response): Promise<void> {
       if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
       const { agentId, paymentId } = validate(AgentPaymentValidation.PARAMS.paymentId, req.params);
-      const body = validate(AgentPaymentValidation.BODY.voidPayment, req.body);
-      const result = await AgentPaymentTxService.voidPayment(req.user, agentId, paymentId, body, payeeType);
-      ResponseHelper.ok(res, messages.PAYMENT_VOIDED, result);
+      const body = validate(AgentPaymentValidation.BODY.cancelPayment, req.body);
+      const result = await AgentPaymentTxService.cancelPayment(req.user, agentId, paymentId, body, payeeType);
+      ResponseHelper.ok(res, messages.PAYMENT_CANCELLED, result);
     },
 
     async listOwnerNotes(req: Request, res: Response): Promise<void> {
@@ -119,7 +119,7 @@ export class AgentPaymentController {
   static readonly updateAgent = agentHandlers.updateAgent;
   static readonly listPayments = agentHandlers.listPayments;
   static readonly createPayment = agentHandlers.createPayment;
-  static readonly voidPayment = agentHandlers.voidPayment;
+  static readonly cancelPayment = agentHandlers.cancelPayment;
   static readonly listOwnerNotes = agentHandlers.listOwnerNotes;
   static readonly createOwnerNote = agentHandlers.createOwnerNote;
   static readonly updateOwnerNote = agentHandlers.updateOwnerNote;

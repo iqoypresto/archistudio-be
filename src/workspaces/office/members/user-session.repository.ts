@@ -24,7 +24,6 @@ export const userSelect = () =>
               deletedAt: null,
               project: {
                 deletedAt: null,
-                archivedAt: null,
                 status: { not: ProjectStatus.SELESAI },
               },
             },
@@ -50,7 +49,6 @@ export async function queryManagedProjectCounts(
     WHERE sma.site_manager_id IN (${Prisma.join(userIds.map((id) => Prisma.sql`${id}`))})
       AND a.deleted_at IS NULL
       AND p.deleted_at IS NULL
-      AND p.archived_at IS NULL
       AND p.status <> 'SELESAI'
       AND sma.start_date <= (CURRENT_TIMESTAMP AT TIME ZONE ${BUSINESS_TIMEZONE})::date
       AND (sma.end_date IS NULL OR sma.end_date >= (CURRENT_TIMESTAMP AT TIME ZONE ${BUSINESS_TIMEZONE})::date)

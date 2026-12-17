@@ -70,9 +70,9 @@ function makePaymentItem(status: AgentPaymentEntryStatus = AgentPaymentEntryStat
     paidAt: "2026-12-10",
     note: "Termin 1 Freelance",
     status,
-    voidReason: status === AgentPaymentEntryStatus.VOIDED ? "Salah rekening tujuan" : null,
-    voidedAt: status === AgentPaymentEntryStatus.VOIDED ? nowIso : null,
-    voidedById: status === AgentPaymentEntryStatus.VOIDED ? "owner-1" : null,
+    cancelReason: status === AgentPaymentEntryStatus.CANCELLED ? "Salah rekening tujuan" : null,
+    cancelledAt: status === AgentPaymentEntryStatus.CANCELLED ? nowIso : null,
+    cancelledById: status === AgentPaymentEntryStatus.CANCELLED ? "owner-1" : null,
     proofStoredFileId: PROOF_ID,
     proofFileName: "bukti-freelance.jpg",
     proofMimeType: "image/jpeg",
@@ -293,20 +293,20 @@ describe("CR-05 — Service & HTTP /api/v1/office/hr/freelancers (PayeeType.FREE
     expect(overpay.status).toBe(409);
     expect(overpay.body.error.code).toBe("CONTRACT_AMOUNT_EXCEEDED");
 
-    // Void payment -> 200 & meneruskan PayeeType.FREELANCE
-    const voidSpy = vi.spyOn(AgentPaymentTxRepository, "voidPaymentAtomic").mockResolvedValueOnce({
-      payment: makePaymentItem(AgentPaymentEntryStatus.VOIDED),
+    // Batal pembayaran -> 200 & meneruskan PayeeType.FREELANCE
+    const cancelSpy = vi.spyOn(AgentPaymentTxRepository, "cancelPaymentAtomic").mockResolvedValueOnce({
+      payment: makePaymentItem(AgentPaymentEntryStatus.CANCELLED),
       contract: makeFreelancer({ isContractLocked: true }),
     });
-    const voided = await invokeApp<{ data: { payment: { status: string } } }>(app, {
+    const cancelled = await invokeApp<{ data: { payment: { status: string } } }>(app, {
       method: "POST",
-      path: `/api/v1/office/hr/freelancers/${FREELANCER_ID}/payments/${PAYMENT_ID}/void`,
+      path: `/api/v1/office/hr/freelancers/${FREELANCER_ID}/payments/${PAYMENT_ID}/cancel`,
       headers: authHeader(Role.OWNER),
       body: { reason: "Salah rekening tujuan" },
     });
-    expect(voided.status).toBe(200);
-    expect(voided.body.data.payment.status).toBe("VOIDED");
-    expect(voidSpy).toHaveBeenCalledWith(expect.objectContaining({ payeeType: PayeeType.FREELANCE }));
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data.payment.status).toBe("CANCELLED");
+    expect(cancelSpy).toHaveBeenCalledWith(expect.objectContaining({ payeeType: PayeeType.FREELANCE }));
 
     // Void-only: tidak ada PATCH atau PUT pembayaran
     const [patchPay, putPay] = await Promise.all([
@@ -355,7 +355,7 @@ describe("CR-05 — Service & HTTP /api/v1/office/hr/freelancers (PayeeType.FREE
     ).rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
 
     await expect(
-      AgentPaymentTxService.voidPayment(
+      AgentPaymentTxService.cancelPayment(
         makeActor(Role.ADMIN, "admin-1"),
         FREELANCER_ID,
         PAYMENT_ID,

@@ -8,7 +8,6 @@ export function mockProjectAccessMeta(overrides: Partial<ProjectAccessMeta> = {}
     id: "proj-1",
     code: "VLA01",
     status: ProjectStatus.BERJALAN,
-    archivedAt: null,
     timezone: "Asia/Jakarta",
     startDate: new Date("2026-01-01T00:00:00.000Z"),
     endDate: null,
