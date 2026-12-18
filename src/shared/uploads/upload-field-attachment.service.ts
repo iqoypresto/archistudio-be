@@ -16,13 +16,15 @@ export class FieldAttachmentUploadService {
       const reportDate = session.type === "WEEKLY" ? session.weekStart : session.eventDate;
       if (!reportDate) throw new ResponseError("SM_SESSION_INVALID");
       return { purpose: StoragePurpose.SITE_MANAGER_REPORT_PHOTO, targetType: StorageTargetType.SITE_MANAGER_REPORT, targetId: body.reportId, targetQualifier: area.id,
-        photoName: { projectCode: area.project.code, areaCode: area.code, reportDate: reportDate.toISOString().slice(0, 10),
-          photoOrder: body.photoOrder ?? 1, contentType: body.file.contentType } };
+        storage: { projectId: area.projectId, projectCode: area.project.code, areaCode: area.code,
+          reportDate: reportDate.toISOString().slice(0, 10), photoOrder: body.photoOrder ?? 1,
+          reportKind: session.type === "WEEKLY" ? "SM_WEEKLY" as const : "SM_URGENT" as const } };
     }
     if (user.role !== Role.SUPERVISOR) throw new ResponseError("FORBIDDEN");
     await ExpenseContextService.resolve(user.id, body.expenseDate, body);
     if (area.projectId !== body.projectId) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-    return { purpose: StoragePurpose.EXPENSE_PROOF, targetType: StorageTargetType.EXPENSE, targetId: body.expenseId, targetQualifier: area.id };
+    return { purpose: StoragePurpose.EXPENSE_PROOF, targetType: StorageTargetType.EXPENSE, targetId: body.expenseId, targetQualifier: area.id,
+      storage: { projectId: area.projectId, projectCode: area.project.code, expenseDate: body.expenseDate } };
   }
 
 }

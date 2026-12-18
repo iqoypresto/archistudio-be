@@ -3,6 +3,7 @@ import { ProjectReadRepository } from "./project-read.repository.js";
 import { Prisma, ProjectStatus } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import type { ProjectListItem } from "./project.type.js";
+import { DriveStorageJobRepository } from "../storage/drive-storage-job.repository.js";
 
 export class ProjectRepository extends ProjectReadRepository {
   /** Mencari project aktif berdasarkan kode unik (BR-13). */
@@ -25,14 +26,19 @@ export class ProjectRepository extends ProjectReadRepository {
     timezone: string;
     routineHolidays: number[];
   }): Promise<ProjectListItem> {
-    return prisma.project.create({
-      data: { ...data, endDate: data.endDate ?? null },
-      select: projectSelect,
+    return prisma.$transaction(async (tx) => {
+      const project = await tx.project.create({ data: { ...data, endDate: data.endDate ?? null }, select: projectSelect });
+      await DriveStorageJobRepository.enqueue(tx, project.id);
+      return project;
     });
   }
 
   /** Memperbarui master data project (US-04, BR-07, BR-11, CR-06.9). */
   static async update(id: string, data: Prisma.ProjectUpdateInput): Promise<ProjectListItem> {
-    return prisma.project.update({ where: { id }, data, select: projectSelect });
+    return prisma.$transaction(async (tx) => {
+      const project = await tx.project.update({ where: { id }, data, select: projectSelect });
+      if (data.code !== undefined || data.name !== undefined) await DriveStorageJobRepository.enqueue(tx, project.id);
+      return project;
+    });
   }
 }

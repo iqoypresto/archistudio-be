@@ -15,4 +15,9 @@ export class RuntimeLeaseRepository {
   static async release(key: string, token: string) {
     await prisma.runtimeLease.deleteMany({ where: { key, token } });
   }
+  static async renew(key: string, token: string, milliseconds: number) {
+    const count = await prisma.$executeRaw(Prisma.sql`UPDATE runtime_leases
+      SET expires_at=now()+${milliseconds}*interval '1 millisecond' WHERE key=${key} AND token=${token} AND expires_at>now()`);
+    return count === 1;
+  }
 }

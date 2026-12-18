@@ -1,5 +1,14 @@
 # Dokumentasi Backend — ArchiStudio (`archistudio-backend`)
 
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Rancangan yang disetujui — 18 Desember 2026
+
+- [Folder Drive dan penamaan file](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md): folder project + enam kategori disiapkan berurutan melalui pekerjaan background persisten, tanpa menahan FE; mencakup skema, daftar file dibuat/diubah/dikurangi, migrasi, nama file, pengujian dan rollout. **Source lokal tersedia; generate/migrate selesai, deploy aplikasi belum dilakukan.**
+- [Role Developer khusus backup](RANCANGAN-ROLE-DEVELOPER-BACKUP-2026-12-18.md): scope FE/BE tahap terpisah, matriks akses dan keputusan yang masih terbuka; backup saat ini tetap Owner saja. **Belum ada role/fitur baru.**
+
 > **Kepemilikan Dokumen (Strict Split — Opsi A):** Repositori ini adalah **Single Source of Truth** untuk konfigurasi backend, aturan bisnis/domain (`BR-*`, `US-*`, `AC-*`), arsitektur sistem, skema database Prisma, kontrak HTTP API, dan runbook operasional.  
 > Dokumen UI/UX, design system, dan peta layar berada di repositori frontend (`archistudio-frontend/docs/`).
 

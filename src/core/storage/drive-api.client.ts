@@ -1,23 +1,21 @@
 import { getDriveAccessToken } from "./drive-oauth.client.js";
 import { ResponseError } from "../errors/response-error.util.js";
+import { setTimeout as delay } from "node:timers/promises";
 
 const RETRY_LIMIT = 3;
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-export async function driveRequest(url: string, init: RequestInit = {}): Promise<Response> {
+export async function driveRequest(url: string, init: RequestInit = {}, retry = true): Promise<Response> {
   let forceRefresh = false;
-  for (let attempt = 0; attempt < RETRY_LIMIT; attempt += 1) {
+  const limit = retry ? RETRY_LIMIT : 1;
+  for (let attempt = 0; attempt < limit; attempt += 1) {
     init.signal?.throwIfAborted();
-    const token = await getDriveAccessToken(forceRefresh);
+    const token = await getDriveAccessToken(forceRefresh, init.signal ?? undefined);
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${token}`);
     const response = await fetch(url, { ...init, headers, redirect: "manual", signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) }).catch(async () => {
-      if (init.signal?.aborted || attempt + 1 === RETRY_LIMIT) throw new ResponseError("STORAGE_UNAVAILABLE");
-      await delay(250 * 2 ** attempt);
+      if (init.signal?.aborted || attempt + 1 === limit) throw new ResponseError("STORAGE_UNAVAILABLE");
+      await delay(250 * 2 ** attempt, undefined, { signal: init.signal ?? undefined });
       return null;
     });
     if (!response) continue;
@@ -27,9 +25,9 @@ export async function driveRequest(url: string, init: RequestInit = {}): Promise
       attempt -= 1;
       continue;
     }
-    if (!RETRYABLE_STATUS.has(response.status) || attempt + 1 === RETRY_LIMIT) return response;
+    if (!RETRYABLE_STATUS.has(response.status) || attempt + 1 === limit) return response;
     await response.body?.cancel();
-    await delay(250 * 2 ** attempt);
+    await delay(250 * 2 ** attempt + Math.floor(Math.random() * 100), undefined, { signal: init.signal ?? undefined });
   }
   throw new ResponseError("STORAGE_UNAVAILABLE");
 }

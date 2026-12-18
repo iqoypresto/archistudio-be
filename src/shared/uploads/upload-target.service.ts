@@ -1,5 +1,7 @@
 import { FieldAttachmentUploadService } from "./upload-field-attachment.service.js";
-import { Role, StoragePurpose, StorageTargetType, type PayeeType } from "@prisma/client";
+import { Role, StoragePurpose, StorageTargetType } from "@prisma/client";
+import type { UploadStorageContext } from "./upload-file-name.helper.js";
+import { assertFileAllowed } from "./upload-file.policy.js";
 
 import { isCommsMutationAllowedRole } from "../guards/role-policy.js";
 import type { AuthenticatedUser } from "../../core/security/express.js";
@@ -16,11 +18,7 @@ interface OfficeUploadTarget {
   targetType: StorageTargetType;
   targetId: string;
   targetQualifier: string | null;
-  paymentProofName?: {
-    payeeType: PayeeType;
-    payeeName: string;
-    contentType: string;
-  };
+  storage: UploadStorageContext;
 }
 function assertSupervisorScope(area: Awaited<ReturnType<typeof UploadRepository.findAreaWithAssignments>>, userId: string, reportDate: string): asserts area is NonNullable<typeof area> {
   if (!area) throw new ResponseError("RESOURCE_NOT_FOUND");
@@ -40,17 +38,14 @@ protected static async resolveReportTarget(body: FieldUploadBody, user: Authenti
     const area = await UploadRepository.findAreaWithAssignments(body.areaId);
     assertSupervisorScope(area, user.id, body.reportDate);
     await ReportUploadSessionService.assertCanSign({ sessionId: body.reportSessionId, areaId: body.areaId, reportDate: body.reportDate }, user);
-    if (await UploadRepository.countReportSessionPhotos(body.reportSessionId) >= 15) throw new ResponseError("INVALID_PHOTO_COUNT");
     return {
       purpose: StoragePurpose.REPORT_PHOTO,
       targetType: StorageTargetType.REPORT_UPLOAD_SESSION,
       targetId: body.reportSessionId,
       targetQualifier: null,
       reportSessionId: body.reportSessionId,
-      reportDate: body.reportDate,
-      photoOrder: body.photoOrder,
-      projectCode: area.project.code,
-      areaCode: area.code,
+      storage: { projectId: area.projectId, projectCode: area.project.code, areaCode: area.code,
+        reportDate: body.reportDate, photoOrder: body.photoOrder, reportKind: "SPV" as const },
     };
   }
 protected static async resolveOfficeTarget(body: OfficeUploadBody, user: AuthenticatedUser): Promise<OfficeUploadTarget> {
@@ -64,22 +59,31 @@ protected static async resolveOfficeTarget(body: OfficeUploadBody, user: Authent
       if (!payee) throw new ResponseError("RESOURCE_NOT_FOUND");
       return {
         ...target,
-        paymentProofName: {
-          payeeType: payee.type,
-          payeeName: payee.name,
-          contentType: body.file.contentType,
-        },
+        storage: { payeeType: payee.type, payeeName: payee.name },
       };
     }
     await UploadTargetService.assertOfficeTargetExists(body);
-    return target;
+    assertFileAllowed(body.file, target.purpose);
+    return { ...target, storage: await UploadTargetService.officeStorage(body) };
   }
-protected static officeTarget(body: OfficeUploadBody): OfficeUploadTarget {
+protected static officeTarget(body: OfficeUploadBody): Omit<OfficeUploadTarget, "storage"> {
     if (body.purpose === "report-photo") return { purpose: StoragePurpose.REPORT_PHOTO, targetType: StorageTargetType.REPORT, targetId: body.reportId, targetQualifier: null };
     if (body.purpose === "payment-proof") return { purpose: StoragePurpose.PAYMENT_PROOF, targetType: StorageTargetType.PAYEE, targetId: body.payeeId, targetQualifier: null };
     if (body.purpose === "drawing") return { purpose: StoragePurpose.DRAWING, targetType: StorageTargetType.PROJECT, targetId: body.projectId, targetQualifier: null };
     if (body.purpose === "project-document") return { purpose: StoragePurpose.PROJECT_DOCUMENT, targetType: StorageTargetType.PROJECT, targetId: body.projectId, targetQualifier: body.type };
     return { purpose: StoragePurpose.COMMS_ATTACHMENT, targetType: StorageTargetType.PROJECT, targetId: body.projectId, targetQualifier: null };
+  }
+protected static async officeStorage(body: OfficeUploadBody): Promise<UploadStorageContext> {
+    if (body.purpose === "report-photo") {
+      const report = await UploadRepository.findReportFolderContext(body.reportId);
+      if (!report) throw new ResponseError("RESOURCE_NOT_FOUND");
+      return { projectId: report.area.projectId, projectCode: report.area.project.code, areaCode: report.area.code,
+        reportDate: report.reportDate.toISOString().slice(0, 10), reportKind: "SPV" };
+    }
+    if (body.purpose === "payment-proof") throw new ResponseError("INVALID_FILE_REFERENCE");
+    const project = await UploadRepository.findProjectFileContext(body.projectId);
+    if (!project) throw new ResponseError("RESOURCE_NOT_FOUND");
+    return { projectId: project.id, projectCode: project.code, ...(body.purpose === "project-document" && { documentType: body.type }) };
   }
 protected static async assertOfficeTargetExists(body: OfficeUploadBody): Promise<void> {
     const exists = body.purpose === "report-photo"

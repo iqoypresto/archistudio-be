@@ -16,7 +16,8 @@ function requireOAuthConfig(): { clientId: string; clientSecret: string; refresh
   return { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET, refreshToken: GOOGLE_REFRESH_TOKEN };
 }
 
-export async function getDriveAccessToken(forceRefresh = false): Promise<string> {
+export async function getDriveAccessToken(forceRefresh = false, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
   if (!forceRefresh && cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
   const config = requireOAuthConfig();
   const body = new URLSearchParams({
@@ -29,7 +30,7 @@ export async function getDriveAccessToken(forceRefresh = false): Promise<string>
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
-    signal: AbortSignal.timeout(15_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   }).catch(() => {
     throw new ResponseError("STORAGE_UNAVAILABLE");
   });

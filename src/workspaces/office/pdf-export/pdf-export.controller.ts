@@ -1,3 +1,4 @@
+import { attachmentDisposition } from "../../../core/http/content-disposition.js";
 import type { Request, Response } from "express";
 import { COMMON_MESSAGES } from "../../../core/http/message.constant.js";
 import { ResponseHelper } from "../../../core/http/response.helper.js";
@@ -11,7 +12,7 @@ function sendPdf(res: Response, file: { filename: string; buffer: Buffer } | nul
   if (!file) throw new ResponseError("RESOURCE_NOT_FOUND");
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Cache-Control", "private, no-store");
-  res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.setHeader("Content-Disposition", attachmentDisposition(file.filename));
   res.setHeader("Content-Length", file.buffer.length);
   res.end(file.buffer);
 }

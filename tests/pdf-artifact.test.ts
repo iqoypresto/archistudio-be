@@ -5,6 +5,7 @@ import { RuntimeLeaseRepository } from "../src/core/database/runtime-lease.repos
 import * as driveFile from "../src/core/storage/drive-file.adapter.js";
 import * as driveUpload from "../src/core/storage/drive-upload.adapter.js";
 import * as crypto from "../src/core/storage/drive-session.crypto.js";
+import { DriveFolderReadService } from "../src/core/storage/drive-folder-read.service.js";
 
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 afterEach(() => vi.restoreAllMocks());
@@ -22,6 +23,7 @@ describe("cache PDF privat", () => {
     expect(claim.mock.calls[0]?.[0]).not.toEqual(claim.mock.calls[1]?.[0]);
   });
   it("cache miss mencatat sesi sebelum transfer, lalu baru menerbitkan artefak lengkap", async () => {
+    vi.spyOn(DriveFolderReadService, "pdfCache").mockResolvedValue("cache-folder");
     vi.spyOn(RuntimeLeaseRepository, "claim").mockResolvedValue("lease");
     vi.spyOn(RuntimeLeaseRepository, "release").mockResolvedValue(undefined);
     vi.spyOn(PdfArtifactRepository, "find").mockResolvedValue(null);

@@ -1,5 +1,6 @@
 import { addDaysToDateString, parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import { cachedPdf } from "../../../core/pdf/pdf-artifact.service.js";
+import { monthlyPdfName, rangePdfName } from "./pdf-file-name.helper.js";
 import { renderPdf } from "../../../core/pdf/pdf-renderer.js";
 import { findMissingReportAreas } from "./pdf-export.helper.js";
 import { fetchProjectPeriod, fetchProjectPeriodSummary } from "./pdf-export.repository.js";
@@ -50,7 +51,7 @@ export class PdfExportPeriodService {
     const { from, to } = monthBounds(month);
     const project = await fetchProjectPeriodSummary(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
-    return cachedPdf({ project, month }, `LH-${project.code}-${month.replace("-", "")}-REKAP.pdf`,
+    return cachedPdf({ project, month }, monthlyPdfName(project.code, month),
       (signal) => renderPdf(monthlyReportDefinition(project, month, calculateMonthlyAreaMetrics(project, month)), signal));
   }
 
@@ -59,7 +60,7 @@ export class PdfExportPeriodService {
     if (rangeDays > 7) throw new ResponseError("DATE_RANGE_TOO_LONG");
     const project = await fetchProjectPeriod(projectId, parseDateOnlyUtc(from), parseDateOnlyUtc(to));
     if (!project) return null;
-    return cachedPdf({ project, from, to }, `LH-${project.code}-${from}-${to}.pdf`, async (signal) => {
+    return cachedPdf({ project, from, to }, rangePdfName(project.code, from, to), async (signal) => {
     const reports = requiredDates(project, from, to).flatMap(({ report }) =>
       report ? report.photos.map((photo) => photo.storedFile) : [],
     );

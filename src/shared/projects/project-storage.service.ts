@@ -1,0 +1,26 @@
+import type { AuthenticatedUser } from "../../core/security/express.js";
+import { ResponseError } from "../../core/errors/response-error.util.js";
+import { DriveFolderRepository } from "../../core/storage/drive-folder.repository.js";
+import { PROJECT_PURPOSES, projectFolderScope, storageRootId } from "../../core/storage/drive-folder.constants.js";
+import { DriveStorageJobRepository } from "../storage/drive-storage-job.repository.js";
+import { ProjectReadService } from "./project-read.service.js";
+
+/** Readiness is operational state, independent of business status and dates. No Drive I/O. */
+export class ProjectStorageService {
+  static async status(actor: AuthenticatedUser, id: string) {
+    if (actor.role !== "OWNER" && actor.role !== "ADMIN") throw new ResponseError("FORBIDDEN");
+    const project = await ProjectReadService.assertCanAccessProject(actor, id);
+    const root = storageRootId();
+    const [rows, job] = await Promise.all([
+      DriveFolderRepository.projectRows(root, id), DriveStorageJobRepository.projectStatus(root, id),
+    ]);
+    const expected = ["ROOT", ...PROJECT_PURPOSES] as const;
+    const folders = expected.map(purpose => rows.find(row => row.scopeKey === projectFolderScope(id, purpose)));
+    const readyCount = folders.filter(folder => folder?.status === "READY").length;
+    const blocked = folders.some(folder => folder?.status === "BLOCKED") || job?.status === "BLOCKED";
+    const state = blocked ? "ATTENTION" : readyCount === expected.length ? "READY" : !job || job.status === "DONE" ? "ATTENTION" : "PREPARING";
+    return { state, readyCount, totalCount: expected.length, startedAt: job?.createdAt ?? null,
+      retrying: job?.status === "RETRY_WAIT", projectName: project.name,
+      takingLonger: Boolean(job && Date.now() - job.createdAt.getTime() > 60_000) };
+  }
+}

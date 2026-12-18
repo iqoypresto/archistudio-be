@@ -2,7 +2,7 @@ import { AREA_ID, STORED_FILE_ID, SESSION_ID, mockArea, supHeader, siteManagerHe
 import { computeAreaReportSchedule } from "../src/core/time/business-date.js";
 vi.mock("../src/shared/uploads/upload-init.service.js", () => ({ initializeDriveSession: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../src/shared/uploads/upload-reservation.repository.js", () => ({
-  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true) },
+  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true), findReusable: vi.fn().mockResolvedValue(null) },
 }));
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app.js";
@@ -12,6 +12,7 @@ import { UploadSessionRepository } from "../src/shared/uploads/upload-session.re
 import * as driveSessionCrypto from "../src/core/storage/drive-session.crypto.js";
 import * as driveUploadAdapter from "../src/core/storage/drive-upload.adapter.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockStorageReady } from "./helpers/storage-ready.fixture.js";
 
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 
@@ -45,6 +46,7 @@ describe("Upload Google Drive & Kewajiban Laporan", () => {
   });
 
   it("memvalidasi batas 15 foto, tipe file, dan mengembalikan sesi upload Drive (AC-08.2, BR-16)", async () => {
+    mockStorageReady();
     mockArea("sup-1");
     vi.spyOn(ReportUploadSessionService, "assertCanSign").mockResolvedValue({ id: SESSION_ID } as never);
     vi.spyOn(UploadRepository, "countReportSessionPhotos").mockResolvedValueOnce(15);

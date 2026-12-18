@@ -1,9 +1,9 @@
 import { initializeDriveSession } from "./upload-init.service.js";
 import { UploadCompleteService } from "./upload-complete.service.js";
-import { MAX_CHUNK_BYTES, APP_SESSION_HOURS, assertFileAllowed, sanitizeFileName } from "./upload-file.policy.js";
+import { MAX_CHUNK_BYTES, APP_SESSION_HOURS, assertFileAllowed } from "./upload-file.policy.js";
 import { UploadTargetService } from "./upload-target.service.js";
 import { DriveUploadSessionStatus, StoredFileStatus, UploadSessionStatus } from "@prisma/client";
-import { env } from "../../core/config/env.config.js";
+import { DriveFolderReadService } from "../../core/storage/drive-folder-read.service.js";
 import { logger } from "../../core/config/logger.config.js";
 
 import type { AuthenticatedUser } from "../../core/security/express.js";
@@ -14,33 +14,26 @@ import { cancelAndDeleteDriveUpload } from "../../core/storage/drive-cleanup.ada
 import { decryptDriveSessionUri } from "../../core/storage/drive-session.crypto.js";
 import { hasExpectedFileSignature, requiresFullContentSignatureCheck } from "../../core/storage/file-signature.helper.js";
 import { UploadSessionRepository } from "./upload-session.repository.js";
-import { buildPaymentProofFileName } from "./payment-proof-file-name.js";
-import { buildReportPhotoFileName } from "./report-photo-file-name.js";
+import { buildContextFileName } from "./upload-file-name.helper.js";
+import { UploadReservationRepository } from "./upload-reservation.repository.js";
+import { UploadRepository } from "./upload.repository.js";
 import type { UploadChunkRange, UploadInitBody, UploadSessionReceipt } from "./upload.type.js";
 
 export class UploadService extends UploadTargetService {
   static async createSession(body: UploadInitBody, user: AuthenticatedUser): Promise<UploadSessionReceipt> {
     const target = await UploadService.resolveTarget(body, user);
     assertFileAllowed(body.file, target.purpose);
-    const fileName = "photoName" in target && target.photoName
-      ? buildReportPhotoFileName(target.photoName)
-      : "paymentProofName" in target && target.paymentProofName
-      ? buildPaymentProofFileName(target.paymentProofName)
-      : "reportSessionId" in target
-      ? buildReportPhotoFileName({
-        projectCode: target.projectCode,
-        areaCode: target.areaCode,
-        reportDate: target.reportDate,
-        photoOrder: target.photoOrder,
-        contentType: body.file.contentType,
-      })
-      : sanitizeFileName(body.file.fileName);
+    const identity = { purpose: target.purpose, targetType: target.targetType, targetId: target.targetId,
+      targetQualifier: target.targetQualifier, uploadedById: user.id, requestId: body.file.requestId,
+      mimeType: body.file.contentType, sizeBytes: body.file.fileSizeBytes };
+    const prior = await UploadReservationRepository.findReusable(identity);
+    if (!prior && "reportSessionId" in target && await UploadRepository.countReportSessionPhotos(target.reportSessionId) >= 15) {
+      throw new ResponseError("INVALID_PHOTO_COUNT");
+    }
     const expiresAt = new Date(Date.now() + APP_SESSION_HOURS * 60 * 60 * 1000);
-    const stored = await UploadSessionRepository.create({
-      driveFolderId: env.GOOGLE_DRIVE_FOLDER_ID!, purpose: target.purpose, targetType: target.targetType,
-      targetId: target.targetId, targetQualifier: target.targetQualifier, fileName,
-      mimeType: body.file.contentType, sizeBytes: body.file.fileSizeBytes, uploadedById: user.id,
-      sessionUriCiphertext: null, expiresAt, requestId: body.file.requestId,
+    const stored = prior ?? await UploadSessionRepository.create({
+      ...identity, driveFolderId: await DriveFolderReadService.upload({ purpose: target.purpose, ...target.storage }),
+      fileName: buildContextFileName(target.purpose, target.storage, body.file), sessionUriCiphertext: null, expiresAt,
       ...("reportSessionId" in target && { reportSessionId: target.reportSessionId }),
     });
     if (!stored) throw new ResponseError("UPLOAD_SESSION_EXPIRED");
@@ -103,6 +96,12 @@ export class UploadService extends UploadTargetService {
 
   static async complete(id: string, user: AuthenticatedUser) {
     let session = await UploadService.loadOwnedSession(id, user);
+    if (session.storedFile.status === StoredFileStatus.READY && session.storedFile.uploadedAt) {
+      if (session.status !== DriveUploadSessionStatus.COMPLETED) throw new ResponseError("INVALID_FILE_REFERENCE");
+      return { storedFileId: session.storedFileId, uploadSessionId: id, fileName: session.storedFile.fileName,
+        contentType: session.storedFile.mimeType, fileSizeBytes: session.storedFile.sizeBytes,
+        uploadedAt: session.storedFile.uploadedAt.toISOString() };
+    }
     if (session.status !== DriveUploadSessionStatus.COMPLETED) {
       const current = await UploadService.getStatus(id, user);
       if (current.nextOffsetBytes !== session.storedFile.sizeBytes) throw new ResponseError("UPLOAD_OFFSET_CONFLICT");
