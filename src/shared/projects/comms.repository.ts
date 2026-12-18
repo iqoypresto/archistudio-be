@@ -1,4 +1,4 @@
-import type { CommsDirection, Prisma } from "@prisma/client";
+import { StoredFileStatus, type CommsDirection, type Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.client.js";
 import { commsSelect, commsWithProjectSelect, type RawCommsEntry, type RawCommsWithProject } from "./comms.helper.js";
 
@@ -59,8 +59,22 @@ export class CommsRepository {
     return prisma.commsEntry.create({ data, select: commsSelect });
   }
 
-  /** Memperbarui catatan Comms yang ada (US-20, BR-35). */
-  static async update(id: string, data: Prisma.CommsEntryUpdateInput): Promise<RawCommsEntry> {
-    return prisma.commsEntry.update({ where: { id }, data, select: commsSelect });
+  /** Memperbarui catatan Comms yang ada dan menandai lampiran lama DELETE_PENDING secara atomik (US-20, BR-35). */
+  static async update(
+    id: string,
+    data: Prisma.CommsEntryUpdateInput,
+    staleAttachmentId?: string,
+  ): Promise<RawCommsEntry> {
+    if (!staleAttachmentId) {
+      return prisma.commsEntry.update({ where: { id }, data, select: commsSelect });
+    }
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.commsEntry.update({ where: { id }, data, select: commsSelect });
+      await tx.storedFile.updateMany({
+        where: { id: staleAttachmentId, status: StoredFileStatus.READY },
+        data: { status: StoredFileStatus.DELETE_PENDING },
+      });
+      return updated;
+    });
   }
 }

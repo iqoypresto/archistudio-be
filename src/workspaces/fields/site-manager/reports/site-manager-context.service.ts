@@ -9,6 +9,9 @@ import { SiteManagerWriteRepository } from "../../../../shared/site-manager-repo
 import { SiteManagerSessionRepository } from "../../../../shared/site-manager-reports/site-manager-session.repository.js";
 import { managerContextSchema, managerSessionSchema } from "./site-manager-context.validation.js";
 
+const SITE_MANAGER_CANCEL_MAX_FILES = 20;
+const SITE_MANAGER_CANCEL_TIMEOUT_MS = 8_000;
+
 function context(user: AuthenticatedUser, body: z.infer<typeof managerContextSchema>) {
   if (user.role !== "SITE_MANAGER") throw new ResponseError("FORBIDDEN");
   return { authorId: user.id, areaId: body.areaId, type: body.type,
@@ -46,7 +49,10 @@ export class ManagerContextService {
   static async cancel(user: AuthenticatedUser, id: string) {
     if (user.role !== "SITE_MANAGER") throw new ResponseError("FORBIDDEN");
     await SiteManagerSessionRepository.cancel(id, user.id);
-    const cleanup = await DriveStorageCleanupService.cleanupExpiredAndPending(undefined, id);
+    const cleanup = await DriveStorageCleanupService.cleanupExpiredAndPending(undefined, id, {
+      maxFiles: SITE_MANAGER_CANCEL_MAX_FILES,
+      timeoutMs: SITE_MANAGER_CANCEL_TIMEOUT_MS,
+    });
     const cleanupPending = await UploadCleanerRepository.hasPendingForManagerReport(id);
     return { status: "CANCELLED", cancelled: true, photosDeleted: cleanup.filesDeleted, cleanupPending };
   }
