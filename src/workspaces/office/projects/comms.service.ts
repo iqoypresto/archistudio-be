@@ -3,12 +3,15 @@ import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { ProjectReadService as ProjectService } from "../../../shared/projects/project-read.service.js";
+import { logger } from "../../../core/config/logger.config.js";
 import { StoredFileService } from "../../../shared/files/stored-file.service.js";
-import { StoredFileRepository } from "../../../shared/files/stored-file.repository.js";
+import { DriveStorageCleanupService } from "../../../shared/uploads/drive-storage-cleanup.service.js";
 import { Role, StoragePurpose, StorageTargetType } from "@prisma/client";
 import { assertCommsMutationAccess, assertCommsProjectMutable, formatCommsEntry } from "../../../shared/projects/comms.helper.js";
 import { CommsRepository } from "../../../shared/projects/comms.repository.js";
 import type { CommsEntryItem, CreateCommsDTO, UpdateCommsDTO } from "../../../shared/projects/comms.type.js";
+
+const USER_CLEANUP_TIMEOUT_MS = 5_000;
 
 export class CommsService extends CommsReadService {
 
@@ -66,6 +69,11 @@ export class CommsService extends CommsReadService {
       await CommsService.assertAttachment(existing.projectId, dto.attachment.storedFileId, actor.id);
     }
 
+    const staleAttachmentId = dto.attachment !== undefined && existing.attachmentStoredFileId &&
+      existing.attachmentStoredFileId !== (dto.attachment?.storedFileId ?? null)
+      ? existing.attachmentStoredFileId
+      : undefined;
+
     const updated = await CommsRepository.update(commsId, {
       ...(dto.entryDate && { entryDate: parseDateOnlyUtc(dto.entryDate) }),
       ...(dto.direction && { direction: dto.direction }),
@@ -75,10 +83,15 @@ export class CommsService extends CommsReadService {
         attachmentStoredFileId: dto.attachment?.storedFileId ?? null,
       }),
       updatedBy: { connect: { id: actor.id } },
-    });
-    if (dto.attachment !== undefined && existing.attachmentStoredFileId &&
-      existing.attachmentStoredFileId !== (dto.attachment?.storedFileId ?? null)) {
-      await StoredFileRepository.markDeletePending(existing.attachmentStoredFileId);
+    }, ...(staleAttachmentId ? [staleAttachmentId] : []));
+    if (staleAttachmentId) {
+      try {
+        await DriveStorageCleanupService.cleanupStoredFile(staleAttachmentId, {
+          timeoutMs: USER_CLEANUP_TIMEOUT_MS,
+        });
+      } catch (error) {
+        logger.warn("Comms attachment Drive cleanup is pending", { storedFileId: staleAttachmentId, error });
+      }
     }
     return formatCommsEntry(updated);
   }

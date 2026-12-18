@@ -8,6 +8,8 @@ import { ReportRepository } from "./report.repository.js";
 import { assertReportSubmissionAllowed } from "./report-submission.policy.js";
 
 const SESSION_HOURS = 24;
+const SUPERVISOR_CANCEL_MAX_FILES = 15;
+const SUPERVISOR_CANCEL_TIMEOUT_MS = 8_000;
 
 export class ReportUploadSessionService {
   static create(input: { areaId: string; reportDate: string }, user: AuthenticatedUser) {
@@ -47,7 +49,10 @@ export class ReportUploadSessionService {
     }
     if (status === UploadSessionStatus.CLEANED) return { cancelled: true, photosDeleted: 0, cleanupPending: false };
 
-    const result = await DriveStorageCleanupService.cleanupExpiredAndPending(sessionId);
+    const result = await DriveStorageCleanupService.cleanupExpiredAndPending(sessionId, undefined, {
+      maxFiles: SUPERVISOR_CANCEL_MAX_FILES,
+      timeoutMs: SUPERVISOR_CANCEL_TIMEOUT_MS,
+    });
     const cleanupPending = await UploadCleanerRepository.hasPendingForSession(sessionId);
     if (!cleanupPending) await ReportUploadSessionRepository.markCleaned(sessionId);
     return { cancelled: true, photosDeleted: result.filesDeleted, cleanupPending };

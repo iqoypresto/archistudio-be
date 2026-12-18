@@ -37,8 +37,8 @@ export async function deletePdfArtifact(row: PdfArtifactRow, signal: AbortSignal
   await PdfArtifactRepository.remove(row.key);
 }
 
-export async function cleanupPdfArtifacts(signal: AbortSignal) {
-  for (const row of await PdfArtifactRepository.expired()) {
+export async function cleanupPdfArtifacts(signal: AbortSignal, limit = 2) {
+  for (const row of await PdfArtifactRepository.expired(limit)) {
     if (signal.aborted) break;
     const token = await RuntimeLeaseRepository.claim(`pdf:${row.key}`, 120_000);
     if (!token) continue;

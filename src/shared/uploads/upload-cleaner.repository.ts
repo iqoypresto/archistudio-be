@@ -11,9 +11,10 @@ export class UploadCleanerRepository {
     } });
   }
 
-  static candidates(now: Date, limit: number, sessionId?: string, managerReportId?: string) {
+  static candidates(now: Date, limit: number, sessionId?: string, managerReportId?: string, excludeIds?: string[]) {
     return prisma.storedFile.findMany({ where: {
       status: { in: ["UPLOADING", "READY", "DELETE_PENDING"] },
+      ...(excludeIds?.length && { id: { notIn: excludeIds } }),
       ...(sessionId && { AND: [{ reportUploadSessionPhoto: { is: { sessionId } } }] }),
       ...(managerReportId && { targetType: "SITE_MANAGER_REPORT", targetId: managerReportId }),
       OR: [

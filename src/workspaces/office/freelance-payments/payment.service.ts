@@ -3,11 +3,14 @@ import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import { PayeeType, StoragePurpose, StorageTargetType } from "@prisma/client";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
+import { logger } from "../../../core/config/logger.config.js";
 import { StoredFileService } from "../../../shared/files/stored-file.service.js";
-import { StoredFileRepository } from "../../../shared/files/stored-file.repository.js";
+import { DriveStorageCleanupService } from "../../../shared/uploads/drive-storage-cleanup.service.js";
 import { assertOwnerPaymentAccess, formatPayeeItem, formatPaymentRecord, type RawPaymentRecord } from "./payment.helper.js";
 import { PaymentRepository } from "./payment.repository.js";
 import type { CreatePayeeDTO, CreatePaymentRecordDTO, GetPaymentPeopleQuery, GetPaymentRecordsQuery, PaymentPayeeItem, PaymentRecordItem, UpdatePaymentRecordDTO } from "./payment.type.js";
+
+const USER_CLEANUP_TIMEOUT_MS = 5_000;
 
 async function hydrateSingleRecord(record: RawPaymentRecord): Promise<PaymentRecordItem> {
   return formatPaymentRecord(record);
@@ -131,6 +134,11 @@ export class PaymentService {
       });
     }
 
+    const staleProofId = dto.proof !== undefined && existing.proofStoredFileId &&
+      existing.proofStoredFileId !== (dto.proof?.storedFileId ?? null)
+      ? existing.proofStoredFileId
+      : undefined;
+
     const updated = await PaymentRepository.updateRecord(recordId, {
       ...(dto.status && { status: dto.status }),
       ...(dto.amount !== undefined && { amount: dto.amount }),
@@ -141,9 +149,15 @@ export class PaymentService {
       ...(dto.proof !== undefined && {
         proofStoredFileId: dto.proof?.storedFileId ?? null,
       }),
-    });
-    if (dto.proof !== undefined && existing.proofStoredFileId && existing.proofStoredFileId !== (dto.proof?.storedFileId ?? null)) {
-      await StoredFileRepository.markDeletePending(existing.proofStoredFileId);
+    }, ...(staleProofId ? [staleProofId] : []));
+    if (staleProofId) {
+      try {
+        await DriveStorageCleanupService.cleanupStoredFile(staleProofId, {
+          timeoutMs: USER_CLEANUP_TIMEOUT_MS,
+        });
+      } catch (error) {
+        logger.warn("Payment proof Drive cleanup is pending", { storedFileId: staleProofId, error });
+      }
     }
     return hydrateSingleRecord(updated);
   }

@@ -14,7 +14,7 @@ describe("SM cancellation uses the same scoped storage cleanup protocol", () => 
   it("commits cancellation before attempting cleanup, with only this report as scope", async () => {
     const result = await ManagerContextService.cancel(user, "report");
     expect(sessions.cancel).toHaveBeenCalledWith("report", "sm");
-    expect(cleanup.cleanupExpiredAndPending).toHaveBeenCalledWith(undefined, "report");
+    expect(cleanup.cleanupExpiredAndPending).toHaveBeenCalledWith(undefined, "report", { maxFiles: 20, timeoutMs: 8_000 });
     expect(vi.mocked(sessions.cancel).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(cleanup.cleanupExpiredAndPending).mock.invocationCallOrder[0]!);
     expect(result).toMatchObject({ cancelled: true, photosDeleted: 1, cleanupPending: false });
   });

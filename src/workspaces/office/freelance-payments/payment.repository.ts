@@ -1,4 +1,4 @@
-import { Prisma, type PayeeType, type PaymentStatus } from "@prisma/client";
+import { Prisma, StoredFileStatus, type PayeeType, type PaymentStatus } from "@prisma/client";
 import { prisma } from "../../../core/config/prisma.client.js";
 import { payeeWithPaymentsSelect, paymentRecordSelect, type RawPayeeRecord, type RawPaymentRecord } from "./payment.helper.js";
 
@@ -131,15 +131,30 @@ export class PaymentRepository {
     }
   }
 
-  /** Memperbarui catatan pembayaran yang ada (US-17, BR-36). */
+  /** Memperbarui catatan pembayaran yang ada dan menandai bukti lama DELETE_PENDING secara atomik (US-17, BR-36). */
   static async updateRecord(
     id: string,
     data: Prisma.PaymentRecordUpdateInput,
+    staleProofId?: string,
   ): Promise<RawPaymentRecord> {
-    return prisma.paymentRecord.update({
-      where: { id },
-      data,
-      select: paymentRecordSelect,
+    if (!staleProofId) {
+      return prisma.paymentRecord.update({
+        where: { id },
+        data,
+        select: paymentRecordSelect,
+      });
+    }
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.paymentRecord.update({
+        where: { id },
+        data,
+        select: paymentRecordSelect,
+      });
+      await tx.storedFile.updateMany({
+        where: { id: staleProofId, status: StoredFileStatus.READY },
+        data: { status: StoredFileStatus.DELETE_PENDING },
+      });
+      return updated;
     });
   }
 }

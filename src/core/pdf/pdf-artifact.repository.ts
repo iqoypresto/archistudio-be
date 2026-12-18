@@ -21,7 +21,7 @@ export class PdfArtifactRepository {
   static async remove(key: string) {
     await prisma.$executeRaw(Prisma.sql`DELETE FROM pdf_artifacts WHERE key = ${key}`);
   }
-  static expired() {
-    return prisma.$queryRaw<PdfArtifactRow[]>(Prisma.sql`SELECT ${SELECT} FROM pdf_artifacts WHERE expires_at <= now() ORDER BY expires_at LIMIT 2`);
+  static expired(limit = 2) {
+    return prisma.$queryRaw<PdfArtifactRow[]>(Prisma.sql`SELECT ${SELECT} FROM pdf_artifacts WHERE expires_at <= now() ORDER BY expires_at LIMIT ${limit}`);
   }
 }

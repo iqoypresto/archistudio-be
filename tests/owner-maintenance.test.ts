@@ -20,11 +20,19 @@ describe("maintenance tanpa cron", () => {
     expect(await OwnerMaintenanceService.cleanup({ role: "OWNER" } as never)).toMatchObject({ skipped: true });
     expect(clean).not.toHaveBeenCalled();
   });
-  it("referensi bisnis yang muncul setelah pemilihan kandidat melindungi file", async () => {
+  it("meneruskan batas atas batch besar (100) ke DriveStorageCleanupService saat lease tersedia", async () => {
+    vi.spyOn(RuntimeLeaseRepository, "claim").mockResolvedValue("lease-token");
+    const clean = vi.spyOn(DriveStorageCleanupService, "cleanupExpiredAndPending").mockResolvedValue({ filesDeleted: 8, failures: 0 });
+    expect(await OwnerMaintenanceService.cleanup({ role: "OWNER" } as never)).toEqual({ skipped: false, filesDeleted: 8, failures: 0 });
+    expect(clean).toHaveBeenCalledWith(undefined, undefined, { maxFiles: 100 });
+  });
+  it("referensi bisnis yang muncul setelah pemilihan kandidat melindungi file (termasuk bukti pengeluaran ke-2..10)", async () => {
     const tx = { $queryRaw: vi.fn().mockResolvedValue([]), reportUploadSessionPhoto: { findMany: vi.fn().mockResolvedValue([]) },
       storedFile: { findUnique: vi.fn().mockResolvedValue({ id: "f", status: "READY", commsEntry: { id: "linked" } }), update: vi.fn() } };
     vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => Promise<unknown>) => callback(tx)) as never);
     expect(await UploadCleanerRepository.claim("f", new Date())).toBeNull();
+    tx.storedFile.findUnique.mockResolvedValueOnce({ id: "exp-2", status: "READY", expensePhoto: { id: "proof-2" } });
+    expect(await UploadCleanerRepository.claim("exp-2", new Date())).toBeNull();
     expect(tx.storedFile.update).not.toHaveBeenCalled();
   });
 });
