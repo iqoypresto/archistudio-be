@@ -1,4 +1,5 @@
 import { verifyAssignmentLocks, verifyLongHistory } from "./upload-concurrency-lock-check.js";
+import { verifyExpenseProofGuards } from "./expense-proof-guard-check.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -27,9 +28,12 @@ async function main() {
     await scoped.query(ddl);
     const migration = readFileSync("prisma/migrations/202612090001_upload_integrity/migration.sql", "utf8");
     await scoped.query(migration.slice(migration.indexOf("CREATE FUNCTION")));
+    const expenseProofMigration = readFileSync("prisma/migrations/20261218120000_expense_proofs_integrity/migration.sql", "utf8");
+    await scoped.query(expenseProofMigration);
     const { prisma } = await import("../src/core/config/prisma.client.js"); client = prisma;
     await verifyReservations(prisma);
     await verifyAttachCancel(scoped, prisma);
+    await verifyExpenseProofGuards(scoped, prisma);
     await verifyAssignmentLocks(scoped, prisma);
     await verifyLongHistory(scoped, prisma);
     process.stdout.write("PASS: actual PostgreSQL slot concurrency, submit/cancel and cross-module file guards\n");
