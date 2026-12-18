@@ -69,7 +69,7 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
     expect(serialized).not.toContain("(UTC)");
   });
 
-  it("[US-15 / BR-30] menghasilkan buffer biner PDF dengan format nama file LH-KODE-YYYYMMDD", async () => {
+  it("[US-15 / BR-30] menghasilkan buffer biner PDF dengan nama project dan tanggal manusiawi", async () => {
     vi.spyOn(ReportArchiveService, "process").mockResolvedValue(undefined);
     const createdAt = new Date("2026-11-01T00:00:00.000Z");
     const updatedAt = new Date("2026-11-05T00:00:00.000Z");
@@ -139,7 +139,7 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
 
     const result = await PdfExportService.generateDailyReportPdf("proj-1", "2026-11-05");
 
-    expect(result.filename).toBe("LH-VLA01-20261105.pdf");
+    expect(result.filename).toBe("VLA01 - Laporan Harian - 5 Nov 2026.pdf");
     expect(result.buffer).toBeInstanceOf(Buffer);
     expect(result.buffer.length).toBeGreaterThan(100);
   }, 20_000);

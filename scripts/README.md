@@ -1,5 +1,13 @@
 # Scripts development BE
 
+## Benchmark create project sampai seluruh folder siap
+
+`node --require tsx/cjs scripts/benchmark-project-storage.ts --run-live-fixtures` membuat tiga project sementara melalui service asli, menjalankan worker sementara, memverifikasi tujuh folder tiap project, lalu membersihkan hanya fixture milik skrip. Ini menulis DB dan Drive; perlu izin operasi live fixture. Folder uji kosong dipindahkan ke Trash, bukan dihapus permanen. Menolak jika ada job belum selesai sebelum mulai. Bukti privat tersimpan di `.local-backups/storage-benchmark-*/`; jika terputus, tinjau `fixtures.json` sebelum cleanup manual. [Hasil dan batas pengukuran](../docs/UJI-WAKTU-DAN-FE-TUNGGU-FOLDER-2026-12-18.md).
+
+## Folder Drive dan worker — 18 Desember 2026
+
+`drive:folders`, `drive:migrate-folders`, `drive:verify-folders`, dan `drive:rename-files` dijelaskan pada [runbook](../docs/runbooks/drive-folders-and-naming.md). Default preview/read-only; apply wajib root eksplisit, pemindahan/rename wajib log NDJSON. Worker berada pada `src/storage-worker.ts` melalui `storage:worker` / `storage:drain`, terpisah dari request API. Script `verify-drive-storage-concurrency.ts` membuat DB/DDL lokal disposable dan **belum dijalankan, menunggu human gate**. Jangan mengeksekusi script apply terhadap DB/Drive operasional sebagai tes unit.
+
 Folder ini tetap disimpan di Git untuk kebutuhan development. Server tidak menjalankannya otomatis.
 
 | Script | Fungsi | Efek jika dijalankan |

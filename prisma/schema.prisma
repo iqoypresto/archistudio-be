@@ -173,6 +173,8 @@ model RateLimitBucket {
   @@map("rate_limit_buckets")
 }
 model Project {
+  driveFolders DriveFolder[]
+  driveStorageJobs DriveStorageJob[]
   id              String        @id @default(uuid())
   code            String        @unique
   name            String
@@ -194,6 +196,70 @@ model Project {
   expenses Expense[]
   @@index([status, deletedAt])
   @@map("projects")
+}
+
+enum DriveFolderStatus {
+  PLANNED
+  READY
+  BLOCKED
+}
+
+enum DriveStorageJobKind {
+  GLOBAL_SYNC
+  PROJECT_SYNC
+}
+
+enum DriveStorageJobStatus {
+  PENDING
+  RUNNING
+  RETRY_WAIT
+  DONE
+  BLOCKED
+}
+
+/// Operational storage registry; US-04/US-31, private storage BR-41.
+model DriveFolder {
+  id String @id @default(uuid())
+  rootDriveFolderId String @map("root_drive_folder_id")
+  scopeKey String @map("scope_key")
+  projectId String? @map("project_id")
+  purpose StoragePurpose?
+  driveFolderId String @unique @map("drive_folder_id")
+  parentDriveFolderId String @map("parent_drive_folder_id")
+  folderName String @map("folder_name")
+  status DriveFolderStatus @default(PLANNED)
+  lastVerifiedAt DateTime? @map("last_verified_at") @db.Timestamptz(3)
+  lastErrorCode String? @map("last_error_code")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@unique([rootDriveFolderId, scopeKey])
+  @@index([projectId])
+  @@map("drive_folders")
+}
+
+/// Durable provisioning, independent of browser/request lifetime; US-04/US-31.
+model DriveStorageJob {
+  id String @id @default(uuid())
+  rootDriveFolderId String @map("root_drive_folder_id")
+  scopeKey String @map("scope_key")
+  kind DriveStorageJobKind
+  projectId String? @map("project_id")
+  status DriveStorageJobStatus @default(PENDING)
+  requestedVersion Int @default(1) @map("requested_version")
+  completedVersion Int @default(0) @map("completed_version")
+  attemptCount Int @default(0) @map("attempt_count")
+  nextRunAt DateTime @default(now()) @map("next_run_at") @db.Timestamptz(3)
+  lastErrorCode String? @map("last_error_code")
+  lockToken String? @map("lock_token")
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@unique([rootDriveFolderId, scopeKey, kind])
+  @@index([status, nextRunAt])
+  @@index([status, lockedUntil])
+  @@map("drive_storage_jobs")
 }
 
 model Area {

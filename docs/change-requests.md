@@ -1,5 +1,13 @@
 # 08 — Change Request Log: ArchiStudio Internal Office
 
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Keputusan rancangan storage — 18 Desember 2026
+
+Status: **source lokal tersedia pada feat/storage-drive-folders-naming; generate/migrate selesai, deploy aplikasi belum dilakukan**. [Dokumen lengkap](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md) mengganti lazy folder saat upload dengan pekerjaan persisten yang dipicu create project: folder project dahulu, lalu enam kategori berurutan; UI menunggu transaksi DB saja. Menambah registry folder dan antrean job teknis, nama file manusiawi, migrasi/rename terpisah dengan NDJSON, dan verifikasi Drive. Mengurangi default upload ke root dan retry READY non-gambar yang tidak aman. Backup tetap Owner; [Developer khusus backup](RANCANGAN-ROLE-DEVELOPER-BACKUP-2026-12-18.md) tahap terpisah. Catatan ini tidak memberi nomor CR/BR baru secara sepihak dan tidak menyatakan tes fitur telah lulus.
+
 > Log terstruktur seluruh *Change Request (CR)* sesuai **Hybrid Waterfall–Agile Change Request Protocol (Tier 1–4)**.
 > Setiap revisi dicatat secara delta agar jejak perubahan tetap sinkron dengan `docs/02-prd.md`, `docs/05-api-contract.md`, dan `docs/06-ui-design.md`.
 

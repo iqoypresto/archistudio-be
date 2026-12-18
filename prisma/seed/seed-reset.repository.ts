@@ -1,7 +1,9 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 /** All application tables only. Never touches Supabase-owned schemas or migration history. */
 export async function resetSeedTables(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw(Prisma.sql`DELETE FROM drive_storage_jobs`);
+  await tx.$executeRaw(Prisma.sql`DELETE FROM drive_folders`);
   await tx.siteManagerReportSubmission.deleteMany();
   await tx.siteManagerReportPhoto.deleteMany();
   await tx.siteManagerReport.deleteMany();

@@ -1,5 +1,13 @@
 # 04 — Basis data dan ERD saat ini
 
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Delta skema yang dirancang — 18 Desember 2026
+
+**Schema dan SQL additive sudah ditulis; generate/migrate pada database target telah berhasil.** [Rancangan storage](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md) menambah `DriveFolder` (unique root+scope, unique drive ID, status PLANNED/READY/BLOCKED) dan `DriveStorageJob` (antrean provisioning/sync, lease token, versi permintaan, retry). Project mendapat relasi ke registry/job; status bisnis tidak diubah menjadi status storage. Create/update nama project dan enqueue berada dalam transaksi pendek tanpa HTTP. Tidak ada tabel jurnal migrasi file; NDJSON dipakai untuk intent/hasil migrasi dan rename historis. Tidak ada enum DEVELOPER pada paket ini. Field, indeks, transisi dan gate migrasi dirinci dalam rancangan tersebut; schema dan ERD baseline di bawah belum mencerminkan implementasi baru.
+
 ## Integritas finalisasi laporan - 14 Desember 2026
 
 Paket ini tidak mengubah schema, enum, relasi, indeks, migrasi atau seed. SiteManagerReportSubmission dan sesi SPV tetap menjadi penanda lifecycle/idempotensi; transaksi mengikat laporan, foto dan perubahan status secara atomik. Kegagalan sebelum commit membatalkan seluruh perubahan transaksi, sementara file READY yang selesai diunggah sebelumnya dapat dipakai ulang oleh retry yang sah.

@@ -4,6 +4,7 @@ import { encryptDriveSessionUri } from "../../core/storage/drive-session.crypto.
 import { ResponseError } from "../../core/errors/response-error.util.js";
 import { UploadSessionRepository } from "./upload-session.repository.js";
 import { UploadReservationRepository } from "./upload-reservation.repository.js";
+import { inspectUploadFolderFailure } from "../../core/storage/drive-folder-failure.service.js";
 
 export async function initializeDriveSession(sessionId: string, userId: string) {
   const key = `init:${sessionId}`;
@@ -16,11 +17,12 @@ export async function initializeDriveSession(sessionId: string, userId: string) 
     const file = current.storedFile;
     let uri: string | undefined;
     try {
-      uri = await createDriveUploadSession({ fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes }, AbortSignal.timeout(30_000));
+      uri = await createDriveUploadSession({ fileName: file.fileName, mimeType: file.mimeType, sizeBytes: file.sizeBytes, folderId: file.driveFolderId }, AbortSignal.timeout(30_000));
       if (!await UploadReservationRepository.bindUri(sessionId, encryptDriveSessionUri(uri))) throw new ResponseError("INVALID_FILE_REFERENCE");
     } catch (error) {
       if (uri) await cancelDriveUploadSession(uri).catch(() => undefined);
       await UploadSessionRepository.markCancelled(sessionId);
+      await inspectUploadFolderFailure(file.driveFolderId, error);
       throw error;
     }
   } finally { await RuntimeLeaseRepository.release(key, token).catch(() => undefined); }

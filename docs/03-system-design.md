@@ -1,5 +1,15 @@
 # 03 — Desain sistem E2E saat ini
 
+**Revisi terbaru:** FE Owner/Admin menunggu 7/7 folder siap melalui endpoint DB-only `GET /office/projects/:id/storage-status` setiap 2 detik selama PREPARING. POST tetap singkat dan worker tetap terpisah. Tidak ada schema baru. [Hasil pengukuran dan implementasi](UJI-WAKTU-DAN-FE-TUNGGU-FOLDER-2026-12-18.md) menggantikan keputusan lama tanpa polling FE.
+
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Rancangan storage disetujui — 18 Desember 2026
+
+**Implementasi lokal tersedia; belum diaktifkan pada DB/Drive:** [folder Drive dan penamaan file](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Targetnya transaksi project+job, worker persisten terpisah, parent project lebih dahulu, enam subfolder berurutan, ID folder tetap melalui registry tanpa lease folder. Upload tidak melakukan provisioning. Bootstrap HR/cache dan backfill project existing mendahului cutover; completion READY non-gambar diperkuat sebelum migrasi online. Host worker/scheduler otomatis harus diverifikasi sebelum rilis. Ini menambahkan pekerjaan background provisioning; uraian tanpa cron/worker pada cleaner existing di bawah bukan larangan untuk perubahan yang kini disetujui. Core hanya adapter Drive; orkestrasi lintas project/storage berada di shared. [Developer backup](RANCANGAN-ROLE-DEVELOPER-BACKUP-2026-12-18.md) tetap tahap terpisah.
+
 ## Arsitektur pengiriman dan validasi foto SM/SPV - 14 Desember 2026
 
 SM memakai `ManagerReportTransferOverlay`, visual Lottie terpisah, dan `ManagerReportSuccessOverlay` khusus SM. Hook tetap menangani upload/save/reconcile/cancel; form menyimpan error validasi foto lokal terpisah dari error server. Base UI Dialog menjaga fokus; konten form diberi inert saat transfer. Reduced motion tidak memuat Lottie; asset/player gagal memakai ikon statis. Sukses Supervisor dan splash login Fields tidak diganti.

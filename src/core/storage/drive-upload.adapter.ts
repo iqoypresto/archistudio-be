@@ -1,6 +1,7 @@
 import { env } from "../config/env.config.js";
 import { ResponseError } from "../errors/response-error.util.js";
 import { driveRequest } from "./drive-api.client.js";
+import { assertDriveResponse } from "./drive-error.js";
 
 export interface DriveFileMetadata {
   id?: string;
@@ -9,15 +10,17 @@ export interface DriveFileMetadata {
   size?: string;
   parents?: string[];
   md5Checksum?: string;
+  trashed?: boolean;
 }
 
-export async function createDriveApplicationFolder(name = "ArchiStudio Private Files"): Promise<string> {
+export async function createDriveApplicationFolder(name = "ArchiStudio Private Files", parentId?: string, signal?: AbortSignal): Promise<string> {
   const response = await driveRequest(
     "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType&supportsAllDrives=true",
     {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json; charset=UTF-8" },
-      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }),
+      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", ...(parentId && { parents: [parentId] }) }),
     },
   );
   if (!response.ok) throw new ResponseError("STORAGE_UNAVAILABLE");
@@ -56,6 +59,7 @@ export async function createDriveUploadSession(input: {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+  folderId?: string;
 }, signal?: AbortSignal): Promise<string> {
   const url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true";
   const response = await driveRequest(url, {
@@ -65,9 +69,10 @@ export async function createDriveUploadSession(input: {
       "X-Upload-Content-Type": input.mimeType,
       "X-Upload-Content-Length": String(input.sizeBytes),
     },
-    body: JSON.stringify({ name: input.fileName, mimeType: input.mimeType, parents: [requireFolderId()] }),
+    body: JSON.stringify({ name: input.fileName, mimeType: input.mimeType, parents: [input.folderId ?? requireFolderId()] }),
   });
   const uri = response.headers.get("location");
+  await assertDriveResponse(response);
   if (!response.ok || !uri || !isSessionUriAllowed(uri)) throw new ResponseError("STORAGE_UNAVAILABLE");
   return uri;
 }

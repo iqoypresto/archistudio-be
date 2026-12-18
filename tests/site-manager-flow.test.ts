@@ -1,6 +1,6 @@
 vi.mock("../src/shared/uploads/upload-init.service.js", () => ({ initializeDriveSession: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../src/shared/uploads/upload-reservation.repository.js", () => ({
-  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true) },
+  UploadReservationRepository: { bindUri: vi.fn().mockResolvedValue(true), findReusable: vi.fn().mockResolvedValue(null) },
 }));
 import { AUTH_COOKIES } from "../src/core/security/cookie.util.js";
 import { ProjectStatus, ReportStatus, Role, StoredFileStatus } from "@prisma/client";
@@ -21,19 +21,16 @@ import * as driveUploadAdapter from "../src/core/storage/drive-upload.adapter.js
 import { invokeApp } from "./helpers/invoke-app.helper.js";
 import { mockProjectAccessMeta } from "./helpers/project-access-meta.helper.js";
 import { makeReportRecord } from "./helpers/report-fixture.helper.js";
-
+import { mockStorageReady } from "./helpers/storage-ready.fixture.js";
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
-
 interface ApiEnvelope<T = unknown> {
   success: boolean;
   data?: T;
   error?: { code: string; message: string };
 }
-
 const PROJ_ID = "11111111-1111-4111-8111-111111111111";
 const SM_ID = "22222222-2222-4222-8222-222222222222";
 const now = new Date("2026-11-24T00:00:00.000Z");
-
 const ownerActor: AuthenticatedUser = { id: "u-owner", role: Role.OWNER, username: "owner", name: "Owner", jobTitle: "Owner" };
 const adminActor: AuthenticatedUser = { id: "u-admin", role: Role.ADMIN, username: "admin", name: "Admin", jobTitle: "Admin" };
 const smActor: AuthenticatedUser = { id: SM_ID, role: Role.SITE_MANAGER, username: "sm1", name: "Budi SM", jobTitle: "Site Manager" };
@@ -99,6 +96,7 @@ describe("REV-01..REV-04 Site Manager Flow, Area Assignment & Comms Access", () 
   });
 
   it("Comms attachment dapat dibuat OWNER/ADMIN; role field hanya membaca", async () => {
+    mockStorageReady(); vi.spyOn(UploadRepository, "findProjectFileContext").mockResolvedValue({ id: PROJ_ID, code: "PROJECT" });
     mockProjectAccessMeta({ id: PROJ_ID, timezone: "Asia/Jakarta" });
     vi.spyOn(UploadRepository, "projectAcceptsFiles").mockResolvedValue(true);
     vi.spyOn(driveUploadAdapter, "createDriveUploadSession").mockResolvedValue("https://www.googleapis.com/upload/drive/v3/files?upload_id=session-1");

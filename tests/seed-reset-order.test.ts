@@ -11,7 +11,13 @@ describe("Reset seluruh tabel aplikasi mengikuti relasi Prisma", () => {
     const tx = Object.fromEntries(models.map(model => [model[0]!.toLowerCase() + model.slice(1), {
       deleteMany: vi.fn(async () => { calls.push(model); return { count: 0 }; }),
     }]));
-    await resetSeedTables(tx as unknown as Prisma.TransactionClient);
+    const execute = vi.fn(async (sql: Prisma.Sql) => {
+      if (sql.sql.includes("drive_storage_jobs")) calls.push("DriveStorageJob");
+      else if (sql.sql.includes("drive_folders")) calls.push("DriveFolder");
+      else throw new Error("Unexpected reset SQL");
+      return 0;
+    });
+    await resetSeedTables({ ...tx, $executeRaw: execute } as unknown as Prisma.TransactionClient);
     expect(calls.slice().sort()).toEqual(models.slice().sort());
     const edges = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
       .flatMap(model => [...model[2]!.matchAll(/^\s*\w+\s+(\w+)\??\s+@relation\([^\n]*fields:/gm)]

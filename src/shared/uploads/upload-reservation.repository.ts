@@ -7,6 +7,11 @@ import { lockReportUpload } from "./upload-lock.repository.js";
 import type { CreateStoredUploadInput } from "./upload-session.repository.js";
 
 export class UploadReservationRepository {
+  static async findReusable(input: Pick<CreateStoredUploadInput, "requestId" | "uploadedById" | "targetId" | "purpose" | "targetType" | "targetQualifier" | "mimeType" | "sizeBytes">) {
+    if (!input.requestId) return null;
+    const prior = await prisma.driveUploadSession.findUnique({ where: { id: input.requestId }, include: { storedFile: true } });
+    return prior ? UploadReservationRepository.reuse(prior, input) : null;
+  }
   static reserve(input: CreateStoredUploadInput) {
     return prisma.$transaction(async (tx) => {
       // Serializes accounting; NO KEY UPDATE remains compatible with foreign-key KEY SHARE during submit.
@@ -46,7 +51,7 @@ export class UploadReservationRepository {
 
   private static reuse(prior: NonNullable<Awaited<ReturnType<typeof prisma.driveUploadSession.findUnique>>> & {
     storedFile: Prisma.StoredFileGetPayload<Record<string, never>>;
-  }, input: CreateStoredUploadInput) {
+  }, input: Pick<CreateStoredUploadInput, "uploadedById" | "targetId" | "purpose" | "targetType" | "targetQualifier" | "mimeType" | "sizeBytes">) {
     const file = prior.storedFile;
     if (file.uploadedById !== input.uploadedById || file.targetId !== input.targetId ||
       file.purpose !== input.purpose || file.targetType !== input.targetType || file.targetQualifier !== input.targetQualifier ||

@@ -8,11 +8,13 @@ import { ReportUploadSessionService } from "../src/shared/reporting/report-uploa
 import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
 import type { AuthenticatedUser } from "../src/core/security/express.js";
 import { AREA_ID, SESSION_ID, STORED_FILE_ID, mockArea } from "./helpers/upload-target.fixture.js";
+import { mockStorageReady } from "./helpers/storage-ready.fixture.js";
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: {} }));
 const user = { id: "sm-1", role: Role.SITE_MANAGER } as AuthenticatedUser;
 const file = { fileName: "IMG_original.png", contentType: "image/png", fileSizeBytes: 1000 };
 const body = { purpose: "site-manager-report-photo" as const, areaId: AREA_ID, reportId: SESSION_ID, photoOrder: 3, file };
 function reserve() {
+  mockStorageReady();
   return vi.spyOn(UploadSessionRepository, "create").mockImplementation(async input => ({
     storedFile: { id: STORED_FILE_ID, fileName: input.fileName },
     uploadSession: { id: SESSION_ID, expiresAt: new Date("2026-12-15"), sessionUriCiphertext: "initialized" },
@@ -26,10 +28,10 @@ function session(type: "WEEKLY" | "URGENT") {
 }
 afterEach(() => vi.restoreAllMocks());
 describe("SM photo names use validated session context", () => {
-  it.each([["WEEKLY", "20261207"], ["URGENT", "20261214"]] as const)("names %s photos from server date and area", async (type, date) => {
+  it.each([["WEEKLY", "Minggu 7 Des 2026", "Laporan SM"], ["URGENT", "14 Des 2026", "Laporan SM Mendesak"]] as const)("names %s photos from server date and area", async (type, date, label) => {
     const area = mockArea("sm-1"); const checked = session(type); const reservation = reserve();
     const result = await UploadService.createSession(body, user);
-    expect(result.fileName).toMatch(new RegExp(`^RPT-VLA01-QA-AREA-${date}-P03-[A-F0-9]{6}\\.png$`));
+    expect(result.fileName).toMatch(new RegExp(`^${date} - VLA01 - Area QA-AREA - ${label} - Foto 03 - [A-F0-9]{6}\\.png$`));
     expect(reservation.mock.calls[0]?.[0]).toMatchObject({ fileName: result.fileName, purpose: "SITE_MANAGER_REPORT_PHOTO", targetId: SESSION_ID });
     expect(area).toHaveBeenCalledTimes(1); expect(checked).toHaveBeenCalledTimes(1);
     expect(checked).toHaveBeenCalledWith(SESSION_ID, user.id, AREA_ID);
@@ -39,7 +41,7 @@ describe("SM photo names use validated session context", () => {
     const first = await UploadService.createSession(body, user);
     const replacement = await UploadService.createSession({ ...body, file: { ...file, fileName: "replacement.png" } }, user);
     expect(first.fileName).not.toBe(replacement.fileName);
-    expect(replacement.fileName).toMatch(/^RPT-VLA01-QA-AREA-20261214-P03-[A-F0-9]{6}\.png$/);
+    expect(replacement.fileName).toMatch(/^14 Des 2026 - VLA01 - Area QA-AREA - Laporan SM Mendesak - Foto 03 - [A-F0-9]{6}\.png$/);
   });
   it("accepts photo positions 1-20, rejects invalid positions, and supports older clients", async () => {
     const schema = UploadValidation.BODY.fieldAttachmentSession;
@@ -48,7 +50,7 @@ describe("SM photo names use validated session context", () => {
     mockArea("sm-1"); session("WEEKLY"); reserve();
     const parsed = schema.parse({ ...body, photoOrder: undefined });
     const result = await UploadService.createSession(parsed, user);
-    expect(result.fileName).toContain("-P01-");
+    expect(result.fileName).toContain(" - Foto 01 - ");
   });
   it("does not accept Supervisor through the SM upload target", async () => {
     mockArea("sup-1"); const checked = session("WEEKLY");
@@ -60,6 +62,6 @@ describe("SM photo names use validated session context", () => {
     vi.spyOn(ReportUploadSessionService, "assertCanSign").mockResolvedValue(undefined as never);
     vi.spyOn(UploadRepository, "countReportSessionPhotos").mockResolvedValue(0);
     const result = await UploadService.createSession({ areaId: AREA_ID, reportSessionId: SESSION_ID, reportDate: "2026-11-16", photoOrder: 2, file }, { ...user, id: "sup-1", role: Role.SUPERVISOR });
-    expect(result.fileName).toMatch(/^RPT-VLA01-QA-AREA-20261116-P02-[A-F0-9]{6}\.png$/);
+    expect(result.fileName).toMatch(/^16 Nov 2026 - VLA01 - Area QA-AREA - Laporan SPV - Foto 02 - [A-F0-9]{6}\.png$/);
   });
 });

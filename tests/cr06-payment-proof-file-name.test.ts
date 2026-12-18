@@ -7,6 +7,7 @@ import { buildPaymentProofFileName } from "../src/shared/uploads/payment-proof-f
 import { UploadRepository } from "../src/shared/uploads/upload.repository.js";
 import { UploadSessionRepository } from "../src/shared/uploads/upload-session.repository.js";
 import { invokeApp } from "./helpers/invoke-app.helper.js";
+import { mockStorageReady } from "./helpers/storage-ready.fixture.js";
 
 const mockProjectFindFirst = vi.hoisted(() => vi.fn());
 vi.mock("../src/core/config/prisma.client.js", () => ({
@@ -43,7 +44,7 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
     mockProjectFindFirst.mockReset();
   });
 
-  it("membentuk format BP-{AGT|FRL}-{NAMA}-{YYYYMMDD}-{6HEX}.{ext} dengan normalisasi WIB & fallback", () => {
+  it("membentuk nama manusiawi dengan tanggal unggah WIB, jenis penerima, ekstensi dan suffix", () => {
     // 2026-12-16 17:30 UTC === 2026-12-17 00:30 WIB (Asia/Jakarta)
     const wibNextDay = new Date("2026-12-16T17:30:00.000Z");
 
@@ -53,7 +54,7 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
       contentType: "image/jpeg",
       now: wibNextDay,
     });
-    expect(agentFile).toMatch(/^BP-AGT-BUDI-SANTOSO-20261217-[0-9A-F]{6}\.jpg$/);
+    expect(agentFile).toMatch(/^Bukti Bayar - Agent - Budi Santoso - Unggah 17 Des 2026 - [0-9A-F]{6}\.jpg$/);
 
     const freelanceFile = buildPaymentProofFileName({
       payeeType: PayeeType.FREELANCE,
@@ -61,7 +62,7 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
       contentType: "image/png",
       now: wibNextDay,
     });
-    expect(freelanceFile).toMatch(/^BP-FRL-CV-KARYA-MANDIRI-INTERIO-20261217-[0-9A-F]{6}\.png$/);
+    expect(freelanceFile).toMatch(/^Bukti Bayar - Freelance - CV\. Karya & Màndiri — Interior Design Studio - Unggah 17 Des 2026 - [0-9A-F]{6}\.png$/);
 
     const trimmedHyphenFile = buildPaymentProofFileName({
       payeeType: PayeeType.FREELANCE,
@@ -69,7 +70,7 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
       contentType: "image/png",
       now: wibNextDay,
     });
-    expect(trimmedHyphenFile).toMatch(/^BP-FRL-PT-KARYA-MANDIRI-UTAMAS-20261217-[0-9A-F]{6}\.png$/);
+    expect(trimmedHyphenFile).toMatch(/^Bukti Bayar - Freelance - PT Karya Mandiri Utamas - Baru - Unggah 17 Des 2026 - [0-9A-F]{6}\.png$/);
 
     const fallbackFile = buildPaymentProofFileName({
       payeeType: PayeeType.AGENT,
@@ -77,10 +78,11 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
       contentType: "image/jpeg",
       now: wibNextDay,
     });
-    expect(fallbackFile).toMatch(/^BP-AGT-PAYEE-20261217-[0-9A-F]{6}\.jpg$/);
+    expect(fallbackFile).toMatch(/^Bukti Bayar - Agent - Penerima - Unggah 17 Des 2026 - [0-9A-F]{6}\.jpg$/);
   });
 
   it("POST /api/v1/uploads/sessions (payment-proof) mengabaikan nama file klien dan memakai nama server", async () => {
+    mockStorageReady();
     vi.spyOn(UploadRepository, "findPayeeForUpload").mockResolvedValue({
       id: PAYEE_ID,
       type: PayeeType.FREELANCE,
@@ -103,7 +105,7 @@ describe("CR-06.3 — Template Nama File Bukti Pembayaran & Upload Guard", () =>
     });
 
     expect(res.status).toBe(201);
-    expect(res.body.data?.fileName).toMatch(/^BP-FRL-CV-KARYA-MANDIRI-\d{8}-[0-9A-F]{6}\.png$/);
+    expect(res.body.data?.fileName).toMatch(/^Bukti Bayar - Freelance - CV Karya Mandiri - Unggah \d{1,2} [A-Za-z]{3} \d{4} - [0-9A-F]{6}\.png$/);
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         fileName: res.body.data?.fileName,

@@ -3,8 +3,9 @@ import type { StoredFile } from "@prisma/client";
 import { ResponseError } from "../errors/response-error.util.js";
 import { driveRequest } from "./drive-api.client.js";
 import type { DriveFileMetadata } from "./drive-upload.adapter.js";
+import { assertDriveResponse } from "./drive-error.js";
 
-const FILE_FIELDS = "id,name,mimeType,size,parents,md5Checksum";
+const FILE_FIELDS = "id,name,mimeType,size,parents,md5Checksum,trashed";
 const THUMBNAIL_TIMEOUT_MS = 10_000;
 
 interface DriveThumbnailMetadata {
@@ -38,7 +39,7 @@ export async function getDriveFileMetadata(fileId: string, signal?: AbortSignal)
   const response = await driveRequest(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${FILE_FIELDS}&supportsAllDrives=true`, { signal },
   );
-  if (!response.ok) throw new ResponseError("STORAGE_UNAVAILABLE");
+  await assertDriveResponse(response);
   return (await response.json()) as DriveFileMetadata;
 }
 
@@ -51,6 +52,7 @@ export function assertDriveFileMatchesStoredFile(
     ? metadata.parents?.length === 1
     : metadata.parents?.includes(file.driveFolderId);
   const valid =
+    !metadata.trashed &&
     metadata.id &&
     metadata.name === file.fileName &&
     metadata.mimeType === file.mimeType &&

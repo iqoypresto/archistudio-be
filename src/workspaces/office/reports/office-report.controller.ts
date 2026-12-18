@@ -1,3 +1,4 @@
+import { attachmentDisposition } from "../../../core/http/content-disposition.js";
 import type { Request, Response } from "express";
 import { COMMON_MESSAGES } from "../../../core/http/message.constant.js";
 import { ResponseHelper } from "../../../core/http/response.helper.js";
@@ -40,7 +41,7 @@ export class OfficeReportController {
     const file = await SingleReportPdfService.generateByReportId(id, req.user);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.setHeader("Content-Disposition", attachmentDisposition(file.filename));
     res.setHeader("Content-Length", file.buffer.length);
     res.end(file.buffer);
   }

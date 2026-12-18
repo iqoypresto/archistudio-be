@@ -8,14 +8,10 @@ import { toIsoDateOnly } from "../../../shared/reporting/report.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
 import type { PdfAreaReportData, PdfDocumentData } from "./pdf-export.type.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
+import { legacyReportPdfName, reportPdfName } from "./pdf-file-name.helper.js";
 
 export function sanitizeReportPdfFilename(reportNumber: string): string {
-  const normalized = reportNumber
-    .replaceAll("/", "-")
-    .replace(/[^A-Za-z0-9._-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  return `${normalized || "laporan-harian"}.pdf`;
+  return legacyReportPdfName(reportNumber);
 }
 
 export class SingleReportPdfService {
@@ -30,7 +26,7 @@ export class SingleReportPdfService {
     const record = await OfficeReportRepository.findDetailById(reportId);
     if (!record) throw new ResponseError("RESOURCE_NOT_FOUND");
 
-    return cachedPdf(record, sanitizeReportPdfFilename(record.reportNumber), async (signal) => {
+    return cachedPdf(record, reportPdfName(record.area.project.code, toIsoDateOnly(record.reportDate), record.area.code), async (signal) => {
     assertPdfPhotoBudget(record.photos.map((photo) => photo.storedFile));
     const photos = await mapPdfPhotos(record.photos, 2, signal);
 

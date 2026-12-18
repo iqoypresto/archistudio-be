@@ -1,5 +1,11 @@
 # 00 — Konfigurasi proyek aktif
 
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+## Worker storage — implementasi lokal 18 Desember 2026
+
+`storage:worker` / `storage:worker:start` adalah proses provisioning terpisah dari API, memakai env BE yang sama; tidak ada secret frontend baru. Host persisten atau scheduler drain otomatis harus disiapkan sebelum aktivasi. Prisma generate/migrate menunggu persetujuan pengguna. Lihat [runbook](runbooks/drive-folders-and-naming.md).
+
 ## Paket laporan SM/SPV - 14 Desember 2026
 
 Perubahan ini tidak menambah package, kolom, migrasi atau seed. FE memakai `lottie-web` existing melalui dynamic import dan asset lokal `/animations/sm-report-upload.json`; animasi upload SM terpisah dari splash login Fields. Backend memakai Prisma untuk filter batch dengan SQL row lock existing.

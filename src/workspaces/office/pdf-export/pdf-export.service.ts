@@ -2,6 +2,7 @@ import { fetchProjectAndAreas } from "./pdf-export.repository.js";
 import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import { cachedPdf } from "../../../core/pdf/pdf-artifact.service.js";
+import { reportPdfName } from "./pdf-file-name.helper.js";
 import { renderPdf } from "../../../core/pdf/pdf-renderer.js";
 import { assertPdfPhotoBudget, mapPdfPhotos } from "./pdf-photo.helper.js";
 import { buildTemplateADefinition } from "./pdf-export.template-a.js";
@@ -67,8 +68,7 @@ export class PdfExportService {
       });
     }
 
-    const cleanDate = dateStr.replace(/-/g, "");
-    return cachedPdf({ project, dateStr }, `LH-${project.code}-${cleanDate}.pdf`, async (signal) => {
+    return cachedPdf({ project, dateStr }, reportPdfName(project.code, dateStr), async (signal) => {
     const exportAreas = project.areas.filter((area) => requiredAreas.some((required) => required.id === area.id));
     assertPdfPhotoBudget(exportAreas.flatMap((area) => area.reports.flatMap((report) =>
       report.photos.map((photo) => photo.storedFile),

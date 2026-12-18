@@ -7,10 +7,11 @@ import { downloadDriveFileBuffer } from "../storage/drive-file.adapter.js";
 import { cancelAndDeleteDriveUpload } from "../storage/drive-cleanup.adapter.js";
 import { encryptDriveSessionUri, decryptDriveSessionUri } from "../storage/drive-session.crypto.js";
 import { PdfArtifactRepository, type PdfArtifactRow } from "./pdf-artifact.repository.js";
+import { DriveFolderReadService } from "../storage/drive-folder-read.service.js";
 
 /** Call only after authorization and source queries; cache identity includes all printed source data. */
 export async function cachedPdf<T>(source: T, filename: string, build: (signal: AbortSignal) => Promise<Buffer>) {
-  const key = createHash("sha256").update(JSON.stringify({ template: "upload-v3", source })).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ template: "upload-v4-readable", source })).digest("hex");
   const token = await RuntimeLeaseRepository.claim(`pdf:${key}`, 120_000);
   if (!token) throw new ResponseError("CONFLICT", "PDF sedang disiapkan. Coba kembali sebentar.");
   const controller = new AbortController();
@@ -51,7 +52,8 @@ export async function cleanupPdfArtifacts(signal: AbortSignal, limit = 2) {
 }
 
 async function persistArtifact(key: string, filename: string, buffer: Buffer, signal: AbortSignal) {
-    const uri = await createDriveUploadSession({ fileName: filename, mimeType: "application/pdf", sizeBytes: buffer.length }, signal);
+    const folderId = await DriveFolderReadService.pdfCache();
+    const uri = await createDriveUploadSession({ fileName: filename, mimeType: "application/pdf", sizeBytes: buffer.length, folderId }, signal);
     try { await PdfArtifactRepository.reserve(key, buffer.length, encryptDriveSessionUri(uri)); }
     catch (error) { await cancelDriveUploadSession(uri, signal).catch(() => undefined); throw error; }
     let fileId: string | undefined;

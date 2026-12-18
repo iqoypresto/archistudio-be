@@ -5,6 +5,7 @@ import { ProjectController } from "./project.controller.js";
 export const projectRouter = Router();
 
 projectRouter.use(AuthMiddleware.authenticate);
+projectRouter.get("/:id/storage-status", AuthMiddleware.authorizeRoles("OWNER", "ADMIN"), ProjectController.getStorageStatus);
 
 projectRouter.get(
   "/",

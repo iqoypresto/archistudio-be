@@ -1,5 +1,23 @@
 # 05 — Kontrak API yang dimount
 
+## Kesiapan storage Owner/Admin — 18 Desember 2026
+
+GET `/api/v1/office/projects/:id/storage-status`, authentication existing, role OWNER/ADMIN. Read-only DB, tanpa Drive request atau requeue. Project tidak ditemukan: 404; role ditolak: 403. Respons sukses memakai envelope existing, data:
+
+```json
+{"state":"PREPARING","readyCount":3,"totalCount":7,"startedAt":"2026-12-18T12:00:00.000Z","retrying":false,"takingLonger":false,"projectName":"Villa Ubud"}
+```
+
+`state`: PREPARING selama antrean/loop/retry; READY hanya jika ketujuh scope persis READY dan tidak ada job BLOCKED; ATTENTION bila ada folder/job BLOCKED, job hilang dengan folder belum lengkap, atau job DONE tetapi folder belum lengkap. `startedAt` nullable jika job tidak ada. `takingLonger` berarti umur job lebih dari 60 detik, bukan pembatalan. Tidak mengekspos ID Drive atau error operasional. Create response tetap existing; FE menunggu kesiapan setelah POST commit. [Pengukuran dan alur FE](UJI-WAKTU-DAN-FE-TUNGGU-FOLDER-2026-12-18.md).
+
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Delta perilaku storage yang dirancang — 18 Desember 2026
+
+**Kode lokal tersedia; generate/migrate dan aktivasi belum dilakukan.** [Rancangan folder dan penamaan file](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md) mempertahankan DTO create project/upload dan auth cookie+CSRF. Create project akan mengembalikan sukses sesudah commit project+job tanpa menunggu Drive. Upload baru hanya memakai registry siap; belum siap mendapat `409 CONFLICT` dengan pesan penyimpanan sedang disiapkan, masalah folder terkonfirmasi memakai `STORAGE_UNAVAILABLE` sesuai katalog existing. Tidak ada folder ID/token Drive dikirim ke FE, endpoint polling baru, atau fallback root. Receipt `fileName` memakai label manusiawi; retry sesi mengembalikan nama/folder tersimpan. Completion READY non-gambar menjadi idempoten tanpa mengubah otorisasi/expiry. Worker adalah proses server-side terpisah. [Developer backup](RANCANGAN-ROLE-DEVELOPER-BACKUP-2026-12-18.md) belum menambah role, endpoint atau hak akses.
+
 ## Revisi akun dan daftar SPV — 15 Desember 2026
 
 Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-RIWAYAT-SPV-2026-12-15.md). Drawer akun bawah membuka Profil/Bantuan khusus SPV; navbar tetap existing. Laporan Tertunda memakai total respons server, kartu aktif Perlu Segera Dibuat dan antrean terkunci. DTO kewajiban menambah `requiredReportDate` dari server. Riwayat memakai kartu bertanggal/status/waktu kirim/Detail dengan pagination. Query detail SPV memaksa pemilik pada kondisi repository; daftar/penugasan tetap dari aktor sesi. Tidak ada endpoint atau schema baru.

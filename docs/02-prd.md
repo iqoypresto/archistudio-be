@@ -1,5 +1,15 @@
 # 02 — PRD dan status implementasi E2E
 
+**Revisi terbaru, US-04/US-31:** seluruh folder tetap dibuat sejak awal. Sesudah project tersimpan, FE Owner/Admin menunggu seluruh tujuh folder READY sebelum halaman kerja project tampil. Status/tanggal bisnis tetap existing. [Pengukuran langsung 18,56–19,77 detik dan implementasi](UJI-WAKTU-DAN-FE-TUNGGU-FOLDER-2026-12-18.md) menggantikan keputusan lama FE tidak menunggu Drive; POST sendiri tetap hanya menunggu transaksi DB.
+
+**Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
+
+Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
+
+## Rancangan storage disetujui — 18 Desember 2026
+
+**Implementasi lokal tersedia; generate/migrate selesai, deploy aplikasi belum dilakukan.** Pengguna menyetujui [revisi folder Drive dan penamaan file](RANCANGAN-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md): create project menyimpan project dan pekerjaan persisten secara atomik, FE tidak menunggu Drive; worker membuat folder project lalu enam subfolder berurutan dengan retry. Upload hanya membaca kesiapan/ID dari DB, tidak menyiapkan folder; belum siap ditolak sementara. Nama file baru lebih manusiawi, sedangkan migrasi lokasi dan rename historis dipisahkan. Kebutuhan merinci US-04, US-31 dan storage privat existing, tanpa nomor BR baru. Backup saat ini Owner saja; [role Developer khusus backup](RANCANGAN-ROLE-DEVELOPER-BACKUP-2026-12-18.md) adalah pekerjaan FE/BE terpisah dan belum menambah role aktif. Bagian status implementasi di bawah tetap menggambarkan baseline sampai paket dikerjakan.
+
 ## Revisi akun dan daftar SPV — 15 Desember 2026
 
 Acuan terbaru: [drawer profil, Laporan Harian dan Riwayat](REVISI-AKUN-LAPORAN-RIWAYAT-SPV-2026-12-15.md). Drawer akun bawah membuka Profil/Bantuan khusus SPV; navbar tetap existing. Laporan Tertunda memakai total respons server, kartu aktif Perlu Segera Dibuat dan antrean terkunci. DTO kewajiban menambah `requiredReportDate` dari server. Riwayat memakai kartu bertanggal/status/waktu kirim/Detail dengan pagination. Query detail SPV memaksa pemilik pada kondisi repository; daftar/penugasan tetap dari aktor sesi. Tidak ada endpoint atau schema baru.

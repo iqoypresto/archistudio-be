@@ -3,6 +3,13 @@ import { prisma } from "../../core/config/prisma.client.js";
 import { ResponseError } from "../../core/errors/response-error.util.js";
 
 export class UploadRepository {
+  static findReportFolderContext(reportId: string) {
+    return prisma.dailyReport.findFirst({ where: { id: reportId, status: "SUBMITTED" },
+      select: { id: true, reportDate: true, area: { select: { code: true, projectId: true, project: { select: { code: true } } } } } });
+  }
+  static findProjectFileContext(id: string) {
+    return prisma.project.findFirst({ where: { id, deletedAt: null }, select: { id: true, code: true } });
+  }
   static findPayeeForUpload(payeeId: string) {
     return prisma.externalPayee.findUnique({
       where: { id: payeeId },

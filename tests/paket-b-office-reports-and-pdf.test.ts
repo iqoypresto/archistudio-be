@@ -96,7 +96,7 @@ describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/pdf");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.headers["content-disposition"]).toContain('filename="LH-CLIENT26-A-20261201.pdf"');
+    expect(res.headers["content-disposition"]).toContain('filename="CLIENT26 - Area A - Laporan Harian - 1 Des 2026.pdf"');
     expect(res.rawBuffer.subarray(0, 4).toString("ascii")).toBe("%PDF");
   }, 20_000);
 
@@ -118,6 +118,6 @@ describe("Paket B — Office Unified Reports & Single Report PDF (E2E-11, E2E-12
 
     expect(notFound.status).toBe(404);
     expect(forbidden.status).toBe(403);
-    expect(sanitizeReportPdfFilename("LH/PROJ 01/A/../2026")).toBe("LH-PROJ-01-A-..-2026.pdf");
+    expect(sanitizeReportPdfFilename("LH/PROJ 01/A/../2026")).toBe("Laporan Harian - LH PROJ 01 A .. 2026.pdf");
   });
 });
