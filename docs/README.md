@@ -1,5 +1,11 @@
 # Dokumentasi Backend — ArchiStudio (`archistudio-backend`)
 
+## Panduan aplikasi existing terbaru — 21 Desember 2026
+
+[Dokumentasi ArchiStudio E2E](DOKUMENTASI-APLIKASI-ARCHISTUDIO-E2E-2026-12-21.md) memuat fitur empat role, alur FE–BE, aturan bisnis, tech stack dari lockfile, database/trigger, 140 route API, 50 halaman, storage/worker, keamanan, konfigurasi, tes, dan batas verifikasi operasional. Ini ringkasan lintas aplikasi berdasarkan source `develop`, dengan 435 tes BE dan 204 tes FE yang dijalankan ulang pada tanggal tersebut.
+
+Dokumen ini juga menjelaskan revisi terbaru: detail utama project menunggu tujuh folder READY melalui polling DB. Keterangan historis “tanpa menahan FE” di bawah mengacu keputusan sebelum revisi layar tunggu; request create tetap singkat dan worker tetap terpisah.
+
 **Pembaruan eksekusi 18 Desember 2026:** generate dan satu migrasi pending berhasil dijalankan setelah persetujuan pengguna. Seluruh 33 folder siap, 115 file dipindahkan dan 115 di-rename; verifikasi akhir bersih, dicatat pada [laporan eksekusi database dan Drive](EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Bagian gate awal di bawah merupakan riwayat sebelum persetujuan. Worker persisten hosting dan role Developer tetap belum diaktifkan.
 
 Catatan implementasi: [hasil kode, verifikasi dan human gate](IMPLEMENTASI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md).
