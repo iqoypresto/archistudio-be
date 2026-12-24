@@ -3,6 +3,8 @@ import { env } from "../src/core/config/env.config.js";
 import { runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
 import { DriveStorageJobRepository as Jobs, type StorageJob } from "../src/shared/storage/drive-storage-job.repository.js";
 import { DriveFolderRepository } from "../src/core/storage/drive-folder.repository.js";
+import { DriveError, DriveFolderBlockedError } from "../src/core/storage/drive-error.js";
+import * as driveParent from "../src/core/storage/drive-parent.adapter.js";
 import * as ensure from "../src/shared/storage/drive-folder-ensure.service.js";
 import * as drive from "../src/core/storage/drive-folder.adapter.js";
 import { PROJECT_PURPOSES } from "../src/core/storage/drive-folder.constants.js";
@@ -47,5 +49,62 @@ describe("Durable sequential worker", () => {
   it("refuses namespace mismatch without creating folders", async () => {
     vi.mocked(DriveFolderRepository.assertNamespace).mockResolvedValue(false);
     await runStorageJob(); expect(ensure.ensureDriveFolder).not.toHaveBeenCalled(); expect(Jobs.fail).toHaveBeenCalled();
+  });
+
+  it("bootstraps all global folders and accepts a caller-owned abort signal", async () => {
+    vi.mocked(Jobs.claim).mockResolvedValueOnce({ ...job, projectId: null, kind: "GLOBAL_SYNC" });
+    const signal = new AbortController().signal;
+    await expect(runStorageJob(signal)).resolves.toBe(true);
+    expect(vi.mocked(ensure.ensureDriveFolder).mock.calls.map(([plan]) => plan.scopeKey)).toEqual([
+      "ROOT_PROJECTS", "ROOT_HR", "HR_AGENT", "HR_FREELANCE", "PDF_CACHE",
+    ]);
+    expect(Jobs.complete).toHaveBeenCalledWith(expect.objectContaining({ kind: "GLOBAL_SYNC" }));
+  });
+
+  it("rejects missing project identifiers, missing projects, and invalid root metadata", async () => {
+    vi.mocked(Jobs.claim).mockResolvedValueOnce({ ...job, projectId: null });
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: null }), "STORAGE_UNAVAILABLE", false);
+
+    vi.mocked(Jobs.project).mockResolvedValueOnce(null);
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "RESOURCE_NOT_FOUND", true);
+
+    vi.mocked(drive.getDriveFolder).mockResolvedValueOnce({ id: "other-root", name: "Other", mimeType: drive.DRIVE_FOLDER_MIME });
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "STORAGE_UNAVAILABLE", false);
+  });
+
+  it("renames a project folder whose stored name is stale before creating purpose folders", async () => {
+    vi.mocked(ensure.ensureDriveFolder).mockImplementation(async plan => ({
+      ...plan, id: plan.scopeKey, driveFolderId: plan.scopeKey, projectId: plan.projectId ?? null,
+      purpose: plan.purpose ?? null, status: "READY", lastErrorCode: null,
+      folderName: plan.scopeKey === "PROJECT:project:ROOT" ? "Old name" : plan.folderName,
+    }));
+    const rename = vi.spyOn(driveParent, "renameDriveFile").mockResolvedValue(undefined);
+    const confirm = vi.spyOn(DriveFolderRepository, "confirmName").mockResolvedValue(1);
+
+    await runStorageJob();
+    expect(rename).toHaveBeenCalledWith("PROJECT:project:ROOT", "[AS-001] Bandung", expect.any(AbortSignal));
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ folderName: "Old name" }), "[AS-001] Bandung");
+    expect(Jobs.complete).toHaveBeenCalledWith(job);
+  });
+
+  it("records blocked and Drive API failures with their retry classifications", async () => {
+    vi.mocked(ensure.ensureDriveFolder).mockRejectedValueOnce(new DriveFolderBlockedError("invalidParent"));
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "invalidParent", true);
+
+    vi.mocked(ensure.ensureDriveFolder).mockRejectedValueOnce(new DriveError(403, "forbidden"));
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "403:forbidden", true);
+
+    vi.mocked(ensure.ensureDriveFolder).mockRejectedValueOnce(new DriveError(404, "notFound"));
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "404:notFound", false);
+
+    vi.mocked(ensure.ensureDriveFolder).mockRejectedValueOnce(new DriveError(429, "rateLimitExceeded"));
+    await runStorageJob();
+    expect(Jobs.fail).toHaveBeenLastCalledWith(job, "429:rateLimitExceeded", false);
   });
 });
