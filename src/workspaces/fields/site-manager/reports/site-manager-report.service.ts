@@ -36,13 +36,14 @@ export class SiteManagerReportService extends SiteManagerReportReadService {
     const saturday = addDaysToDateString(weekStart, 5);
     const dueDate = parseDateOnlyUtc(saturday);
     const [rows, reportProjects] = await Promise.all([SiteManagerReportRepository.findObligations(user.id, dueDate, parseDateOnlyUtc(weekStart)), SiteManagerReportRepository.findProjects(user.id)]);
-    const items = weeklyObligations(rows, weekStart, now);
-    const filtered = items.filter(item => !query.projectId || item.area.project.id === query.projectId);
-    const currentWeekMissing = items.filter(i => !i.reportId && i.weekStart === weekStart).length;
-    const overdueMissing = items.filter(i => !i.reportId && i.weekStart < weekStart).length;
+    const allItems = weeklyObligations(rows, weekStart, now);
+    const missing = allItems.filter(item => !item.reportId);
+    const filtered = missing.filter(item => !query.projectId || item.area.project.id === query.projectId);
+    const currentWeekMissing = missing.filter(i => i.weekStart === weekStart).length;
+    const overdueMissing = missing.filter(i => i.weekStart < weekStart).length;
     return { items: filtered.slice((query.page - 1) * query.pageSize, query.page * query.pageSize),
       summary: { currentWeekMissing, overdueMissing, totalMissing: currentWeekMissing + overdueMissing },
-      projects: [...new Map([...items.map(i => i.area.project), ...reportProjects].map(p => [p.id, p])).values()],
+      projects: [...new Map([...allItems.map(i => i.area.project), ...reportProjects].map(p => [p.id, p])).values()],
       meta: { page: query.page, pageSize: query.pageSize, totalItems: filtered.length,
         totalPages: Math.ceil(filtered.length / query.pageSize), hasNextPage: query.page * query.pageSize < filtered.length,
         hasPreviousPage: query.page > 1 } };

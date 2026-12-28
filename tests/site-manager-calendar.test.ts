@@ -18,7 +18,7 @@ describe("SM AC01–04: independent submission/timeliness and bounded historical
     const deadline = formatDeadlineLabel("2026-12-05T11:00:00.000Z");
     expect(deadline).toMatch(/Sabtu.*05 Des 2026.*18[.:]00 WIB/);
     expect(buildObligationDisplay("saved", "LATE")).toEqual({ statusTone: "submitted", statusLabel: "Terkirim terlambat", actionLabel: "Lihat Laporan" });
-    expect(buildObligationDisplay(null, "LATE").actionLabel).toBe("Buat Susulan");
+    expect(buildObligationDisplay(null, "LATE")).toEqual({ statusTone: "late", statusLabel: "Terlambat", actionLabel: "Buat Susulan" });
     expect(buildObligationDisplay(null, "DUE").actionLabel).toBe("Buat Laporan");
     const display = buildReportDisplay({
       type: "WEEKLY", routineWeekStart: new Date("2026-12-07"), routineWeekEnd: new Date("2026-12-13"),

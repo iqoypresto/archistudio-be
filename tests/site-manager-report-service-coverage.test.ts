@@ -73,6 +73,27 @@ describe("SiteManagerReportService coverage", () => {
     expect(nextPage.meta.hasPreviousPage).toBe(true);
   });
 
+  it("excludes already submitted current-week reports from obligations response", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T03:00:00.000Z"));
+    const submittedArea = obligation("area-1", "project-1");
+    submittedArea.area.siteManagerReports = [
+      { id: "rep-1", routineWeekStart: new Date("2026-12-07T00:00:00.000Z"), routineWeekEnd: new Date("2026-12-13T00:00:00.000Z"), submittedAt: new Date("2026-12-08T01:00:00.000Z") },
+    ] as never;
+    vi.mocked(SiteManagerReportRepository.findObligations).mockResolvedValue([
+      submittedArea, obligation("area-2", "project-2"),
+    ] as never);
+    vi.mocked(SiteManagerReportRepository.findProjects).mockResolvedValue([] as never);
+
+    const result = await SiteManagerReportService.obligations(manager, { page: 1, pageSize: 20 });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.area.id).toBe("area-2");
+    expect(result.items[0]?.reportId).toBeNull();
+    expect(result.summary).toEqual({ currentWeekMissing: 1, overdueMissing: 0, totalMissing: 1 });
+    expect(result.meta.totalItems).toBe(1);
+    expect(result.projects.map(project => project.id)).toEqual(["project-1", "project-2"]);
+  });
+
   it("creates an on-time weekly report with normalized dates and display fields", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-10T03:00:00.000Z"));
