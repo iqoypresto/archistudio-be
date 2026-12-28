@@ -6,6 +6,7 @@ export interface FolderRow {
   id: string; rootDriveFolderId: string; scopeKey: string; projectId: string | null;
   purpose: StoragePurpose | null; driveFolderId: string; parentDriveFolderId: string;
   folderName: string; status: "PLANNED" | "READY" | "BLOCKED"; lastErrorCode: string | null;
+  lastVerifiedAt?: Date | null;
 }
 export interface FolderPlan {
   rootDriveFolderId: string; scopeKey: string; parentDriveFolderId: string;
@@ -13,7 +14,7 @@ export interface FolderPlan {
 }
 const COLUMNS = Prisma.sql`id, root_drive_folder_id AS "rootDriveFolderId", scope_key AS "scopeKey",
   project_id AS "projectId", purpose, drive_folder_id AS "driveFolderId", parent_drive_folder_id AS "parentDriveFolderId",
-  folder_name AS "folderName", status, last_error_code AS "lastErrorCode"`;
+  folder_name AS "folderName", status, last_error_code AS "lastErrorCode", last_verified_at AS "lastVerifiedAt"`;
 
 /** Parameterized SQL permits typechecking before the explicitly gated Prisma generate. */
 export class DriveFolderRepository {

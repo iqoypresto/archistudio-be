@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -8,6 +7,7 @@ import { prisma } from "../src/core/config/prisma.client.js";
 import { ProjectService } from "../src/workspaces/office/projects/project.service.js";
 import { ProjectValidation } from "../src/shared/projects/project.validation.js";
 import { PROJECT_PURPOSES } from "../src/core/storage/drive-folder.constants.js";
+import { runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
 import { cleanupFixture, verifyFixture } from "./drive-benchmark/cleanup.js";
 
 const directory = resolve(".local-backups", `storage-benchmark-${new Date().toISOString().replace(/[:.]/g, "-")}`);
@@ -65,17 +65,19 @@ async function main() {
   if (await prisma.driveStorageJob.count({ where: { status: { not: "DONE" } } })) throw new Error("Existing unfinished jobs; benchmark refused");
   const baseline = { projects: await prisma.project.count(), folders: await prisma.driveFolder.count(),
     jobs: await prisma.driveStorageJob.count(), files: await prisma.storedFile.count() };
-  const worker = spawn(process.execPath, ["--require", "tsx/cjs", "src/storage-worker.ts"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-  let workerLog = "";
-  worker.stdout.on("data", data => { workerLog += String(data); });
-  worker.stderr.on("data", data => { workerLog += String(data); });
-  const exited = new Promise<void>((done, reject) => { worker.once("exit", () => done()); worker.once("error", reject); });
+  const controller = new AbortController();
+  const loop = (async () => {
+    while (!controller.signal.aborted) {
+      const worked = await runStorageJob(controller.signal).catch(() => false);
+      if (!worked && !controller.signal.aborted) await delay(500, undefined, { signal: controller.signal }).catch(() => undefined);
+    }
+  })();
   try {
     for (let index = 1; index <= 3; index++) await trial(index);
   } finally {
-    worker.kill();
-    await exited;
-    await writeFile(join(directory, "worker.log"), workerLog);
+    controller.abort();
+    await loop;
+    await writeFile(join(directory, "worker.log"), "benchmark-inline-runner\n");
     for (const fixture of fixtures) {
       try { cleanup.push(await cleanupFixture(fixture.id, fixture.code)); }
       catch (error) { cleanup.push({ ...fixture, error: error instanceof Error ? error.message : "cleanupFailed" }); }

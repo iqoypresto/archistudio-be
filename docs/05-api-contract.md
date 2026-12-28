@@ -1,5 +1,11 @@
 # 05 — Kontrak API yang dimount
 
+## Provisioning storage bertahap serverless (tanpa worker daemon) — 28 Desember 2026
+
+- `GET /api/v1/office/projects/:id/storage-status` (OWNER/ADMIN): tetap **read-only DB**, tanpa operasi Drive atau requeue. Response menambah field aman `jobStatus`, `attemptCount`, `nextRetryAt`, `problem` (`FOLDER_UNAVAILABLE`, `DRIVE_AUTH`, `DRIVE_ACCESS`, `DRIVE_TEMPORARY`, `STORAGE_CHECK_REQUIRED`, atau `null`).
+- `POST /api/v1/office/projects/:id/storage-ensure` (OWNER/ADMIN, CSRF, rate limit `180/jam` per aktor): memajukan **satu langkah pendek** (soft budget `5,5` detik, hard timeout `8` detik, lease `30` detik — aman untuk Vercel Hobby 10 detik) bagi `GLOBAL_SYNC` (bila belum `DONE`) atau `PROJECT_SYNC` milik project tersebut. Mengembalikan snapshot status yang sama ditambah `progressed: boolean`. Tidak menerima `folderId`/`parentId`/`rootId` dari client dan tidak pernah mengembalikan `lock_token`, ID Drive, token OAuth, atau error provider mentah.
+- Daemon `src/storage-worker.ts` telah dihapus; `ProjectStorageGate` di FE memanggil `POST storage-ensure` berurutan saat `PENDING`/`RETRY_WAIT` jatuh tempo.
+
 ## Kesiapan storage Owner/Admin — 18 Desember 2026
 
 GET `/api/v1/office/projects/:id/storage-status`, authentication existing, role OWNER/ADMIN. Read-only DB, tanpa Drive request atau requeue. Project tidak ditemukan: 404; role ditolak: 403. Respons sukses memakai envelope existing, data:

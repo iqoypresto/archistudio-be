@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "../src/core/config/env.config.js";
-import { preflightStorageWorker, runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
+import { runProjectStorageStep, runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
 import { logger } from "../src/core/config/logger.config.js";
 import { DriveStorageJobRepository as Jobs, type StorageJob } from "../src/shared/storage/drive-storage-job.repository.js";
-import { DriveFolderRepository } from "../src/core/storage/drive-folder.repository.js";
+import { DriveFolderRepository, type FolderRow } from "../src/core/storage/drive-folder.repository.js";
 import { DriveError, DriveFolderBlockedError } from "../src/core/storage/drive-error.js";
 import * as driveParent from "../src/core/storage/drive-parent.adapter.js";
 import * as ensure from "../src/shared/storage/drive-folder-ensure.service.js";
@@ -16,6 +16,10 @@ const originalRoot = env.GOOGLE_DRIVE_FOLDER_ID;
 beforeEach(() => {
   env.GOOGLE_DRIVE_FOLDER_ID = "root-app";
   vi.spyOn(Jobs, "claim").mockResolvedValue(job);
+  vi.spyOn(Jobs, "claimForProject").mockResolvedValue(job);
+  vi.spyOn(Jobs, "yield").mockResolvedValue(1);
+  vi.spyOn(DriveFolderRepository, "all").mockResolvedValue([]);
+  vi.spyOn(DriveFolderRepository, "find").mockResolvedValue(null);
   vi.spyOn(Jobs, "namespaceMatches").mockResolvedValue(true);
   vi.spyOn(DriveFolderRepository, "assertNamespace").mockResolvedValue(true);
   vi.spyOn(DriveFolderRepository, "projectRows").mockResolvedValue([]);
@@ -57,21 +61,48 @@ describe("Durable storage worker", () => {
     expect(Jobs.complete).not.toHaveBeenCalled();
   });
 
-  it("checks namespace before an idle runner starts and rejects missing OAuth config", async () => {
-    const saved = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REFRESH_TOKEN];
-    try {
-      env.GOOGLE_CLIENT_ID = "test-client";
-      env.GOOGLE_CLIENT_SECRET = "test-secret";
-      env.GOOGLE_REFRESH_TOKEN = "test-refresh";
-      vi.mocked(DriveFolderRepository.assertNamespace).mockResolvedValueOnce(false);
-      await expect(preflightStorageWorker(new AbortController().signal)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
-      expect(Jobs.claim).not.toHaveBeenCalled();
-      env.GOOGLE_REFRESH_TOKEN = "";
-      await expect(preflightStorageWorker(new AbortController().signal)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", reason: "oauthConfigMissing" });
-      expect(DriveFolderRepository.assertNamespace).toHaveBeenCalledTimes(1);
-    } finally {
-      [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REFRESH_TOKEN] = saved;
-    }
+  it("runs a bounded step for Vercel Hobby that processes two children and yields cleanly", async () => {
+    vi.spyOn(DriveFolderRepository, "projectRows").mockResolvedValue([]);
+    await expect(runProjectStorageStep("project")).resolves.toBe(true);
+    expect(Jobs.claimForProject).toHaveBeenCalledWith("root-app", "project", 30);
+    const scopes = vi.mocked(ensure.ensureDriveFolder).mock.calls.map(([plan]) => plan.scopeKey);
+    expect(scopes).toEqual([
+      "ROOT_PROJECTS",
+      "PROJECT:project:ROOT",
+      `PROJECT:project:${PROJECT_PURPOSES[0]}`,
+      `PROJECT:project:${PROJECT_PURPOSES[1]}`,
+    ]);
+    expect(Jobs.yield).toHaveBeenCalledWith(job);
+    expect(Jobs.complete).not.toHaveBeenCalled();
+    expect(Jobs.fail).not.toHaveBeenCalled();
+  });
+
+  it("completes the final step when remaining children are already recently verified READY", async () => {
+    const now = new Date();
+    const readyRow = (scopeKey: string, purpose: FolderRow["purpose"]) => ({
+      id: scopeKey, rootDriveFolderId: "root-app", scopeKey, projectId: purpose === null && scopeKey === "ROOT_PROJECTS" ? null : "project",
+      purpose, driveFolderId: `id-${scopeKey}`, parentDriveFolderId: "parent", folderName: "[AS-001] Bandung",
+      status: "READY" as const, lastErrorCode: null, lastVerifiedAt: now,
+    });
+    vi.spyOn(DriveFolderRepository, "find").mockResolvedValue(readyRow("ROOT_PROJECTS", null));
+    vi.spyOn(DriveFolderRepository, "projectRows").mockResolvedValue([
+      readyRow("PROJECT:project:ROOT", null),
+      ...PROJECT_PURPOSES.slice(0, 4).map(purpose => readyRow(`PROJECT:project:${purpose}`, purpose)),
+    ]);
+    await expect(runProjectStorageStep("project")).resolves.toBe(true);
+    const scopes = vi.mocked(ensure.ensureDriveFolder).mock.calls.map(([plan]) => plan.scopeKey);
+    expect(scopes).toEqual([
+      `PROJECT:project:${PROJECT_PURPOSES[4]}`,
+      `PROJECT:project:${PROJECT_PURPOSES[5]}`,
+    ]);
+    expect(Jobs.complete).toHaveBeenCalledWith(job);
+    expect(Jobs.yield).not.toHaveBeenCalled();
+  });
+
+  it("returns false with zero Drive I/O when no project step can be claimed", async () => {
+    vi.mocked(Jobs.claimForProject).mockResolvedValueOnce(null);
+    await expect(runProjectStorageStep("project")).resolves.toBe(false);
+    expect(drive.getDriveFolder).not.toHaveBeenCalled();
   });
   it("stops on partial failure and records a retry instead of completing", async () => {
     vi.mocked(ensure.ensureDriveFolder).mockImplementation(async plan => {

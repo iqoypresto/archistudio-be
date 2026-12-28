@@ -85,6 +85,23 @@ describe("Drive storage job repository", () => {
     await expect(Jobs.claim("root-id")).resolves.toBeNull();
   });
 
+  it("claims a project-scoped step with a shorter lease and yields without consuming attempts", async () => {
+    database.query.mockResolvedValueOnce([job]);
+    await expect(Jobs.claimForProject("root-id", "project-id", 30)).resolves.toEqual(job);
+    const claimSql = database.query.mock.calls[0]?.[0];
+    expect(claimSql.sql).toContain("FOR UPDATE SKIP LOCKED");
+    expect(claimSql.sql).toContain("kind='GLOBAL_SYNC' AND status<>'DONE'");
+    expect(claimSql.sql).toContain("kind='PROJECT_SYNC' AND project_id=");
+    expect(claimSql.values).toContain("project-id");
+    expect(claimSql.values).toContain(30);
+
+    await expect(Jobs.yield(job)).resolves.toBe(1);
+    const yieldSql = database.execute.mock.calls[0]?.[0];
+    expect(yieldSql.sql).toContain("status='PENDING'");
+    expect(yieldSql.sql).toContain("GREATEST(attempt_count-1,0)");
+    expect(yieldSql.values).toContain(job.token);
+  });
+
   it("completes the locked version only when the lock token still matches", async () => {
     await expect(Jobs.complete(job)).resolves.toBe(1);
     const query = database.execute.mock.calls[0]?.[0];

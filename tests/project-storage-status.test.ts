@@ -3,6 +3,7 @@ import { ProjectStorageService } from "../src/shared/projects/project-storage.se
 import { ProjectReadService } from "../src/shared/projects/project-read.service.js";
 import { DriveFolderRepository, type FolderRow } from "../src/core/storage/drive-folder.repository.js";
 import { DriveStorageJobRepository } from "../src/shared/storage/drive-storage-job.repository.js";
+import * as jobService from "../src/shared/storage/drive-storage-job.service.js";
 import { PROJECT_PURPOSES, projectFolderScope } from "../src/core/storage/drive-folder.constants.js";
 import { env } from "../src/core/config/env.config.js";
 import type { AuthenticatedUser } from "../src/core/security/express.js";
@@ -82,5 +83,13 @@ describe("Owner readiness gate", () => {
     vi.mocked(DriveFolderRepository.projectRows).mockResolvedValue([]);
     vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({ status: "PENDING", createdAt: new Date(Date.now() - 120_000), attemptCount: 0 });
     expect(await ProjectStorageService.status(actor, "project")).toMatchObject({ state: "PREPARING", jobStatus: "PENDING", takingLonger: true, problem: null });
+  });
+  it("advances one authorized provisioning step and rejects field roles before running Drive I/O", async () => {
+    const step = vi.spyOn(jobService, "runProjectStorageStep").mockResolvedValueOnce(true);
+    await expect(ProjectStorageService.ensure(actor, "project")).resolves.toMatchObject({ state: "READY", progressed: true });
+    expect(step).toHaveBeenCalledWith("project");
+
+    await expect(ProjectStorageService.ensure({ ...actor, role: "SUPERVISOR" }, "project")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(step).toHaveBeenCalledTimes(1);
   });
 });

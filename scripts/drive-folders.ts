@@ -40,7 +40,7 @@ async function main() {
       }
       cursor = files.at(-1)?.id;
     } while (cursor);
-    process.stdout.write(`${JSON.stringify({ projects: seen.size, foldersPerProject: 7, note: "Run storage:worker to process queued jobs" })}\n`);
+    process.stdout.write(`${JSON.stringify({ projects: seen.size, foldersPerProject: 7, note: "Open the project page or run scripts/process-storage-queue.ts to process queued jobs" })}\n`);
   });
 }
 finishCli(main);

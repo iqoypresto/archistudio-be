@@ -3,10 +3,11 @@ import { ResponseError } from "../../core/errors/response-error.util.js";
 import { DriveFolderRepository } from "../../core/storage/drive-folder.repository.js";
 import { PROJECT_PURPOSES, projectFolderScope, storageRootId } from "../../core/storage/drive-folder.constants.js";
 import { DriveStorageJobRepository } from "../storage/drive-storage-job.repository.js";
+import { runProjectStorageStep } from "../storage/drive-storage-job.service.js";
 import { ProjectReadService } from "./project-read.service.js";
 import { projectStorageProblem } from "./project-storage-problem.helper.js";
 
-/** Readiness is operational state, independent of business status and dates. No Drive I/O. */
+/** Readiness is operational state, independent of business status and dates. */
 export class ProjectStorageService {
   static async status(actor: AuthenticatedUser, id: string) {
     if (actor.role !== "OWNER" && actor.role !== "ADMIN") throw new ResponseError("FORBIDDEN");
@@ -31,5 +32,13 @@ export class ProjectStorageService {
       problem: projectStorageProblem(folders.find(folder => folder?.status === "BLOCKED")?.lastErrorCode ?? job?.lastErrorCode)
         ?? (blocked || !job || (job.status === "DONE" && readyCount !== expected.length) ? "STORAGE_CHECK_REQUIRED" : null),
     };
+  }
+
+  /** Advances one bounded provisioning step for this project, safe for Vercel Hobby timeouts. */
+  static async ensure(actor: AuthenticatedUser, id: string) {
+    if (actor.role !== "OWNER" && actor.role !== "ADMIN") throw new ResponseError("FORBIDDEN");
+    await ProjectReadService.assertCanAccessProject(actor, id);
+    const progressed = await runProjectStorageStep(id);
+    return { ...(await ProjectStorageService.status(actor, id)), progressed };
   }
 }

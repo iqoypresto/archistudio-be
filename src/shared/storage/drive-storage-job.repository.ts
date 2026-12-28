@@ -53,6 +53,29 @@ export class DriveStorageJobRepository {
       j.scope_key AS scope, j.kind, j.requested_version AS version, j.attempt_count AS attempt, j.lock_token AS token`);
     return rows[0] ?? null;
   }
+  /** Scoped claim for serverless step provisioning; shorter lease speeds crash recovery. */
+  static async claimForProject(root: string, projectId: string, leaseSeconds = 30): Promise<StorageJob | null> {
+    const token = randomUUID();
+    const rows = await prisma.$queryRaw<StorageJob[]>(Prisma.sql`WITH candidate AS (
+      SELECT id FROM drive_storage_jobs WHERE root_drive_folder_id=${root}
+      AND ((kind='GLOBAL_SYNC' AND status<>'DONE') OR (kind='PROJECT_SYNC' AND project_id=${projectId}
+        AND NOT EXISTS (SELECT 1 FROM drive_storage_jobs global_job
+          WHERE global_job.root_drive_folder_id=${root} AND global_job.kind='GLOBAL_SYNC' AND global_job.status<>'DONE')))
+      AND ((status IN ('PENDING','RETRY_WAIT') AND next_run_at<=now()) OR (status='RUNNING' AND locked_until<=now()))
+      ORDER BY CASE WHEN kind='GLOBAL_SYNC' THEN 0 ELSE 1 END, next_run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+      UPDATE drive_storage_jobs j SET status='RUNNING', lock_token=${token},
+      locked_until=now()+${leaseSeconds}*interval '1 second', attempt_count=attempt_count+1, updated_at=now()
+      FROM candidate c WHERE j.id=c.id RETURNING j.id, j.project_id AS "projectId", j.root_drive_folder_id AS root,
+      j.scope_key AS scope, j.kind, j.requested_version AS version, j.attempt_count AS attempt, j.lock_token AS token`);
+    return rows[0] ?? null;
+  }
+  /** Release a healthy partial step back to PENDING without consuming a retry attempt. */
+  static yield(job: StorageJob) {
+    return prisma.$executeRaw(Prisma.sql`UPDATE drive_storage_jobs
+      SET status='PENDING'::"DriveStorageJobStatus", attempt_count=GREATEST(attempt_count-1,0),
+        lock_token=NULL, locked_until=NULL, next_run_at=now(), updated_at=now()
+      WHERE id=${job.id} AND status='RUNNING' AND lock_token=${job.token} AND locked_until>now()`);
+  }
   static complete(job: StorageJob) {
     return prisma.$executeRaw(Prisma.sql`UPDATE drive_storage_jobs SET completed_version=GREATEST(completed_version,${job.version}),
       status=CASE WHEN requested_version=${job.version} THEN 'DONE'::"DriveStorageJobStatus" ELSE 'PENDING'::"DriveStorageJobStatus" END,
