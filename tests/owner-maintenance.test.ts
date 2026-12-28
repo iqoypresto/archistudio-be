@@ -20,11 +20,12 @@ describe("maintenance tanpa cron", () => {
     expect(await OwnerMaintenanceService.cleanup({ role: "OWNER" } as never)).toMatchObject({ skipped: true });
     expect(clean).not.toHaveBeenCalled();
   });
-  it("meneruskan batas atas batch besar (100) ke DriveStorageCleanupService saat lease tersedia", async () => {
-    vi.spyOn(RuntimeLeaseRepository, "claim").mockResolvedValue("lease-token");
-    const clean = vi.spyOn(DriveStorageCleanupService, "cleanupExpiredAndPending").mockResolvedValue({ filesDeleted: 8, failures: 0 });
-    expect(await OwnerMaintenanceService.cleanup({ role: "OWNER" } as never)).toEqual({ skipped: false, filesDeleted: 8, failures: 0 });
-    expect(clean).toHaveBeenCalledWith(undefined, undefined, { maxFiles: 100 });
+  it("meneruskan batas batch kecil Vercel Hobby (6) dengan cooldown 2 menit saat lease tersedia", async () => {
+    const claim = vi.spyOn(RuntimeLeaseRepository, "claim").mockResolvedValue("lease-token");
+    const clean = vi.spyOn(DriveStorageCleanupService, "cleanupExpiredAndPending").mockResolvedValue({ filesDeleted: 4, failures: 0 });
+    expect(await OwnerMaintenanceService.cleanup({ role: "OWNER" } as never)).toEqual({ skipped: false, filesDeleted: 4, failures: 0 });
+    expect(claim).toHaveBeenCalledWith("maintenance:upload-cleanup", 2 * 60_000);
+    expect(clean).toHaveBeenCalledWith(undefined, undefined, { maxFiles: 6 });
   });
   it("referensi bisnis yang muncul setelah pemilihan kandidat melindungi file (termasuk bukti pengeluaran ke-2..10)", async () => {
     const tx = { $queryRaw: vi.fn().mockResolvedValue([]), reportUploadSessionPhoto: { findMany: vi.fn().mockResolvedValue([]) },
