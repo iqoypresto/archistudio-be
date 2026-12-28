@@ -60,4 +60,19 @@ describe("Google Drive OAuth token client", () => {
     await expect(getDriveAccessToken(true)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
     await expect(getDriveAccessToken(true)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
   });
+  it("classifies OAuth rejections without exposing provider secrets or descriptions", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "invalid_grant", error_description: "secret refresh-token credential detail",
+    }), { status: 400 })));
+    const error = await getDriveAccessToken(true).catch((failure: unknown) => failure);
+    expect(error).toMatchObject({ code: "STORAGE_UNAVAILABLE", httpStatus: 400, reason: "oauthInvalidGrant", retryable: false });
+    expect(String(error)).not.toContain("secret");
+    expect(String(error)).not.toContain("refresh-token");
+  });
+  it("keeps transport failure retryable and identifies missing OAuth config", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private endpoint information")));
+    await expect(getDriveAccessToken(true)).rejects.toMatchObject({ reason: "oauthUnavailable", retryable: true });
+    mockedEnv.GOOGLE_CLIENT_ID = undefined;
+    await expect(getDriveAccessToken(true)).rejects.toMatchObject({ reason: "oauthConfigMissing", retryable: false });
+  });
 });

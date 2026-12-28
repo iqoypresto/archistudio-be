@@ -28,6 +28,7 @@ export class ProjectRepository extends ProjectReadRepository {
   }): Promise<ProjectListItem> {
     return prisma.$transaction(async (tx) => {
       const project = await tx.project.create({ data: { ...data, endDate: data.endDate ?? null }, select: projectSelect });
+      await DriveStorageJobRepository.enqueueGlobalIfNeeded(tx);
       await DriveStorageJobRepository.enqueue(tx, project.id);
       return project;
     });

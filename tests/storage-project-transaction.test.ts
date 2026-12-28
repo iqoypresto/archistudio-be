@@ -8,6 +8,7 @@ import * as drive from "../src/core/storage/drive-folder.adapter.js";
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: { $transaction: vi.fn() } }));
 const tx = { project: { create: vi.fn(), update: vi.fn() } };
 beforeEach(() => {
+  vi.spyOn(Jobs, "enqueueGlobalIfNeeded").mockResolvedValue(1);
   tx.project.create.mockResolvedValue({ id: "project" }); tx.project.update.mockResolvedValue({ id: "project" });
   vi.mocked(prisma.$transaction).mockImplementation((async (callback: (client: unknown) => Promise<unknown>) => callback(tx)) as never);
 });
@@ -19,6 +20,8 @@ describe("Project and durable provisioning are atomic", () => {
     const enqueue = vi.spyOn(Jobs, "enqueue").mockResolvedValue(1), create = vi.spyOn(drive, "createDriveFolder");
     expect(await ProjectRepository.create(input)).toMatchObject({ id: "project" });
     expect(enqueue).toHaveBeenCalledWith(tx, "project"); expect(create).not.toHaveBeenCalled();
+    expect(Jobs.enqueueGlobalIfNeeded).toHaveBeenCalledWith(tx);
+    expect(vi.mocked(Jobs.enqueueGlobalIfNeeded).mock.invocationCallOrder[0]).toBeLessThan(enqueue.mock.invocationCallOrder[0]!);
   });
   it("propagates enqueue failure out of the transaction", async () => {
     vi.spyOn(Jobs, "enqueue").mockRejectedValue(new Error("queue unavailable"));
@@ -30,5 +33,11 @@ describe("Project and durable provisioning are atomic", () => {
     await ProjectRepository.update("project", { name: "New name" });
     await ProjectRepository.update("project", { location: "New location" });
     expect(enqueue).toHaveBeenCalledOnce();
+  });
+  it("propagates bootstrap failure without enqueueing project storage", async () => {
+    vi.mocked(Jobs.enqueueGlobalIfNeeded).mockRejectedValueOnce(new Error("bootstrap unavailable"));
+    const enqueue = vi.spyOn(Jobs, "enqueue").mockResolvedValue(1);
+    await expect(ProjectRepository.create(input)).rejects.toThrow("bootstrap unavailable");
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });

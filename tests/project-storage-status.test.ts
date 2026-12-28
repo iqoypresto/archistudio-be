@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.spyOn(ProjectReadService, "assertCanAccessProject").mockResolvedValue({ id: "project", name: "Villa" } as never);
   vi.spyOn(DriveFolderRepository, "projectRows").mockResolvedValue(folders());
   vi.spyOn(DriveStorageJobRepository, "projectStatus").mockResolvedValue({ status: "RUNNING", createdAt: new Date() });
+  vi.spyOn(DriveStorageJobRepository, "globalStatus").mockResolvedValue(null);
 });
 afterEach(() => { env.GOOGLE_DRIVE_FOLDER_ID = originalRoot; vi.restoreAllMocks(); });
 describe("Owner readiness gate", () => {
@@ -58,5 +59,28 @@ describe("Owner readiness gate", () => {
     vi.mocked(ProjectReadService.assertCanAccessProject).mockRejectedValue(new Error("missing project"));
     await expect(ProjectStorageService.status(actor, "missing")).rejects.toThrow("missing project");
     expect(DriveFolderRepository.projectRows).not.toHaveBeenCalled();
+  });
+  it("reports a blocked global prerequisite rather than opening ready project folders", async () => {
+    vi.mocked(DriveStorageJobRepository.globalStatus).mockResolvedValue({
+      status: "BLOCKED", createdAt: new Date(), attemptCount: 2, lastErrorCode: "folderTrashed",
+    });
+    expect(await ProjectStorageService.status(actor, "project")).toMatchObject({
+      state: "ATTENTION", jobStatus: "BLOCKED", attemptCount: 2, problem: "FOLDER_UNAVAILABLE",
+    });
+  });
+  it("returns safe retry metadata and never forwards internal error or lease fields", async () => {
+    const nextRunAt = new Date(Date.now() + 30_000);
+    vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({
+      status: "RETRY_WAIT", createdAt: new Date(), attemptCount: 3, nextRunAt, lastErrorCode: "provider-secret-internal",
+    });
+    const result = await ProjectStorageService.status(actor, "project");
+    expect(result).toMatchObject({ jobStatus: "RETRY_WAIT", attemptCount: 3, nextRetryAt: nextRunAt, problem: "STORAGE_CHECK_REQUIRED" });
+    expect(JSON.stringify(result)).not.toContain("provider-secret-internal");
+    expect(result).not.toHaveProperty("lockToken");
+  });
+  it("keeps a pending queue distinct from a confirmed worker failure", async () => {
+    vi.mocked(DriveFolderRepository.projectRows).mockResolvedValue([]);
+    vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({ status: "PENDING", createdAt: new Date(Date.now() - 120_000), attemptCount: 0 });
+    expect(await ProjectStorageService.status(actor, "project")).toMatchObject({ state: "PREPARING", jobStatus: "PENDING", takingLonger: true, problem: null });
   });
 });

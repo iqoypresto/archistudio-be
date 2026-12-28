@@ -56,6 +56,7 @@ describe("Drive folder adapter responses", () => {
     await expect(findManagedDriveFolder("root-id", "PROJECT:project:ROOT", signal)).resolves.toEqual(folder);
     const url = new URL(request.mock.calls[0]![0]);
     expect(url.searchParams.get("q")).toContain("key='application' and value='archistudio'");
+    expect(url.searchParams.get("q")).toContain("trashed=false");
     expect(url.searchParams.get("q")).toContain("key='rootId' and value='root-id'");
     expect(url.searchParams.get("q")).toContain("key='scopeKey' and value='PROJECT:project:ROOT'");
 
@@ -75,5 +76,14 @@ describe("Drive folder adapter responses", () => {
     const query = new URL(request.mock.calls[0]![0]).searchParams.get("q")!;
     expect(query).toContain("root" + "\\\\" + "id" + "\\" + "'");
     expect(query).toContain("scope" + "\\\\" + "key" + "\\" + "'");
+  });
+  it("never adopts Trash even if returned by a provider mock, and chooses the live match", async () => {
+    const request = vi.spyOn(driveApi, "driveRequest");
+    const trashed = { id: "trash", name: "Projects", mimeType: DRIVE_FOLDER_MIME, trashed: true };
+    request.mockResolvedValueOnce(jsonResponse(200, { files: [trashed] }));
+    await expect(findManagedDriveFolder("root", "ROOT_PROJECTS", signal)).resolves.toBeNull();
+    const active = { ...trashed, id: "active", trashed: false };
+    request.mockResolvedValueOnce(jsonResponse(200, { files: [trashed, active] }));
+    await expect(findManagedDriveFolder("root", "ROOT_PROJECTS", signal)).resolves.toEqual(active);
   });
 });

@@ -23,21 +23,30 @@ export class DriveFolderRepository {
     return rows[0] ?? null;
   }
   static async plan(input: FolderPlan, driveId: string) {
-    await prisma.$executeRaw(Prisma.sql`INSERT INTO drive_folders
+    const inserted = await prisma.$queryRaw<FolderRow[]>(Prisma.sql`INSERT INTO drive_folders
       (id, root_drive_folder_id, scope_key, project_id, purpose, drive_folder_id, parent_drive_folder_id, folder_name, updated_at)
       VALUES (${randomUUID()}, ${input.rootDriveFolderId}, ${input.scopeKey}, ${input.projectId ?? null},
         ${input.purpose ?? null}::"StoragePurpose", ${driveId}, ${input.parentDriveFolderId}, ${input.folderName}, now())
-      ON CONFLICT (root_drive_folder_id, scope_key) DO NOTHING`);
-    return DriveFolderRepository.find(input.rootDriveFolderId, input.scopeKey);
+      ON CONFLICT (root_drive_folder_id, scope_key) DO NOTHING
+      RETURNING ${COLUMNS}`);
+    return inserted[0] ?? DriveFolderRepository.find(input.rootDriveFolderId, input.scopeKey);
   }
   static async ready(row: FolderRow, actualName: string) {
-    await prisma.$executeRaw(Prisma.sql`UPDATE drive_folders SET status='READY', folder_name=${actualName},
-      last_verified_at=now(), last_error_code=NULL, updated_at=now() WHERE id=${row.id} AND status='PLANNED'`);
-    return DriveFolderRepository.find(row.rootDriveFolderId, row.scopeKey);
+    const updated = await prisma.$queryRaw<FolderRow[]>(Prisma.sql`UPDATE drive_folders SET status='READY', folder_name=${actualName},
+      last_verified_at=now(), last_error_code=NULL, updated_at=now() WHERE id=${row.id} AND status='PLANNED'
+      RETURNING ${COLUMNS}`);
+    return updated[0] ?? DriveFolderRepository.find(row.rootDriveFolderId, row.scopeKey);
   }
   static async block(row: FolderRow, reason: string) {
     return prisma.$executeRaw(Prisma.sql`UPDATE drive_folders SET status='BLOCKED', last_error_code=${reason},
       updated_at=now() WHERE id=${row.id} AND status=${row.status}::"DriveFolderStatus"`);
+  }
+  static async verified(row: FolderRow, actualName: string) {
+    const updated = await prisma.$queryRaw<FolderRow[]>(Prisma.sql`UPDATE drive_folders
+      SET folder_name=${actualName}, last_verified_at=now(), updated_at=now()
+      WHERE id=${row.id} AND status='READY' AND drive_folder_id=${row.driveFolderId}
+      RETURNING ${COLUMNS}`);
+    return updated[0] ?? null;
   }
   static async byDriveId(driveId: string) {
     const rows = await prisma.$queryRaw<FolderRow[]>(Prisma.sql`SELECT ${COLUMNS} FROM drive_folders WHERE drive_folder_id=${driveId}`);

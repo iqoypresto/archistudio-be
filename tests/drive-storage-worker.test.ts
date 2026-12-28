@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "../src/core/config/env.config.js";
-import { runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
+import { preflightStorageWorker, runStorageJob } from "../src/shared/storage/drive-storage-job.service.js";
+import { logger } from "../src/core/config/logger.config.js";
 import { DriveStorageJobRepository as Jobs, type StorageJob } from "../src/shared/storage/drive-storage-job.repository.js";
 import { DriveFolderRepository } from "../src/core/storage/drive-folder.repository.js";
 import { DriveError, DriveFolderBlockedError } from "../src/core/storage/drive-error.js";
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.spyOn(Jobs, "claim").mockResolvedValue(job);
   vi.spyOn(Jobs, "namespaceMatches").mockResolvedValue(true);
   vi.spyOn(DriveFolderRepository, "assertNamespace").mockResolvedValue(true);
+  vi.spyOn(DriveFolderRepository, "projectRows").mockResolvedValue([]);
   vi.spyOn(drive, "getDriveFolder").mockResolvedValue({ id: "root-app", name: "Root", mimeType: drive.DRIVE_FOLDER_MIME });
   vi.spyOn(Jobs, "project").mockResolvedValue({ id: "project", code: "AS-001", name: "Bandung", deletedAt: null });
   vi.spyOn(Jobs, "complete").mockResolvedValue(1);
@@ -26,12 +28,50 @@ beforeEach(() => {
 });
 afterEach(() => { env.GOOGLE_DRIVE_FOLDER_ID = originalRoot; vi.restoreAllMocks(); });
 
-describe("Durable sequential worker", () => {
-  it("ensures parent then project then six ordered children before completing", async () => {
+describe("Durable storage worker", () => {
+  it("ensures parent then project before the six bounded-concurrency children and completes", async () => {
     await runStorageJob();
     const scopes = vi.mocked(ensure.ensureDriveFolder).mock.calls.map(([plan]) => plan.scopeKey);
     expect(scopes).toEqual(["ROOT_PROJECTS", "PROJECT:project:ROOT", ...PROJECT_PURPOSES.map(purpose => `PROJECT:project:${purpose}`)]);
+    expect(DriveFolderRepository.projectRows).toHaveBeenCalledTimes(1);
+    expect(DriveFolderRepository.projectRows).toHaveBeenCalledWith("root-app", "project");
     expect(Jobs.complete).toHaveBeenCalledWith(job); expect(Jobs.fail).not.toHaveBeenCalled();
+  });
+
+  it("does not log completion or overwrite a job when its completion lease was lost", async () => {
+    vi.mocked(Jobs.complete).mockResolvedValueOnce(0);
+    const info = vi.spyOn(logger, "info");
+    const warn = vi.spyOn(logger, "warn");
+    await runStorageJob();
+    expect(info).not.toHaveBeenCalledWith("Storage provisioning completed", expect.anything());
+    expect(warn).toHaveBeenCalledWith("Storage job lease lost before completion", expect.objectContaining({ jobId: "job" }));
+    expect(Jobs.fail).not.toHaveBeenCalled();
+  });
+
+  it("reports a lost failure lease instead of claiming the retry was persisted", async () => {
+    vi.mocked(ensure.ensureDriveFolder).mockRejectedValueOnce(new Error("timeout"));
+    vi.mocked(Jobs.fail).mockResolvedValueOnce(0);
+    const warn = vi.spyOn(logger, "warn");
+    await runStorageJob();
+    expect(warn).toHaveBeenCalledWith("Storage job lease lost before failure update", expect.objectContaining({ code: "operationInterrupted" }));
+    expect(Jobs.complete).not.toHaveBeenCalled();
+  });
+
+  it("checks namespace before an idle runner starts and rejects missing OAuth config", async () => {
+    const saved = [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REFRESH_TOKEN];
+    try {
+      env.GOOGLE_CLIENT_ID = "test-client";
+      env.GOOGLE_CLIENT_SECRET = "test-secret";
+      env.GOOGLE_REFRESH_TOKEN = "test-refresh";
+      vi.mocked(DriveFolderRepository.assertNamespace).mockResolvedValueOnce(false);
+      await expect(preflightStorageWorker(new AbortController().signal)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
+      expect(Jobs.claim).not.toHaveBeenCalled();
+      env.GOOGLE_REFRESH_TOKEN = "";
+      await expect(preflightStorageWorker(new AbortController().signal)).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", reason: "oauthConfigMissing" });
+      expect(DriveFolderRepository.assertNamespace).toHaveBeenCalledTimes(1);
+    } finally {
+      [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REFRESH_TOKEN] = saved;
+    }
   });
   it("stops on partial failure and records a retry instead of completing", async () => {
     vi.mocked(ensure.ensureDriveFolder).mockImplementation(async plan => {
