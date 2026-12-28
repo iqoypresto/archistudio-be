@@ -7,7 +7,27 @@ export interface StorageJob {
   id: string; projectId: string | null; root: string; scope: string;
   kind: "GLOBAL_SYNC" | "PROJECT_SYNC"; version: number; attempt: number; token: string;
 }
+export interface StorageJobSnapshot {
+  status: "PENDING" | "RUNNING" | "RETRY_WAIT" | "DONE" | "BLOCKED";
+  createdAt: Date; attemptCount?: number; nextRunAt?: Date; lastErrorCode?: string | null;
+}
+const GLOBAL_SCOPES = ["ROOT_PROJECTS", "ROOT_HR", "HR_AGENT", "HR_FREELANCE", "PDF_CACHE"];
+const STATUS_SELECT = { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true } as const;
 export class DriveStorageJobRepository {
+  /** Share bootstrap across concurrent project creates; never reset an active or blocked job. */
+  static enqueueGlobalIfNeeded(tx: Prisma.TransactionClient) {
+    const root = storageRootId();
+    return tx.$executeRaw(Prisma.sql`INSERT INTO drive_storage_jobs
+      (id, root_drive_folder_id, scope_key, kind, project_id, updated_at)
+      SELECT ${randomUUID()}, ${root}, 'GLOBAL', 'GLOBAL_SYNC'::"DriveStorageJobKind", NULL, now()
+      WHERE (SELECT count(*) FROM drive_folders WHERE root_drive_folder_id=${root}
+        AND project_id IS NULL AND purpose IS NULL AND status='READY'
+        AND scope_key IN (${Prisma.join(GLOBAL_SCOPES)})) < ${GLOBAL_SCOPES.length}
+      ON CONFLICT (root_drive_folder_id, scope_key, kind) DO UPDATE SET
+        requested_version=drive_storage_jobs.requested_version+1, status='PENDING'::"DriveStorageJobStatus",
+        updated_at=now(), next_run_at=now(), attempt_count=0, last_error_code=NULL
+      WHERE drive_storage_jobs.status='DONE'`);
+  }
   static enqueue(tx: Prisma.TransactionClient, projectId?: string) {
     const root = storageRootId(), scope = projectId ? `PROJECT:${projectId}` : "GLOBAL";
     const kind = projectId ? "PROJECT_SYNC" : "GLOBAL_SYNC";
@@ -24,6 +44,8 @@ export class DriveStorageJobRepository {
     const rows = await prisma.$queryRaw<StorageJob[]>(Prisma.sql`WITH candidate AS (
       SELECT id FROM drive_storage_jobs WHERE root_drive_folder_id=${root} AND
       ((status IN ('PENDING','RETRY_WAIT') AND next_run_at<=now()) OR (status='RUNNING' AND locked_until<=now()))
+      AND (kind='GLOBAL_SYNC' OR NOT EXISTS (SELECT 1 FROM drive_storage_jobs global_job
+        WHERE global_job.root_drive_folder_id=${root} AND global_job.kind='GLOBAL_SYNC' AND global_job.status<>'DONE'))
       ORDER BY CASE WHEN kind='GLOBAL_SYNC' THEN 0 ELSE 1 END, next_run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
       UPDATE drive_storage_jobs j SET status='RUNNING', lock_token=${token},
       locked_until=now()+interval '120 seconds', attempt_count=attempt_count+1, updated_at=now()
@@ -49,9 +71,12 @@ export class DriveStorageJobRepository {
   static project(id: string) {
     return prisma.project.findUnique({ where: { id }, select: { id: true, name: true, code: true, deletedAt: true } });
   }
-  static projectStatus(root: string, projectId: string) {
+  static projectStatus(root: string, projectId: string): Promise<StorageJobSnapshot | null> {
     return prisma.driveStorageJob.findFirst({ where: { rootDriveFolderId: root, projectId, kind: "PROJECT_SYNC" },
-      select: { status: true, createdAt: true } });
+      select: STATUS_SELECT });
+  }
+  static globalStatus(root: string): Promise<StorageJobSnapshot | null> {
+    return prisma.driveStorageJob.findFirst({ where: { rootDriveFolderId: root, kind: "GLOBAL_SYNC" }, select: STATUS_SELECT });
   }
   static async namespaceMatches(root: string) {
     const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id FROM drive_storage_jobs

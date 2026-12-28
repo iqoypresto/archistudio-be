@@ -44,7 +44,7 @@ export async function getDriveFolder(id: string, signal: AbortSignal): Promise<D
 /** Only used for a missing DB record, never on the normal upload or READY path. */
 export async function findManagedDriveFolder(root: string, scope: string, signal: AbortSignal): Promise<DriveFolderMetadata | null> {
   const literal = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-  const q = `mimeType='${DRIVE_FOLDER_MIME}' and ` +
+  const q = `trashed=false and mimeType='${DRIVE_FOLDER_MIME}' and ` +
     `appProperties has { key='application' and value='archistudio' } and ` +
     `appProperties has { key='rootId' and value='${literal(root)}' } and ` +
     `appProperties has { key='scopeKey' and value='${literal(scope)}' }`;
@@ -53,6 +53,7 @@ export async function findManagedDriveFolder(root: string, scope: string, signal
   const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?${params}`, { signal });
   await assertDriveResponse(response);
   const data = await response.json() as { files?: DriveFolderMetadata[]; nextPageToken?: string };
-  if ((data.files?.length ?? 0) > 1 || data.nextPageToken) throw new DriveFolderBlockedError("duplicateManagedFolders");
-  return data.files?.[0] ?? null;
+  const active = (data.files ?? []).filter(file => !file.trashed);
+  if (active.length > 1 || data.nextPageToken) throw new DriveFolderBlockedError("duplicateManagedFolders");
+  return active[0] ?? null;
 }

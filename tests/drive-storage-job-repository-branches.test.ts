@@ -42,6 +42,15 @@ afterEach(() => {
 });
 
 describe("Drive storage job repository", () => {
+  it("queues bootstrap only for incomplete global folders without resetting active or blocked jobs", async () => {
+    await Jobs.enqueueGlobalIfNeeded({ $executeRaw: database.execute } as never);
+    const query = database.execute.mock.calls[0]?.[0];
+    expect(query.sql).toContain("SELECT count(*) FROM drive_folders");
+    expect(query.sql).toContain("project_id IS NULL AND purpose IS NULL AND status='READY'");
+    expect(query.values).toEqual(expect.arrayContaining(["ROOT_PROJECTS", "ROOT_HR", "HR_AGENT", "HR_FREELANCE", "PDF_CACHE", 5]));
+    expect(query.sql).toContain("WHERE drive_storage_jobs.status='DONE'");
+    expect(query.sql).not.toContain("WHERE drive_storage_jobs.status='BLOCKED'");
+  });
   it("enqueues global and project sync jobs with the matching scope and kind", async () => {
     await Jobs.enqueueGlobal();
     await Jobs.enqueueProject("project-id");
@@ -71,6 +80,7 @@ describe("Drive storage job repository", () => {
     await expect(Jobs.claim("root-id")).resolves.toEqual(job);
     expect(database.query.mock.calls[0]?.[0].sql).toContain("FOR UPDATE SKIP LOCKED");
     expect(database.query.mock.calls[0]?.[0].sql).toContain("GLOBAL_SYNC");
+    expect(database.query.mock.calls[0]?.[0].sql).toContain("global_job.status<>'DONE'");
     database.query.mockResolvedValueOnce([]);
     await expect(Jobs.claim("root-id")).resolves.toBeNull();
   });
@@ -116,7 +126,14 @@ describe("Drive storage job repository", () => {
     await expect(Jobs.projectStatus("root-id", "project-id")).resolves.toEqual(projectStatus);
     expect(database.jobRead).toHaveBeenCalledWith({
       where: { rootDriveFolderId: "root-id", projectId: "project-id", kind: "PROJECT_SYNC" },
-      select: { status: true, createdAt: true },
+      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true },
+    });
+
+    database.jobRead.mockResolvedValueOnce({ ...projectStatus, status: "BLOCKED" });
+    await expect(Jobs.globalStatus("root-id")).resolves.toMatchObject({ status: "BLOCKED" });
+    expect(database.jobRead).toHaveBeenLastCalledWith({
+      where: { rootDriveFolderId: "root-id", kind: "GLOBAL_SYNC" },
+      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true },
     });
 
     database.query.mockResolvedValueOnce([]);

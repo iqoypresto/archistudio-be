@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   disconnect: vi.fn(),
   runStorageJob: vi.fn(),
+  preflightStorageWorker: vi.fn(),
   delay: vi.fn(),
 }));
 
@@ -14,7 +15,7 @@ vi.mock("../src/app.js", () => ({ app: { listen: mocks.listen } }));
 vi.mock("../src/core/config/env.config.js", () => ({ env: { PORT: 4321, NODE_ENV: "test" } }));
 vi.mock("../src/core/config/logger.config.js", () => ({ logger: { info: mocks.info, error: mocks.error } }));
 vi.mock("../src/core/config/prisma.client.js", () => ({ prisma: { $disconnect: mocks.disconnect } }));
-vi.mock("../src/shared/storage/drive-storage-job.service.js", () => ({ runStorageJob: mocks.runStorageJob }));
+vi.mock("../src/shared/storage/drive-storage-job.service.js", () => ({ runStorageJob: mocks.runStorageJob, preflightStorageWorker: mocks.preflightStorageWorker }));
 vi.mock("node:timers/promises", () => ({ setTimeout: mocks.delay }));
 
 const originalArgv = process.argv;
@@ -34,6 +35,7 @@ beforeEach(() => {
   mocks.close.mockImplementation((callback: () => void) => callback());
   mocks.disconnect.mockResolvedValue(undefined);
   mocks.runStorageJob.mockResolvedValue(true);
+  mocks.preflightStorageWorker.mockResolvedValue(undefined);
   mocks.delay.mockResolvedValue(undefined);
   vi.spyOn(process, "once").mockImplementation(((event: string | symbol, handler: (...args: never[]) => void) => {
     signalHandlers.set(String(event), handler);
@@ -69,6 +71,8 @@ describe("runtime entrypoints", () => {
 
     await vi.waitFor(() => expect(mocks.disconnect).toHaveBeenCalledOnce());
     expect(mocks.runStorageJob).toHaveBeenCalledOnce();
+    expect(mocks.preflightStorageWorker).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(mocks.preflightStorageWorker.mock.invocationCallOrder[0]).toBeLessThan(mocks.runStorageJob.mock.invocationCallOrder[0]!);
     expect(mocks.delay).not.toHaveBeenCalled();
     expect(process.removeListener).toHaveBeenCalledWith("SIGTERM", expect.any(Function));
     expect(process.removeListener).toHaveBeenCalledWith("SIGINT", expect.any(Function));
@@ -80,7 +84,7 @@ describe("runtime entrypoints", () => {
     await import("../src/storage-worker.js");
 
     await vi.waitFor(() => expect(mocks.disconnect).toHaveBeenCalledOnce());
-    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("cannot process jobs"));
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("cannot process jobs"), { code: "OPERATION_FAILED", phase: "claim-or-job" });
     expect(process.exitCode).toBe(1);
   });
 
@@ -105,7 +109,7 @@ describe("runtime entrypoints", () => {
     await import("../src/storage-worker.js");
 
     await vi.waitFor(() => expect(mocks.disconnect).toHaveBeenCalledOnce());
-    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("cannot process jobs"));
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("cannot process jobs"), { code: "OPERATION_FAILED", phase: "claim-or-job" });
     expect(mocks.delay).toHaveBeenCalledWith(30_000, undefined, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(process.exitCode).toBeUndefined();
   });
@@ -115,7 +119,18 @@ describe("runtime entrypoints", () => {
     mocks.disconnect.mockRejectedValueOnce(new Error("disconnect failure"));
     await import("../src/storage-worker.js");
 
-    await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Storage worker stopped unexpectedly"));
+    await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Storage worker stopped unexpectedly", { code: "OPERATION_FAILED" }));
     expect(process.exitCode).toBe(1);
+  });
+
+  it("stops before claiming jobs when the startup preflight fails without exposing its error text", async () => {
+    process.argv = [...originalArgv, "--once"];
+    mocks.preflightStorageWorker.mockRejectedValueOnce(new Error("postgresql://user:secret@db/private"));
+    await import("../src/storage-worker.js");
+    await vi.waitFor(() => expect(mocks.disconnect).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(process.exitCode).toBe(1));
+    expect(mocks.runStorageJob).not.toHaveBeenCalled();
+    expect(mocks.error).toHaveBeenCalledWith("Storage worker stopped unexpectedly", { code: "OPERATION_FAILED" });
+    expect(JSON.stringify(mocks.error.mock.calls)).not.toContain("secret");
   });
 });

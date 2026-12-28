@@ -93,36 +93,59 @@ describe("drive folder repository SQL paths", () => {
   });
 
   it("fills optional folder plan fields with null when omitted", async () => {
-    database.query.mockResolvedValueOnce([]);
+    database.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     await expect(DriveFolderRepository.plan({
       rootDriveFolderId: "root-id", scopeKey: "ROOT", parentDriveFolderId: "parent-1", folderName: "Root",
     }, "drive-root")).resolves.toBeNull();
-    expect(database.execute.mock.calls[0]?.[0].values).toEqual([
+    expect(sqlText(database.query.mock.calls[0]?.[0])).toContain("RETURNING");
+    expect(database.query.mock.calls[0]?.[0].values).toEqual([
       expect.any(String), "root-id", "ROOT", null, null, "drive-root", "parent-1", "Root",
     ]);
+    expect(database.query).toHaveBeenCalledTimes(2);
+    expect(database.execute).not.toHaveBeenCalled();
   });
 
-  it("plans folders, marks ready/blocked, confirms names, and rechecks blocked state", async () => {
+  it("plans folders, marks ready/blocked, verifies READY, confirms names, and rechecks blocked state", async () => {
     database.query.mockResolvedValueOnce([folder]);
     const plan = { rootDriveFolderId: "root-id", scopeKey: folder.scopeKey, parentDriveFolderId: "parent-1", folderName: "Drawings", projectId: "project-1", purpose: "DRAWING" as const };
     await expect(DriveFolderRepository.plan(plan, "drive-folder-1")).resolves.toEqual(folder);
-    expect(sqlText(database.execute.mock.calls[0]?.[0])).toContain("ON CONFLICT (root_drive_folder_id, scope_key) DO NOTHING");
-    expect(database.execute.mock.calls[0]?.[0].values).toContain("project-1");
-    expect(database.execute.mock.calls[0]?.[0].values).toContain("drive-folder-1");
+    expect(database.query).toHaveBeenCalledTimes(1);
+    expect(sqlText(database.query.mock.calls[0]?.[0])).toContain("ON CONFLICT (root_drive_folder_id, scope_key) DO NOTHING");
+    expect(sqlText(database.query.mock.calls[0]?.[0])).toContain("RETURNING");
+    expect(database.query.mock.calls[0]?.[0].values).toContain("project-1");
+    expect(database.query.mock.calls[0]?.[0].values).toContain("drive-folder-1");
+
+    database.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...folder, driveFolderId: "winner-id" }]);
+    await expect(DriveFolderRepository.plan(plan, "loser-id")).resolves.toMatchObject({ driveFolderId: "winner-id" });
+    expect(database.query).toHaveBeenCalledTimes(3);
 
     database.query.mockResolvedValueOnce([{ ...folder, folderName: "Drawings fixed", status: "READY" }]);
     await expect(DriveFolderRepository.ready(folder, "Drawings fixed")).resolves.toMatchObject({ status: "READY", folderName: "Drawings fixed" });
-    expect(sqlText(database.execute.mock.calls[1]?.[0])).toContain("status='READY'");
-    expect(database.execute.mock.calls[1]?.[0].values).toContain(folder.id);
-    expect(database.execute.mock.calls[1]?.[0].values).toContain("Drawings fixed");
+    expect(database.query).toHaveBeenCalledTimes(4);
+    expect(sqlText(database.query.mock.calls[3]?.[0])).toContain("status='READY'");
+    expect(sqlText(database.query.mock.calls[3]?.[0])).toContain("RETURNING");
+    expect(database.query.mock.calls[3]?.[0].values).toContain(folder.id);
+    expect(database.query.mock.calls[3]?.[0].values).toContain("Drawings fixed");
+
+    database.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...folder, status: "BLOCKED" }]);
+    await expect(DriveFolderRepository.ready(folder, "Drawings fixed")).resolves.toMatchObject({ status: "BLOCKED" });
+    expect(database.query).toHaveBeenCalledTimes(6);
+
+    database.query.mockResolvedValueOnce([{ ...folder, status: "READY", folderName: "Drawings verified" }]);
+    await expect(DriveFolderRepository.verified({ ...folder, status: "READY" }, "Drawings verified"))
+      .resolves.toMatchObject({ status: "READY", folderName: "Drawings verified" });
+    expect(sqlText(database.query.mock.calls[6]?.[0])).toContain("RETURNING");
+    database.query.mockResolvedValueOnce([]);
+    await expect(DriveFolderRepository.verified({ ...folder, status: "READY" }, "Drawings verified")).resolves.toBeNull();
+    expect(database.query).toHaveBeenCalledTimes(8);
 
     await expect(DriveFolderRepository.block(folder, "missingFolder")).resolves.toBe(1);
-    expect(database.execute.mock.calls[2]?.[0].values).toContain("missingFolder");
-    expect(database.execute.mock.calls[2]?.[0].values).toContain(folder.status);
+    expect(database.execute.mock.calls[0]?.[0].values).toContain("missingFolder");
+    expect(database.execute.mock.calls[0]?.[0].values).toContain(folder.status);
     await expect(DriveFolderRepository.confirmName({ ...folder, status: "READY" }, "Renamed" )).resolves.toBe(1);
-    expect(database.execute.mock.calls[3]?.[0].values).toContain("Renamed");
+    expect(database.execute.mock.calls[1]?.[0].values).toContain("Renamed");
     await expect(DriveFolderRepository.recheck("root-id")).resolves.toBe(1);
-    expect(database.execute.mock.calls[4]?.[0].values).toContain("root-id");
+    expect(database.execute.mock.calls[2]?.[0].values).toContain("root-id");
   });
 
   it("lists project/root rows and detects cross-root namespace collisions", async () => {

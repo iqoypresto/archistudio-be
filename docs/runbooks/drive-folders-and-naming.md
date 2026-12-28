@@ -2,7 +2,7 @@
 
 **Eksekusi pada database/Drive terkonfigurasi telah diizinkan dan dijalankan 18 Desember 2026.** Lihat [hasil aktual](../EKSEKUSI-FOLDER-DRIVE-DAN-PENAMAAN-FILE-2026-12-18.md). Gate pada panduan di bawah tetap berlaku untuk target/eksekusi baru.
 
-Status: source tersedia pada `feat/storage-drive-folders-naming`. Generate, migration, aktivasi worker dan perubahan Drive belum dilakukan oleh agen. Perintah berikut adalah panduan operator setelah gate terkait disetujui.
+Status: perbaikan provisioning T1–T5 (`RENCANA-PERBAIKAN-FOLDER-DRIVE.md`) berada di working tree lokal dan menunggu build ulang, review/commit, serta verifikasi live. Jangan menganggap perubahan sudah terdeploy sebelum API dan worker dibangun dari versi/commit yang sama.
 
 ## 1. Human gate yang belum dijalankan
 
@@ -32,9 +32,14 @@ npm run build
 npm run storage:worker:start
 ```
 
-`storage:worker:start` menjalankan `node dist/src/storage-worker.js`. Jangan memasukkan worker ke request Express atau browser. Gunakan process supervisor/worker service dengan restart otomatis, environment BE yang sama, dan koneksi DB terbatas. Web dan worker memiliki pool terpisah; hitung kapasitas gabungannya sebelum memperbesar replica.
+`storage:worker:start` menjalankan `node dist/src/storage-worker.js`. Jangan memasukkan worker ke request Express atau browser. Gunakan dua service terpisah (API dan worker) dari **build/versi commit yang sama**, dengan environment BE yang cocok (`DATABASE_URL`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`), restart otomatis, dan koneksi DB terbatas. Hindari menjalankan dua versi worker berbeda pada antrean yang sama saat cutover. Web dan worker memiliki pool terpisah; hitung kapasitas gabungannya sebelum memperbesar replica.
 
-Default: satu job aktif per worker, kategori berurutan, budget job 45 detik, lease 120 detik, polling idle lima detik. Retry 5 detik/30 detik/2 menit/10 menit/maksimal 30 menit ditambah jitter. Delapan kegagalan sementara berturut-turut menjadi BLOCKED; konflik folder yang terkonfirmasi dapat langsung BLOCKED. SIGTERM/SIGINT membatalkan I/O, menyimpan retry dan menutup koneksi.
+Default saat ini:
+- Preflight saat startup memvalidasi keberadaan kredensial OAuth, kecocokan namespace DB (`drive_folders`/`drive_storage_jobs`), serta metadata root Drive (`trashed:false`, `canAddChildren`) sebelum masuk loop claim. Worker dengan root berbeda berhenti/gagal dengan kode kategori aman tanpa diam di loop idle.
+- Satu job aktif per worker; setelah parent dan root project valid, enam subfolder child diproses dengan batas awal **2 operasi bersamaan per proses worker** (bila menjalankan lebih dari satu replica worker, hitung total koneksi dan kuota Drive secara gabungan).
+- Budget job 45 detik, lease 120 detik, polling idle 5 detik. Retry 5 detik/30 detik/2 menit/10 menit/maksimal 30 menit ditambah jitter. Delapan kegagalan sementara berturut-turut menjadi `BLOCKED`; konflik folder yang terkonfirmasi (hilang, `trashed:true`, parent/namespace/metadata salah, duplikat aktif) dapat langsung `BLOCKED` tanpa mengganti ID otomatis.
+- `complete()`/`fail()` memakai conditional update (`lock_token` dan `locked_until > now()`); log hanya menyatakan selesai bila baris benar-benar diperbarui. Log tidak mencetak token, cookie, connection string, raw OAuth body, session URI, atau secret.
+- SIGTERM/SIGINT membatalkan I/O, menunggu cabang paralel settle, menyimpan status retry bila lease masih sah, dan menutup koneksi DB.
 
 Jika API di hosting serverless, tempatkan worker di layanan proses persisten atau gunakan scheduler server-to-server yang menjalankan drain secara berkala. Penetapan host/restart/pemicu otomatis adalah gate deploy yang belum terverifikasi. Dashboard Owner tidak menjadi satu-satunya pemicu provisioning. Drain sekali jalan bukan daemon dan tidak menjanjikan seluruh antrean selesai dalam satu eksekusi.
 
@@ -52,12 +57,13 @@ npm run drive:folders -- --status
 
 Folder apply melakukan enqueue global/project; worker yang melakukan I/O Drive. Project aktif dan project historis yang terpetakan dari file READY ikut disiapkan. Global mencakup Projects, HR-Payments/Agent/Freelance, dan _Cache-PDF. Worker membuat folder project sebelum enam kategori. Jangan menerima upload project existing sampai foldernya lengkap.
 
-API create project mengembalikan respons setelah transaksi project+job. Jika enqueue gagal, project ikut rollback. Bila Drive down setelah commit, project tetap ada dan worker mencoba kembali.
+API create project menyimpan project, mengantrekan `GLOBAL_SYNC` secara idempotent bila lima folder global belum lengkap/`READY` (tanpa me-reset job global yang aktif atau `BLOCKED`), dan mengantrekan `PROJECT_SYNC` dalam transaksi DB yang sama. Jika enqueue gagal, project ikut rollback. Bila Drive down setelah commit, project tetap ada dan worker mencoba kembali. Worker tetap mendahulukan `GLOBAL_SYNC` sebelum `PROJECT_SYNC`.
 
 ## 4. Status dan pemulihan
 
 | Keadaan | Tindakan |
 | --- | --- |
+| PENDING lama | Pekerjaan belum di-claim worker (belum tentu worker mati karena tidak ada tabel heartbeat). Periksa apakah service worker aktif, cocok DB/root/env, dan tidak gagal preflight |
 | PENDING/RETRY_WAIT | Pastikan worker aktif dan next_run_at akan diproses |
 | RUNNING lama | Lease kedaluwarsa dapat diklaim worker baru; jangan mengubah token manual |
 | BLOCKED | Periksa last_error_code, akses akun, root, duplikasi penanda, trash dan parent aktual |
