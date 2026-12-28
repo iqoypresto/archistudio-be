@@ -101,7 +101,8 @@ describe("Shared project helper coverage", () => {
     expect(ProjectValidation.BODY.update.safeParse({ status: ProjectStatus.SELESAI }).success).toBe(true);
     expect(ProjectValidation.QUERY.getProjects.parse({})).toMatchObject({ page: 1, pageSize: 10, sortBy: "createdAt", sortOrder: "desc" });
 
-    expect(AreaValidation.BODY.create.safeParse({ code: " a-1 ", name: " Area ", initialSupervisorId: "s1", startDate: "2026-12-01" }).success).toBe(true);
+    expect(AreaValidation.BODY.create.safeParse({ code: " a-1 ", name: " Area ", initialSiteManagerId: "sm1", initialSupervisorId: "s1", startDate: "2026-12-01" }).success).toBe(true);
+    expect(AreaValidation.BODY.create.safeParse({ code: " a-1 ", name: " Area ", initialSupervisorId: "s1", startDate: "2026-12-01" }).success).toBe(false);
     expect(AreaValidation.BODY.update.safeParse({}).success).toBe(false);
     expect(AreaValidation.BODY.assignSiteManager.safeParse({ siteManagerId: "sm1", effectiveStartDate: "2026-12-01" }).success).toBe(true);
 

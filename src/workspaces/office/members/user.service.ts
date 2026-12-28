@@ -20,6 +20,8 @@ export class UserService {
         search: query.search,
         role: query.role,
         isActive: query.isActive,
+        unassignedOnly: query.unassignedOnly,
+        availableFrom: query.availableFrom,
         sortBy: query.sortBy,
         sortOrder: query.sortOrder,
       }),

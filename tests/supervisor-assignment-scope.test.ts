@@ -180,6 +180,7 @@ describe("Penugasan satu area aktif SPV (BR-43)", () => {
       AreaService.createArea(ownerActor, "proj-1", {
         code: "C",
         name: "Area Selesai",
+        initialSiteManagerId: "user-sm-1",
         initialSupervisorId: "user-sup-1",
         startDate: "2026-11-10",
       }),

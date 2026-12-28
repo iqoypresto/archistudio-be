@@ -23,7 +23,7 @@ static findSupervisorAssignmentAt(supervisorId: string, asOf: Date, excludeAreaI
     return prisma.areaAssignment.findFirst({
       where: {
         supervisorId,
-        startDate: { lte: asOf },
+        area: { deletedAt: null, project: { deletedAt: null, status: { not: "SELESAI" } } },
         OR: [{ endDate: null }, { endDate: { gte: asOf } }],
         ...(excludeAreaId && { areaId: { not: excludeAreaId } }),
       },

@@ -1,4 +1,8 @@
-import { BUSINESS_TIMEZONE } from "../../../core/time/business-date.js";
+import {
+  BUSINESS_TIMEZONE,
+  parseDateOnlyUtc,
+  toBusinessDateString,
+} from "../../../core/time/business-date.js";
 import {
   mapUserRow,
   queryManagedProjectCounts,
@@ -15,6 +19,8 @@ export interface FindUsersParams {
   search?: string;
   role?: Role;
   isActive?: boolean;
+  unassignedOnly?: boolean;
+  availableFrom?: string;
   sortBy?: "name" | "username" | "createdAt";
   sortOrder?: "asc" | "desc";
 }
@@ -22,10 +28,26 @@ export interface FindUsersParams {
 export class UserRepository extends UserSessionRepository {
   /** Mengambil daftar pengguna beserta total baris untuk paginasi. */
   static async findManyAndCount(params: FindUsersParams): Promise<[UserListItem[], number]> {
+    const availableFromDate = params.unassignedOnly
+      ? parseDateOnlyUtc(params.availableFrom ?? toBusinessDateString(new Date(), BUSINESS_TIMEZONE))
+      : undefined;
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
       ...(params.role && { role: params.role }),
       ...(params.isActive !== undefined && { isActive: params.isActive }),
+      ...(availableFromDate && {
+        NOT: {
+          supervisorAssigns: {
+            some: {
+              area: {
+                deletedAt: null,
+                project: { deletedAt: null, status: { not: "SELESAI" } },
+              },
+              OR: [{ endDate: null }, { endDate: { gte: availableFromDate } }],
+            },
+          },
+        },
+      }),
       ...(params.search && {
         OR: [
           { name: { contains: params.search, mode: "insensitive" } },

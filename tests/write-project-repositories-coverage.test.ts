@@ -22,13 +22,17 @@ describe("Area, Site Manager, and Project write repositories", () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       areaAssignment: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: "assignment-1" }) },
+      siteManagerAssignment: { create: vi.fn().mockResolvedValue({ id: "sm-assignment-1", siteManagerId: "sm-1" }) },
       area: { create: vi.fn().mockResolvedValue({ ...areaRow, assignments: undefined }) },
     };
     setTransaction(tx);
     await expect(AreaRepository.createWithInitialAssignment({
-      projectId: "project-1", code: "A-1", name: "Struktur", supervisorId: "spv-1", startDate: date, assignedById: "owner-1",
-    })).resolves.toMatchObject({ id: "area-1", activeAssignment: { id: "assignment-1" } });
+      projectId: "project-1", code: "A-1", name: "Struktur", siteManagerId: "sm-1", supervisorId: "spv-1", startDate: date, assignedById: "owner-1",
+    })).resolves.toMatchObject({
+      id: "area-1", activeAssignment: { id: "assignment-1" }, activeSiteManagerAssignment: { id: "sm-assignment-1" },
+    });
     expect(tx.areaAssignment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ areaId: "area-1", endDate: null }) }));
+    expect(tx.siteManagerAssignment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ areaId: "area-1", siteManagerId: "sm-1", endDate: null }) }));
 
     const update = vi.spyOn(prisma.area, "update").mockResolvedValue(areaRow as never);
     await expect(AreaRepository.update("area-1", { name: "Area baru" })).resolves.toMatchObject({
