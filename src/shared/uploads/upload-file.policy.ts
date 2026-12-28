@@ -9,7 +9,7 @@ const ALLOWED_MIME: Record<StoragePurpose, string[]> = {
   PROJECT_DOCUMENT: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   COMMS_ATTACHMENT: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   SITE_MANAGER_REPORT_PHOTO: ["image/jpeg", "image/png", "image/webp"],
-  EXPENSE_PROOF: ["image/jpeg", "image/png"],
+  EXPENSE_PROOF: ["image/jpeg", "image/png", "image/heic", "image/heif"],
 };
 function maximumFileSize(purpose: StoragePurpose): number {
   if (purpose === StoragePurpose.PAYMENT_PROOF) return 2 * 1024 * 1024;
