@@ -57,6 +57,6 @@ export function buildObligationDisplay(reportId: string | null, timeliness: "DUE
     return { statusTone: "submitted" as const, statusLabel: timeliness === "LATE" ? "Terkirim terlambat" : "Terkirim tepat waktu", actionLabel: "Lihat Laporan" };
   }
   return timeliness === "LATE"
-    ? { statusTone: "late" as const, statusLabel: "Terlambat - belum dikirim", actionLabel: "Buat Susulan" }
+    ? { statusTone: "late" as const, statusLabel: "Terlambat", actionLabel: "Buat Susulan" }
     : { statusTone: "due" as const, statusLabel: "Wajib dibuat", actionLabel: "Buat Laporan" };
 }
