@@ -64,4 +64,5 @@ export const RateLimitMiddleware = {
   uploadChunk: createRateLimiter((req) => actorSubjects(req, "upload-chunk", 600)),
   uploadSession: createRateLimiter((req) => actorSubjects(req, "upload-session", 80)),
   pdfExport: createRateLimiter((req) => actorSubjects(req, "pdf-export", 30)),
+  storageEnsure: createRateLimiter((req) => actorSubjects(req, "storage-ensure", 180)),
 };

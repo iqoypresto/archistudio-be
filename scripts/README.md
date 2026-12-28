@@ -6,7 +6,7 @@
 
 ## Folder Drive dan worker — 18 Desember 2026
 
-`drive:folders`, `drive:migrate-folders`, `drive:verify-folders`, dan `drive:rename-files` dijelaskan pada [runbook](../docs/runbooks/drive-folders-and-naming.md). Default preview/read-only; apply wajib root eksplisit, pemindahan/rename wajib log NDJSON. Worker berada pada `src/storage-worker.ts` melalui `storage:worker` / `storage:drain`, terpisah dari request API. Script `verify-drive-storage-concurrency.ts` membuat DB/DDL lokal disposable dan **belum dijalankan, menunggu human gate**. Jangan mengeksekusi script apply terhadap DB/Drive operasional sebagai tes unit.
+`drive:folders`, `drive:migrate-folders`, `drive:verify-folders`, dan `drive:rename-files` dijelaskan pada [runbook](../docs/runbooks/drive-folders-and-naming.md). Default preview/read-only; apply wajib root eksplisit, pemindahan/rename wajib log NDJSON. Provisioning runtime kini berjalan bertahap lewat `POST /api/v1/office/projects/:id/storage-ensure` (tanpa daemon worker terpisah); `scripts/process-storage-queue.ts` tetap tersedia sebagai drain CLI opsional operator. Script `verify-drive-storage-concurrency.ts` membuat DB/DDL lokal disposable dan **belum dijalankan, menunggu human gate**. Jangan mengeksekusi script apply terhadap DB/Drive operasional sebagai tes unit.
 
 Folder ini tetap disimpan di Git untuk kebutuhan development. Server tidak menjalankannya otomatis.
 

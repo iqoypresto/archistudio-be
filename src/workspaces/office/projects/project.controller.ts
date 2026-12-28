@@ -14,6 +14,12 @@ export class ProjectController {
     const status = await ProjectStorageService.status(req.user, params.id);
     ResponseHelper.ok(res, "Status penyiapan penyimpanan project.", status);
   }
+  static async ensureStorage(req: Request, res: Response): Promise<void> {
+    if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");
+    const params = validate(ProjectValidation.PARAMS.id, req.params);
+    const status = await ProjectStorageService.ensure(req.user, params.id);
+    ResponseHelper.ok(res, "Progres penyiapan penyimpanan project.", status);
+  }
   /** Mengambil daftar project berpaginasi lintas 3 status untuk Office (US-04, CR-06.9). */
   static async getProjects(req: Request, res: Response): Promise<void> {
     if (!req.user) throw new ResponseError("AUTHENTICATION_REQUIRED");

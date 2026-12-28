@@ -19,29 +19,17 @@ npm run prisma:migrate
 
 Persetujuan schema tidak sekaligus mengizinkan pemindahan/rename file production. Preview dan jadwal apply ditinjau tersendiri.
 
-## 2. Worker terpisah dari web API
+## 2. Provisioning bertahap serverless (tanpa worker daemon)
 
-```powershell
-# Development/operator, setelah schema tersedia:
-npm run storage:worker
-# Sekali jalan: memproses maksimal satu job yang jatuh tempo.
-npm run storage:drain
+`src/storage-worker.ts` beserta script `storage:worker`, `storage:drain`, dan `storage:worker:start` **telah dihapus** agar aplikasi dapat berjalan di hosting serverless/backendless seperti Vercel Hobby (batas timeout 10 detik) tanpa service worker terpisah.
 
-# Production: build lalu proses tersendiri di host yang mendukung Node persisten.
-npm run build
-npm run storage:worker:start
-```
-
-`storage:worker:start` menjalankan `node dist/src/storage-worker.js`. Jangan memasukkan worker ke request Express atau browser. Gunakan dua service terpisah (API dan worker) dari **build/versi commit yang sama**, dengan environment BE yang cocok (`DATABASE_URL`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`), restart otomatis, dan koneksi DB terbatas. Hindari menjalankan dua versi worker berbeda pada antrean yang sama saat cutover. Web dan worker memiliki pool terpisah; hitung kapasitas gabungannya sebelum memperbesar replica.
-
-Default saat ini:
-- Preflight saat startup memvalidasi keberadaan kredensial OAuth, kecocokan namespace DB (`drive_folders`/`drive_storage_jobs`), serta metadata root Drive (`trashed:false`, `canAddChildren`) sebelum masuk loop claim. Worker dengan root berbeda berhenti/gagal dengan kode kategori aman tanpa diam di loop idle.
-- Satu job aktif per worker; setelah parent dan root project valid, enam subfolder child diproses dengan batas awal **2 operasi bersamaan per proses worker** (bila menjalankan lebih dari satu replica worker, hitung total koneksi dan kuota Drive secara gabungan).
-- Budget job 45 detik, lease 120 detik, polling idle 5 detik. Retry 5 detik/30 detik/2 menit/10 menit/maksimal 30 menit ditambah jitter. Delapan kegagalan sementara berturut-turut menjadi `BLOCKED`; konflik folder yang terkonfirmasi (hilang, `trashed:true`, parent/namespace/metadata salah, duplikat aktif) dapat langsung `BLOCKED` tanpa mengganti ID otomatis.
-- `complete()`/`fail()` memakai conditional update (`lock_token` dan `locked_until > now()`); log hanya menyatakan selesai bila baris benar-benar diperbarui. Log tidak mencetak token, cookie, connection string, raw OAuth body, session URI, atau secret.
-- SIGTERM/SIGINT membatalkan I/O, menunggu cabang paralel settle, menyimpan status retry bila lease masih sah, dan menutup koneksi DB.
-
-Jika API di hosting serverless, tempatkan worker di layanan proses persisten atau gunakan scheduler server-to-server yang menjalankan drain secara berkala. Penetapan host/restart/pemicu otomatis adalah gate deploy yang belum terverifikasi. Dashboard Owner tidak menjadi satu-satunya pemicu provisioning. Drain sekali jalan bukan daemon dan tidak menjanjikan seluruh antrean selesai dalam satu eksekusi.
+Alur runtime saat ini:
+- `POST /api/v1/office/projects` tetap cepat dan atomik (**hanya DB**): menyimpan project + mengantrekan `GLOBAL_SYNC` secara idempotent bila lima folder global belum lengkap/`READY` + mengantrekan `PROJECT_SYNC`.
+- `ProjectStorageGate` di FE memanggil `POST /api/v1/office/projects/:id/storage-ensure` **satu per satu secara berurutan** saat `jobStatus` adalah `PENDING` atau `RETRY_WAIT` yang sudah melewati `nextRetryAt`.
+- Setiap panggilan `storage-ensure` memakai soft budget **`5,5` detik**, hard abort signal **`8` detik**, dan lease pendek **`30` detik** (`FOR UPDATE SKIP LOCKED` + `lock_token`). Bila sisa waktu tidak cukup setelah membuat sebagian folder, job di-`yield` kembali ke `PENDING` tanpa menambah `attempt_count`.
+- Batas paralelisme child folder tetap **2 operasi bersamaan** per step; folder `READY` yang sudah diverifikasi dalam 60 detik terakhir dilewati saat multi-step agar tidak mengulang GET Drive pada setiap request.
+- `GET /api/v1/office/projects/:id/storage-status` tetap **murni baca DB**; `POST storage-ensure` dilindungi auth `OWNER`/`ADMIN`, CSRF, dan rate limit (`180/jam` per aktor).
+- Untuk drain operator lokal opsional (bila diperlukan), tersedia `tsx scripts/process-storage-queue.ts`.
 
 ## 3. Bootstrap sebelum menerima upload baru
 
