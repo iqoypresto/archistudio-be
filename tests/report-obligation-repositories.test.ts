@@ -27,7 +27,8 @@ describe("ReportAreaStatusRepository", () => {
     expect(query.sql).toContain("aa.start_date <=");
     expect(query.sql).toContain("aa.end_date IS NULL");
     expect(query.sql).toContain("a.deleted_at IS NULL");
-    expect(query.sql).toContain("p.status <> 'SELESAI'");
+    expect(query.sql).toContain("p.status = 'BERJALAN'");
+    expect(query.sql).toContain("coalesce(p.operational_start_date, p.start_date)");
     expect(query.values).toContain("spv-1");
     expect(query.values).toContain("2026-12-22");
   });

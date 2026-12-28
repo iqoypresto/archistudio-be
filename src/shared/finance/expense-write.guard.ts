@@ -23,7 +23,16 @@ export async function assertExpenseWriteScope(tx: Prisma.TransactionClient, inpu
   }, take: 2, select: { areaId: true, startDate: true, endDate: true } });
   if (assignments.length > 1) throw new ResponseError("CONFLICT", "Terdapat penugasan aktif ganda.");
   const active = assignments[0];
-  if (!active || active.areaId !== input.areaId ||
+  if (!active) {
+    const preparing = await tx.areaAssignment.findFirst({ where: {
+      supervisorId: input.supervisorId, areaId: input.areaId, startDate: { lte: today },
+      OR: [{ endDate: null }, { endDate: { gte: today } }],
+      area: { deletedAt: null, project: { deletedAt: null, status: "PERSIAPAN" } },
+    }, select: { id: true } });
+    if (preparing) throw new ResponseError("PROJECT_NOT_RUNNING");
+    throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  }
+  if (active.areaId !== input.areaId ||
     input.expenseDate < active.startDate ||
     (active.endDate && input.expenseDate > active.endDate)) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
 }

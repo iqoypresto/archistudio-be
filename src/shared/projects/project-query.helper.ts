@@ -9,6 +9,7 @@ export const projectSelect = Prisma.validator<Prisma.ProjectSelect>()({
   location: true,
   clientName: true,
   startDate: true,
+  operationalStartDate: true,
   endDate: true,
   status: true,
   timezone: true,

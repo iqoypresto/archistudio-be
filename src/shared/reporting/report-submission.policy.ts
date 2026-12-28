@@ -11,6 +11,7 @@ export interface ReportSubmissionArea {
     id: string;
     code: string;
     startDate: Date;
+    operationalStartDate?: Date | null;
     endDate: Date | null;
     status: ProjectStatus;
     timezone: string;
@@ -34,8 +35,9 @@ export function assertReportSubmissionAllowed(
       area.nextRequiredReportDate ? `Selesaikan laporan tanggal ${area.nextRequiredReportDate} terlebih dahulu.` : "Tidak ada kewajiban laporan untuk tanggal tersebut.");
     return assignment;
   }
+  const effectiveProjectStart = area.project.operationalStartDate ?? area.project.startDate;
   const schedule = computeAreaReportSchedule({
-    projectStartDate: toIsoDateOnly(area.project.startDate),
+    projectStartDate: toIsoDateOnly(effectiveProjectStart),
     projectEndDate: area.project.endDate ? toIsoDateOnly(area.project.endDate) : null,
     assignmentStartDate: toIsoDateOnly(assignment.startDate),
     assignmentEndDate: assignment.endDate ? toIsoDateOnly(assignment.endDate) : null,
@@ -60,11 +62,14 @@ function assertProjectAcceptsDate(
   if (project.status === ProjectStatus.SELESAI) {
     throw new ResponseError("PROJECT_ALREADY_COMPLETED");
   }
+  if (project.status !== ProjectStatus.BERJALAN) {
+    throw new ResponseError("PROJECT_NOT_RUNNING");
+  }
   if (!isValidDateOnly(reportDate)) throw new ResponseError("REPORT_DATE_INVALID");
   if (!isValidIanaTimeZone(project.timezone)) {
     throw new ResponseError("PROJECT_TIMEZONE_INVALID");
   }
-  const startDate = toIsoDateOnly(project.startDate);
+  const startDate = toIsoDateOnly(project.operationalStartDate ?? project.startDate);
   const endDate = project.endDate ? toIsoDateOnly(project.endDate) : null;
   if (reportDate < startDate || (endDate !== null && reportDate > endDate)) {
     throw new ResponseError("REPORT_DATE_OUTSIDE_PROJECT");

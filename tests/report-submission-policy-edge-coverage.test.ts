@@ -32,6 +32,17 @@ describe("assertReportSubmissionAllowed edge behavior", () => {
       .toThrow(expect.objectContaining({ code: "PREVIOUS_REPORT_REQUIRED", message: "Tidak ada kewajiban laporan untuk tanggal tersebut." }));
   });
 
+  it("rejects preparing projects and respects operationalStartDate bounds", () => {
+    expect(() => assertReportSubmissionAllowed(area({ project: { ...area().project, status: ProjectStatus.PERSIAPAN } }), "supervisor-1", "2026-12-23", now))
+      .toThrow(expect.objectContaining({ code: "PROJECT_NOT_RUNNING" }));
+    expect(() => assertReportSubmissionAllowed(
+      area({ project: { ...area().project, startDate: new Date("2026-12-01T00:00:00.000Z"), operationalStartDate: new Date("2026-12-24T00:00:00.000Z") } }),
+      "supervisor-1",
+      "2026-12-23",
+      now,
+    )).toThrow(expect.objectContaining({ code: "REPORT_DATE_OUTSIDE_PROJECT" }));
+  });
+
   it("rejects completed projects, malformed dates, invalid time zones, and dates outside project bounds", () => {
     expect(() => assertReportSubmissionAllowed(area({ project: { ...area().project, status: ProjectStatus.SELESAI } }), "supervisor-1", "2026-12-23", now))
       .toThrow(expect.objectContaining({ code: "PROJECT_ALREADY_COMPLETED" }));

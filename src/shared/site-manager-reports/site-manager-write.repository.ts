@@ -27,13 +27,21 @@ export async function assertManagerWrite(tx: Prisma.TransactionClient, input: Ma
   const active = input.type === "URGENT" ? { startDate: { lte: today }, OR: [{ endDate: null }, { endDate: { gte: today } }] } : {};
   const assignment = await tx.siteManagerAssignment.findFirst({ where: {
     areaId: input.areaId, siteManagerId: input.authorId, AND: [active, { startDate: { lte: target }, OR: [{ endDate: null }, { endDate: { gte: target } }] }],
-    area: { deletedAt: null, project: { deletedAt: null, startDate: { lte: target },
-      AND: [{ OR: [{ endDate: null }, { endDate: { gte: target } }] },
-        { OR: [{ completedAt: null }, { completedAt: { gte: new Date(target.toISOString().slice(0, 10) + "T00:00:00+07:00") } }] },
-        ...(input.type === "URGENT" ? [{ status: { not: "SELESAI" as const } }] : [])] } },
-  }, select: { area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true } } } } } });
+    area: { deletedAt: null, project: { deletedAt: null } },
+  }, select: { area: { select: { id: true, code: true, name: true, project: {
+    select: { id: true, code: true, name: true, status: true, startDate: true, operationalStartDate: true, endDate: true, completedAt: true },
+  } } } } });
   if (!assignment) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-  return assignment.area;
+  const project = assignment.area.project;
+  if (project.status === "PERSIAPAN") throw new ResponseError("PROJECT_NOT_RUNNING");
+  if (input.type === "URGENT" && project.status === "SELESAI") throw new ResponseError("PROJECT_ALREADY_COMPLETED");
+  const effectiveStart = project.operationalStartDate ?? project.startDate;
+  const completedFloor = new Date(target.toISOString().slice(0, 10) + "T00:00:00+07:00");
+  if (target < effectiveStart || (project.endDate && target > project.endDate) || (project.completedAt && project.completedAt < completedFloor)) {
+    throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  }
+  return { id: assignment.area.id, code: assignment.area.code, name: assignment.area.name,
+    project: { id: project.id, code: project.code, name: project.name } };
 }
 
 export class SiteManagerWriteRepository {

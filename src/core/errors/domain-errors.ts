@@ -90,6 +90,11 @@ PROJECT_ALREADY_COMPLETED: {
     status: StatusCodes.UNPROCESSABLE_ENTITY,
     message: "Project sudah berstatus selesai dan tidak menerima laporan baru.",
   },
+PROJECT_NOT_RUNNING: {
+    code: "PROJECT_NOT_RUNNING",
+    status: StatusCodes.UNPROCESSABLE_ENTITY,
+    message: "Project masih berstatus persiapan dan belum menerima laporan atau pengeluaran baru.",
+  },
 PROJECT_TIMEZONE_INVALID: {
     code: "PROJECT_TIMEZONE_INVALID",
     status: StatusCodes.UNPROCESSABLE_ENTITY,

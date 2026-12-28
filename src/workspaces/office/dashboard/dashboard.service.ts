@@ -60,7 +60,7 @@ function evaluateAreaItem(
   });
   const outsideSchedule = isOutsideSchedule(
     effectiveDate,
-    area.project.startDate,
+    area.project.operationalStartDate ?? area.project.startDate,
     area.project.endDate,
     assignment?.startDate,
   );

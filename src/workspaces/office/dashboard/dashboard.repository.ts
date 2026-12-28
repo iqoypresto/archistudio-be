@@ -66,6 +66,7 @@ export class DashboardRepository {
             name: true,
             location: true,
             startDate: true,
+            operationalStartDate: true,
             endDate: true,
             timezone: true,
             routineHolidays: true,

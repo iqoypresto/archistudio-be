@@ -73,6 +73,7 @@ export class ProjectValidation {
         location: z.string().trim().min(1, "Lokasi tidak boleh kosong.").max(200).optional(),
         clientName: z.string().trim().min(1, "Nama client tidak boleh kosong.").max(100).optional(),
         startDate: projectDateSchema.optional(),
+        operationalStartDate: projectDateSchema.nullable().optional(),
         endDate: projectDateSchema.nullable().optional(),
         status: allProjectStatusSchema.optional(),
         timezone: projectTimezoneSchema.optional(),

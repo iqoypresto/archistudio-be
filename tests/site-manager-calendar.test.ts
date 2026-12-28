@@ -60,15 +60,19 @@ describe("SM AC01–04: independent submission/timeliness and bounded historical
   });
   it("weekly allows archive policy while urgent requires current assignment plus event date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-10T01:00:00Z"));
-    const find = vi.fn().mockResolvedValue({ area: { id: "area" } });
+    const running = {
+      id: "area", code: "A1", name: "Area",
+      project: { id: "p1", code: "P1", name: "Project", status: "BERJALAN", startDate: new Date("2026-11-01"), operationalStartDate: null, endDate: null, completedAt: null as Date | null },
+    };
+    const find = vi.fn().mockResolvedValue({ area: { ...running, project: { ...running.project, status: "SELESAI", completedAt: new Date("2026-12-04T17:00:00Z") } } });
     const tx = { siteManagerAssignment: { findFirst: find } } as unknown as Prisma.TransactionClient;
-    await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "WEEKLY", weekStart: new Date("2026-11-30"), eventDate: null });
-    expect(find.mock.calls[0]?.[0].where.area.project.AND).toEqual(expect.arrayContaining([
-      { OR: [{ completedAt: null }, { completedAt: { gte: new Date("2026-12-04T17:00:00Z") } }] },
-    ]));
-    await assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") });
-    expect(find.mock.calls[1]?.[0].where.AND[0]).toMatchObject({ startDate: { lte: new Date("2026-12-10") } });
-    expect(JSON.stringify(find.mock.calls[1])).toContain('"not":"SELESAI"');
+    await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "WEEKLY", weekStart: new Date("2026-11-30"), eventDate: null })).resolves.toMatchObject({ id: "area" });
+    await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") })).rejects.toMatchObject({ code: "PROJECT_ALREADY_COMPLETED" });
+    find.mockResolvedValue({ area: running });
+    await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") })).resolves.toMatchObject({ id: "area" });
+    expect(find.mock.calls[2]?.[0].where.AND[0]).toMatchObject({ startDate: { lte: new Date("2026-12-10") } });
+    find.mockResolvedValue({ area: { ...running, project: { ...running.project, status: "PERSIAPAN" } } });
+    await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "WEEKLY", weekStart: new Date("2026-11-30"), eventDate: null })).rejects.toMatchObject({ code: "PROJECT_NOT_RUNNING" });
     find.mockResolvedValue(null);
     await expect(assertManagerWrite(tx, { authorId: uid, areaId: uid, type: "URGENT", weekStart: null, eventDate: new Date("2026-12-09") })).rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
   });

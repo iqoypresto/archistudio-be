@@ -3,7 +3,7 @@ import { BUSINESS_TIMEZONE } from "../../core/time/business-date.js";
 
 export const SUBMISSION_AREA_SELECT = Prisma.validator<Prisma.AreaSelect>()({
   id: true, code: true,
-  project: { select: { id: true, code: true, startDate: true, endDate: true,
+  project: { select: { id: true, code: true, startDate: true, operationalStartDate: true, endDate: true,
     status: true, timezone: true, routineHolidays: true } },
   assignments: { select: { supervisorId: true, startDate: true, endDate: true } },
   reports: { select: { id: true, reportDate: true, status: true, supervisorId: true } },
@@ -23,7 +23,7 @@ export async function submissionContext(tx: Prisma.TransactionClient, areaId: st
     FROM areas a JOIN projects p ON p.id = a.project_id
     JOIN area_assignments aa ON aa.area_id = a.id
     CROSS JOIN LATERAL generate_series(
-      greatest(p.start_date, aa.start_date)::timestamp,
+      greatest(coalesce(p.operational_start_date, p.start_date), aa.start_date)::timestamp,
       least(p.end_date, aa.end_date, (${new Date()}::timestamptz AT TIME ZONE ${BUSINESS_TIMEZONE})::date)::timestamp,
       interval '1 day') day
     WHERE a.id = ${areaId} AND aa.supervisor_id = ${userId}

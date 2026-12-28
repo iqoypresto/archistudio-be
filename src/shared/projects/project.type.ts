@@ -20,6 +20,7 @@ export interface ProjectListItem {
   location: string;
   clientName: string;
   startDate: Date;
+  operationalStartDate?: Date | null;
   endDate: Date | null;
   status: ProjectStatus;
   timezone: string;
@@ -49,4 +50,4 @@ export type ProjectAccessMeta = Pick<
   ProjectListItem,
   "id" | "status" | "timezone" | "startDate" | "endDate" | "code"
 > &
-  Partial<Pick<ProjectListItem, "name" | "location" | "clientName" | "routineHolidays">>;
+  Partial<Pick<ProjectListItem, "name" | "location" | "clientName" | "routineHolidays" | "operationalStartDate">>;

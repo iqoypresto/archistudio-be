@@ -6,14 +6,15 @@ interface ObligationAssignment {
   startDate: Date;
   endDate: Date | null;
   area: { id: string; code: string; name: string;
-    project: { id: string; code: string; name: string; startDate: Date; endDate: Date | null; completedAt?: Date | null };
+    project: { id: string; code: string; name: string; startDate: Date; operationalStartDate?: Date | null; endDate: Date | null; completedAt?: Date | null };
     siteManagerReports: { id: string; routineWeekStart: Date | null; routineWeekEnd?: Date | null; submittedAt: Date }[] };
 }
 
 /** Kalender mingguan dihitung sekali dari assignment dan tanggal kirim yang dibaca berkelompok. */
 export function weeklyObligations(rows: ObligationAssignment[], currentWeek: string, now: Date) {
   const obligations = rows.flatMap((row) => {
-    const start = [row.startDate, row.area.project.startDate].map((date) => date.toISOString().slice(0, 10)).sort().at(-1)!;
+    const projectStart = row.area.project.operationalStartDate ?? row.area.project.startDate;
+    const start = [row.startDate, projectStart].map((date) => date.toISOString().slice(0, 10)).sort().at(-1)!;
     const day = parseDateOnlyUtc(start).getUTCDay();
     const firstSaturday = addDaysToDateString(start, (6 - day + 7) % 7);
     const end = [addDaysToDateString(currentWeek, 5), row.endDate?.toISOString().slice(0, 10),

@@ -18,14 +18,14 @@ export class ReportAreaStatusRepository {
       FROM area_assignments aa JOIN areas a ON a.id = aa.area_id JOIN projects p ON p.id = a.project_id
       LEFT JOIN LATERAL (
         SELECT array_agg(to_char(d,'YYYY-MM-DD') ORDER BY d) AS pending
-        FROM generate_series(greatest(p.start_date, aa.start_date)::timestamp,
+        FROM generate_series(greatest(coalesce(p.operational_start_date, p.start_date), aa.start_date)::timestamp,
           least(p.end_date, aa.end_date, ${today}::date)::timestamp, interval '1 day') d
         WHERE NOT (extract(dow FROM d)::integer = ANY(p.routine_holidays))
           AND NOT EXISTS(SELECT 1 FROM daily_reports r WHERE r.area_id = a.id AND r.report_date = d::date AND r.status = 'SUBMITTED')
       ) dates ON true
       WHERE aa.supervisor_id = ${userId} AND aa.start_date <= ${today}::date
         AND (aa.end_date IS NULL OR aa.end_date >= ${today}::date)
-        AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'SELESAI'
+        AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'BERJALAN'
       ORDER BY p.name, a.code, a.id`);
   }
 }

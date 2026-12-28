@@ -12,12 +12,12 @@ export class ReportWorkItemRepository {
     const [row] = await prisma.$queryRaw<{ total: number; items: SupervisorReportWorkItem[] }[]>(Prisma.sql`
       WITH active AS (
         SELECT a.id, a.code, a.name, p.id AS project_id, p.name AS project_name,
-          p.routine_holidays, greatest(p.start_date, aa.start_date) AS start_date,
+          p.routine_holidays, greatest(coalesce(p.operational_start_date, p.start_date), aa.start_date) AS start_date,
           least(p.end_date, aa.end_date, ${today}::date) AS end_date
         FROM area_assignments aa JOIN areas a ON a.id = aa.area_id JOIN projects p ON p.id = a.project_id
         WHERE aa.supervisor_id = ${userId} AND aa.start_date <= ${today}::date
           AND (aa.end_date IS NULL OR aa.end_date >= ${today}::date)
-          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status <> 'SELESAI'
+          AND a.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'BERJALAN'
       ), pending AS (
         SELECT a.*, d::date AS date, min(d::date) OVER (PARTITION BY a.id) AS first_date
         FROM active a CROSS JOIN LATERAL generate_series(a.start_date::timestamp, a.end_date::timestamp, interval '1 day') d
