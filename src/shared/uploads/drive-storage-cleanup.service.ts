@@ -7,10 +7,12 @@ import { UploadSessionRepository } from "./upload-session.repository.js";
 import { UploadCleanerRepository } from "./upload-cleaner.repository.js";
 
 export const STORAGE_CLEANUP_DEFAULTS = {
-  batchSize: 3,
-  maxFiles: 100,
+  batchSize: 2,
+  maxFiles: 6,
   maxPdfArtifacts: 2,
-  timeoutMs: 20_000,
+  timeoutMs: 6_000,
+  pdfTimeoutMs: 2_500,
+  fileLeaseMs: 30_000,
 } as const;
 
 export interface StorageCleanupOptions {
@@ -29,7 +31,10 @@ export class DriveStorageCleanupService {
     const maxFiles = Math.max(1, options?.maxFiles ?? STORAGE_CLEANUP_DEFAULTS.maxFiles);
     const batchSize = Math.min(3, Math.max(1, options?.batchSize ?? STORAGE_CLEANUP_DEFAULTS.batchSize));
     const maxPdfArtifacts = Math.max(0, options?.maxPdfArtifacts ?? STORAGE_CLEANUP_DEFAULTS.maxPdfArtifacts);
-    const signal = AbortSignal.timeout(Math.max(1_000, options?.timeoutMs ?? STORAGE_CLEANUP_DEFAULTS.timeoutMs));
+    const totalTimeoutMs = Math.max(1_000, options?.timeoutMs ?? STORAGE_CLEANUP_DEFAULTS.timeoutMs);
+    const shouldCleanPdf = !sessionId && !managerReportId && maxPdfArtifacts > 0;
+    const pdfTimeoutMs = shouldCleanPdf ? Math.min(STORAGE_CLEANUP_DEFAULTS.pdfTimeoutMs, Math.floor(totalTimeoutMs / 2)) : 0;
+    const signal = AbortSignal.timeout(Math.max(1_000, totalTimeoutMs - pdfTimeoutMs));
     const attemptedIds = new Set<string>();
     let filesDeleted = 0;
     let failures = 0;
@@ -47,10 +52,10 @@ export class DriveStorageCleanupService {
       }
     }
 
-    if (!signal.aborted && !sessionId && !managerReportId && maxPdfArtifacts > 0) {
-      await cleanupPdfArtifacts(signal, maxPdfArtifacts).catch(() => { failures += 1; });
+    if (shouldCleanPdf) {
+      await cleanupPdfArtifacts(AbortSignal.timeout(pdfTimeoutMs), maxPdfArtifacts).catch(() => { failures += 1; });
     }
-    if (!signal.aborted) await UploadCleanerRepository.retireSessions();
+    await UploadCleanerRepository.retireSessions();
     return { filesDeleted, failures };
   }
 
@@ -88,7 +93,7 @@ export class DriveStorageCleanupService {
     const key = `file:${storedFileId}`;
     let token: string | null;
     try {
-      token = await RuntimeLeaseRepository.claim(key, 120_000);
+      token = await RuntimeLeaseRepository.claim(key, STORAGE_CLEANUP_DEFAULTS.fileLeaseMs);
     } catch {
       logger.warn("Upload cleanup deferred", { storedFileId });
       return { deleted: 0, failed: 1 };

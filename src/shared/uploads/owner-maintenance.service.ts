@@ -6,7 +6,7 @@ import { DriveStorageCleanupService, STORAGE_CLEANUP_DEFAULTS } from "./drive-st
 export class OwnerMaintenanceService {
   static async cleanup(user: AuthenticatedUser) {
     if (user.role !== "OWNER") throw new ResponseError("FORBIDDEN");
-    const token = await RuntimeLeaseRepository.claim("maintenance:upload-cleanup", 15 * 60_000);
+    const token = await RuntimeLeaseRepository.claim("maintenance:upload-cleanup", 2 * 60_000);
     if (!token) return { skipped: true, filesDeleted: 0, failures: 0 };
     return {
       skipped: false,

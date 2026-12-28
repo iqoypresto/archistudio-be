@@ -298,4 +298,17 @@ describe("Loop cleanup storage, batal sesi SPV/SM, dan immediate cleanup Comms/P
     expect(deleteDriveSpy).toHaveBeenCalledWith(expect.objectContaining({ driveFileId: "drive-orphan" }));
     expect(markDeletedSpy).not.toHaveBeenCalledWith(expenseProof2);
   });
+
+  it("default cleanup memakai batch 2, maks 6 file, dan lease per file 30 detik", async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `hobby-${i + 1}`);
+    const { deleted, candidatesSpy } = mockCandidatePool(ids);
+    const leaseSpy = vi.spyOn(RuntimeLeaseRepository, "claim").mockResolvedValue("lease-token");
+    vi.spyOn(driveCleanup, "cancelAndDeleteDriveUpload").mockResolvedValue(undefined);
+
+    const result = await DriveStorageCleanupService.cleanupExpiredAndPending();
+    expect(result).toEqual({ filesDeleted: 6, failures: 0 });
+    expect(deleted.size).toBe(6);
+    expect(candidatesSpy.mock.calls.every((call) => call[1] <= 2)).toBe(true);
+    expect(leaseSpy).toHaveBeenCalledWith(expect.stringMatching(/^file:hobby-/), 30_000);
+  });
 });
