@@ -28,7 +28,7 @@ describe("AreaController coverage", () => {
 
     await AreaController.getAreasByProject(request(owner, { projectId }), res);
     await AreaController.createArea(request(owner, { projectId }, {
-      code: " a-1 ", name: " Area A ", initialSupervisorId: "spv-1", startDate: "2026-12-01",
+      code: " a-1 ", name: " Area A ", initialSiteManagerId: "sm-1", initialSupervisorId: "spv-1", startDate: "2026-12-01",
     }), res);
     await AreaController.updateArea(request(owner, { areaId }, { name: " Area B " }), res);
     await AreaController.assignSupervisor(request(owner, { areaId }, { supervisorId: "spv-1", effectiveStartDate: "2026-12-01" }), res);

@@ -71,10 +71,24 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
     updatedAt: new Date(),
   };
 
-  it("[AC-05.1 / BR-08, BR-13] Owner/Admin berhasil membuat area baru dengan supervisor aktif awal", async () => {
+  const mockSiteManagerUser = {
+    id: "user-sm-1",
+    name: "Site Manager 1",
+    username: "sm1",
+    phone: "081234567899",
+    role: Role.SITE_MANAGER,
+    jobTitle: "Site Manager",
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  it("[AC-05.1 / BR-08, BR-13] Owner/Admin berhasil membuat area baru dengan Site Manager & Supervisor aktif awal", async () => {
     mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
-    vi.spyOn(UserRepository, "findById").mockResolvedValue(mockSupervisorUser);
+    vi.spyOn(UserRepository, "findById").mockImplementation(async (id) =>
+      id === "user-sm-1" ? mockSiteManagerUser : mockSupervisorUser,
+    );
 
     const createSpy = vi
       .spyOn(AreaRepository, "createWithInitialAssignment")
@@ -98,21 +112,31 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
             jobTitle: "Supervisor Lapangan",
           },
         },
+        activeSiteManagerAssignment: {
+          id: "sm-assign-1",
+          siteManagerId: "user-sm-1",
+          startDate: new Date("2026-11-01T00:00:00.000Z"),
+          endDate: null,
+          siteManager: { id: "user-sm-1", name: "Site Manager 1" },
+        },
       });
 
     const area = await AreaService.createArea(adminActor, "proj-1", {
       code: "a",
       name: "Area Utama",
+      initialSiteManagerId: "user-sm-1",
       initialSupervisorId: "user-sup-1",
       startDate: "2026-11-01",
     });
 
     expect(area.id).toBe("area-1");
     expect(area.code).toBe("A");
+    expect(area.activeSiteManagerAssignment?.siteManagerId).toBe("user-sm-1");
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         code: "a",
         name: "Area Utama",
+        siteManagerId: "user-sm-1",
         supervisorId: "user-sup-1",
       }),
     );
@@ -126,6 +150,7 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
       AreaService.createArea(adminActor, "proj-1", {
         code: "A",
         name: "Area Duplikat",
+        initialSiteManagerId: "user-sm-1",
         initialSupervisorId: "user-sup-1",
         startDate: "2026-11-01",
       }),
@@ -138,12 +163,15 @@ describe("TASK-05 Area & Supervisor Assignment — Unit & Integration Tests", ()
   it("[Validation] Menolak jika supervisor awal tidak ditemukan atau tidak aktif", async () => {
     mockProjectAccessMeta({ timezone: mockProject.timezone });
     vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
-    vi.spyOn(UserRepository, "findById").mockResolvedValue(null);
+    vi.spyOn(UserRepository, "findById").mockImplementation(async (id) =>
+      id === "user-sm-1" ? mockSiteManagerUser : null,
+    );
 
     await expect(
       AreaService.createArea(adminActor, "proj-1", {
         code: "B",
         name: "Area B",
+        initialSiteManagerId: "user-sm-1",
         initialSupervisorId: "non-existent-sup",
         startDate: "2026-11-01",
       }),

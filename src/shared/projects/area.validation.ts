@@ -23,6 +23,7 @@ export class AreaValidation {
         .regex(areaCodeRegex, "Kode area hanya boleh huruf, angka, strip, atau underscore.")
         .transform((val) => val.toUpperCase()),
       name: z.string().trim().min(1, "Nama area wajib diisi.").max(100),
+      initialSiteManagerId: z.string().min(1, "Site Manager awal wajib dipilih."),
       initialSupervisorId: z.string().min(1, "Supervisor awal wajib dipilih."),
       startDate: assignmentDateSchema,
     }),

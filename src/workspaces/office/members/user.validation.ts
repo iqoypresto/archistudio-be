@@ -15,6 +15,11 @@ export class UserValidation {
         .enum(["true", "false"])
         .transform((val) => val === "true")
         .optional(),
+      unassignedOnly: z
+        .enum(["true", "false"])
+        .transform((val) => val === "true")
+        .optional(),
+      availableFrom: z.iso.date("Tanggal ketersediaan harus berupa YYYY-MM-DD.").optional(),
       sortBy: z.enum(["name", "username", "createdAt"]).default("createdAt"),
       sortOrder: z.enum(["asc", "desc"]).default("desc"),
     }),

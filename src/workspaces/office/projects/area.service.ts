@@ -1,3 +1,4 @@
+import { SUPERVISOR_CONFLICT_MESSAGE } from "../../../shared/guards/area-assignment.guard.js";
 import { AreaReadService } from "../../../shared/projects/area-read.service.js";
 import { addDaysToDateString, parseDateOnlyUtc } from "../../../core/time/business-date.js";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
@@ -13,6 +14,14 @@ async function assertActiveSupervisor(supervisorId: string): Promise<void> {
   const supervisor = await UserRepository.findById(supervisorId);
   if (!supervisor || !supervisor.isActive || supervisor.role !== "SUPERVISOR") {
     throw new ResponseError("SUPERVISOR_NOT_ACTIVE");
+  }
+}
+
+/** Memastikan target user berstatus aktif dengan peran Site Manager (BR-43). */
+async function assertActiveSiteManager(siteManagerId: string): Promise<void> {
+  const manager = await UserRepository.findById(siteManagerId);
+  if (!manager?.isActive || manager.role !== "SITE_MANAGER") {
+    throw new ResponseError("FORBIDDEN", "Akun Site Manager tidak aktif atau role tidak sesuai.");
   }
 }
 
@@ -56,17 +65,19 @@ export class AreaService extends AreaReadService {
     if (codeExists) {
       throw new ResponseError("CONFLICT", "Kode area sudah digunakan pada project ini.");
     }
+    await assertActiveSiteManager(dto.initialSiteManagerId);
     await assertActiveSupervisor(dto.initialSupervisorId);
     const assignedElsewhere = await AreaRepository.findSupervisorAssignmentAt(
       dto.initialSupervisorId,
       parseDateOnlyUtc(dto.startDate),
     );
-    if (assignedElsewhere) throw new ResponseError("CONFLICT", "Supervisor hanya dapat memegang satu area aktif.");
+    if (assignedElsewhere) throw new ResponseError("CONFLICT", SUPERVISOR_CONFLICT_MESSAGE);
 
     return AreaRepository.createWithInitialAssignment({
       projectId,
       code: dto.code,
       name: dto.name,
+      siteManagerId: dto.initialSiteManagerId,
       supervisorId: dto.initialSupervisorId,
       startDate: parseDateOnlyUtc(dto.startDate),
       assignedById: actor.id,
@@ -124,7 +135,7 @@ export class AreaService extends AreaReadService {
       parseDateOnlyUtc(dto.effectiveStartDate),
       areaId,
     );
-    if (assignedElsewhere) throw new ResponseError("CONFLICT", "Supervisor hanya dapat memegang satu area aktif.");
+    if (assignedElsewhere) throw new ResponseError("CONFLICT", SUPERVISOR_CONFLICT_MESSAGE);
 
     const active = existing.activeAssignment;
     const previousEndDate = resolvePreviousAssignmentEndDate(active, dto);

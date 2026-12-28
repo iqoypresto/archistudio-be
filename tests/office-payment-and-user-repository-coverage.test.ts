@@ -239,6 +239,26 @@ describe("office user repository", () => {
     expect(database.userFindMany.mock.calls[0]?.[0].orderBy).toEqual({ createdAt: "desc" });
 
     database.userFindMany.mockResolvedValueOnce([]);
+    database.userCount.mockResolvedValueOnce(0);
+    await UserRepository.findManyAndCount({
+      skip: 0, take: 10, role: Role.SUPERVISOR, isActive: true, unassignedOnly: true, availableFrom: "2026-12-28",
+    });
+    expect(database.userFindMany.mock.calls.at(-1)?.[0]).toMatchObject({
+      where: expect.objectContaining({
+        role: Role.SUPERVISOR,
+        isActive: true,
+        NOT: {
+          supervisorAssigns: {
+            some: {
+              area: { deletedAt: null, project: { deletedAt: null, status: { not: "SELESAI" } } },
+              OR: [{ endDate: null }, { endDate: { gte: new Date("2026-12-28T00:00:00.000Z") } }],
+            },
+          },
+        },
+      }),
+    });
+
+    database.userFindMany.mockResolvedValueOnce([]);
     database.userCount.mockRejectedValueOnce(new Error("count failed"));
     await expect(UserRepository.findManyAndCount({ skip: 0, take: 10 })).rejects.toThrow("count failed");
   });

@@ -81,9 +81,17 @@ describe("Project and area read repository coverage", () => {
     expect(findArea).toHaveBeenNthCalledWith(1, expect.objectContaining({ where: { id: "missing", deletedAt: null } }));
 
     const assignment = vi.spyOn(prisma.areaAssignment, "findFirst").mockResolvedValue(null as never);
-    await AreaReadRepository.findSupervisorAssignmentAt("spv-1", new Date("2026-12-21T00:00:00Z"));
-    await AreaReadRepository.findSupervisorAssignmentAt("spv-1", new Date("2026-12-21T00:00:00Z"), "area-current");
-    expect(assignment).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ areaId: { not: "area-current" } }) }));
+    const asOf = new Date("2026-12-21T00:00:00Z");
+    await AreaReadRepository.findSupervisorAssignmentAt("spv-1", asOf);
+    await AreaReadRepository.findSupervisorAssignmentAt("spv-1", asOf, "area-current");
+    expect(assignment).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: {
+        supervisorId: "spv-1",
+        areaId: { not: "area-current" },
+        area: { deletedAt: null, project: { deletedAt: null, status: { not: "SELESAI" } } },
+        OR: [{ endDate: null }, { endDate: { gte: asOf } }],
+      },
+    }));
 
     const count = vi.spyOn(prisma.area, "count").mockResolvedValueOnce(0 as never).mockResolvedValueOnce(1 as never);
     await expect(AreaReadRepository.findByCodeInProject("project-1", "A-1")).resolves.toBe(false);

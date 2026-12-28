@@ -11,6 +11,7 @@ export class AreaRepository extends AreaReadRepository {
     projectId: string;
     code: string;
     name: string;
+    siteManagerId: string;
     supervisorId: string;
     startDate: Date;
     assignedById: string;
@@ -32,6 +33,23 @@ export class AreaRepository extends AreaReadRepository {
         select: assignmentSelect,
       });
 
+      const siteManagerAssignment = await tx.siteManagerAssignment.create({
+        data: {
+          areaId: area.id,
+          siteManagerId: data.siteManagerId,
+          startDate: data.startDate,
+          endDate: null,
+          assignedById: data.assignedById,
+        },
+        select: {
+          id: true,
+          siteManagerId: true,
+          startDate: true,
+          endDate: true,
+          siteManager: { select: { id: true, name: true } },
+        },
+      });
+
       return {
         id: area.id,
         projectId: area.projectId,
@@ -40,6 +58,7 @@ export class AreaRepository extends AreaReadRepository {
         createdAt: area.createdAt,
         updatedAt: area.updatedAt,
         activeAssignment: assignment as ActiveAssignmentItem,
+        activeSiteManagerAssignment: siteManagerAssignment,
       };
     });
   }

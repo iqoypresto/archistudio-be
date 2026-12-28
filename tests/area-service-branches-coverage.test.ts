@@ -16,7 +16,10 @@ const area = {
   activeAssignment: null, createdAt: new Date(), updatedAt: new Date(),
 };
 const activeSupervisor = { id: "spv-2", role: Role.SUPERVISOR, isActive: true };
-const createDto: CreateAreaDTO = { code: "B", name: "Area B", initialSupervisorId: activeSupervisor.id, startDate: "2026-02-01" };
+const activeSiteManager = { id: "sm-1", role: Role.SITE_MANAGER, isActive: true };
+const createDto: CreateAreaDTO = {
+  code: "B", name: "Area B", initialSiteManagerId: activeSiteManager.id, initialSupervisorId: activeSupervisor.id, startDate: "2026-02-01",
+};
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -24,7 +27,9 @@ describe("AreaService uncovered branches", () => {
   it("checks project, supervisor, and assignment availability before area creation", async () => {
     const findProject = vi.spyOn(ProjectRepository, "findAccessMeta").mockResolvedValue(project as never);
     const findCode = vi.spyOn(AreaRepository, "findByCodeInProject").mockResolvedValue(false);
-    const findUser = vi.spyOn(UserRepository, "findById").mockResolvedValue(activeSupervisor as never);
+    const findUser = vi.spyOn(UserRepository, "findById").mockImplementation(async (id) =>
+      id === activeSiteManager.id ? activeSiteManager as never : activeSupervisor as never,
+    );
     const assignment = vi.spyOn(AreaRepository, "findSupervisorAssignmentAt").mockResolvedValue(null);
     const create = vi.spyOn(AreaRepository, "createWithInitialAssignment").mockResolvedValue(area as never);
 
@@ -35,15 +40,22 @@ describe("AreaService uncovered branches", () => {
     findCode.mockResolvedValueOnce(true);
     await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "CONFLICT" });
 
-    findUser.mockResolvedValueOnce({ ...activeSupervisor, isActive: false } as never);
+    findUser.mockResolvedValueOnce({ ...activeSiteManager, isActive: false } as never);
+    await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    findUser.mockResolvedValueOnce({ ...activeSiteManager, role: Role.ADMIN } as never);
+    await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    findUser.mockResolvedValueOnce(activeSiteManager as never).mockResolvedValueOnce({ ...activeSupervisor, isActive: false } as never);
     await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "SUPERVISOR_NOT_ACTIVE" });
-    findUser.mockResolvedValueOnce({ ...activeSupervisor, role: Role.ADMIN } as never);
+    findUser.mockResolvedValueOnce(activeSiteManager as never).mockResolvedValueOnce({ ...activeSupervisor, role: Role.ADMIN } as never);
     await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "SUPERVISOR_NOT_ACTIVE" });
 
     assignment.mockResolvedValueOnce({ areaId: "other-area" } as never);
     await expect(AreaService.createArea(admin, project.id, createDto)).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(AreaService.createArea(owner, project.id, createDto)).resolves.toBe(area);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectId: project.id, assignedById: owner.id }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: project.id, siteManagerId: activeSiteManager.id, supervisorId: activeSupervisor.id, assignedById: owner.id,
+    }));
     expect(findCode).toHaveBeenCalled();
   });
 

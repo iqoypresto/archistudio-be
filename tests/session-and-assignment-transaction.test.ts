@@ -45,10 +45,15 @@ describe("Session revocation and assignment transaction safeguards", () => {
   it("locks the supervisor before checking overlapping assignment, including future dates", async () => {
     tx.areaAssignment.findFirst.mockResolvedValue({ id: "existing" });
     await expect(assertSupervisorAvailable(tx as unknown as Prisma.TransactionClient, "spv", rotation.now))
-      .rejects.toMatchObject({ code: "CONFLICT" });
+      .rejects.toMatchObject({
+        code: "CONFLICT",
+        message: "Supervisor sudah ditugaskan pada area lain di project aktif. Pilih supervisor lain.",
+      });
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.areaAssignment.findFirst.mock.invocationCallOrder[0]!);
     expect(tx.areaAssignment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: {
-      supervisorId: "spv", OR: [{ endDate: null }, { endDate: { gte: rotation.now } }],
+      supervisorId: "spv",
+      area: { deletedAt: null, project: { deletedAt: null, status: { not: "SELESAI" } } },
+      OR: [{ endDate: null }, { endDate: { gte: rotation.now } }],
     } }));
   });
   it("rejects area replacement based on an assignment changed by another request", async () => {
