@@ -80,6 +80,7 @@ describe("TASK-08 Backend Export PDF Laporan Harian Opsi A (US-15, BR-27..BR-31)
       location: "Bali",
       clientName: "Ibu Clara",
       startDate: new Date("2026-11-01T00:00:00.000Z"),
+      operationalStartDate: null,
       endDate: null,
       status: ProjectStatus.BERJALAN,
       timezone: "Asia/Jakarta",

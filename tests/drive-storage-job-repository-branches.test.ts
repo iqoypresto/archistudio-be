@@ -143,14 +143,14 @@ describe("Drive storage job repository", () => {
     await expect(Jobs.projectStatus("root-id", "project-id")).resolves.toEqual(projectStatus);
     expect(database.jobRead).toHaveBeenCalledWith({
       where: { rootDriveFolderId: "root-id", projectId: "project-id", kind: "PROJECT_SYNC" },
-      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true },
+      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lockedUntil: true, lastErrorCode: true },
     });
 
     database.jobRead.mockResolvedValueOnce({ ...projectStatus, status: "BLOCKED" });
     await expect(Jobs.globalStatus("root-id")).resolves.toMatchObject({ status: "BLOCKED" });
     expect(database.jobRead).toHaveBeenLastCalledWith({
       where: { rootDriveFolderId: "root-id", kind: "GLOBAL_SYNC" },
-      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true },
+      select: { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lockedUntil: true, lastErrorCode: true },
     });
 
     database.query.mockResolvedValueOnce([]);

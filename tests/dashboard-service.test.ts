@@ -19,6 +19,7 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
           name: "Villa Canggu",
           location: "Bali",
           startDate: new Date("2026-11-01T00:00:00.000Z"),
+          operationalStartDate: null,
           endDate: null,
           timezone: "Asia/Makassar",
           routineHolidays: [0], // Minggu libur
@@ -77,6 +78,7 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
           name: "Villa Canggu",
           location: "Bali",
           startDate: new Date("2026-11-01T00:00:00.000Z"),
+          operationalStartDate: null,
           endDate: null,
           timezone: "Asia/Jakarta",
           routineHolidays: [0],
@@ -94,6 +96,7 @@ describe("TASK-08 Backend Dashboard Monitoring & Keterlambatan Supervisor", () =
           name: "Villa Canggu",
           location: "Bali",
           startDate: new Date("2026-11-20T00:00:00.000Z"),
+          operationalStartDate: null,
           endDate: null,
           timezone: "Asia/Jakarta",
           routineHolidays: [0],

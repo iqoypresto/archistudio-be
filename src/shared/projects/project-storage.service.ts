@@ -29,6 +29,7 @@ export class ProjectStorageService {
       takingLonger: Boolean(job && Date.now() - job.createdAt.getTime() > 60_000),
       jobStatus: job?.status ?? null, attemptCount: job?.attemptCount ?? 0,
       nextRetryAt: job?.status === "RETRY_WAIT" ? job.nextRunAt ?? null : null,
+      leaseReclaimable: Boolean(job?.status === "RUNNING" && job.lockedUntil && job.lockedUntil.getTime() <= Date.now()),
       problem: projectStorageProblem(folders.find(folder => folder?.status === "BLOCKED")?.lastErrorCode ?? job?.lastErrorCode)
         ?? (blocked || !job || (job.status === "DONE" && readyCount !== expected.length) ? "STORAGE_CHECK_REQUIRED" : null),
     };

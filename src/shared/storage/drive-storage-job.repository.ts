@@ -9,10 +9,10 @@ export interface StorageJob {
 }
 export interface StorageJobSnapshot {
   status: "PENDING" | "RUNNING" | "RETRY_WAIT" | "DONE" | "BLOCKED";
-  createdAt: Date; attemptCount?: number; nextRunAt?: Date; lastErrorCode?: string | null;
+  createdAt: Date; attemptCount?: number; nextRunAt?: Date; lockedUntil?: Date | null; lastErrorCode?: string | null;
 }
 const GLOBAL_SCOPES = ["ROOT_PROJECTS", "ROOT_HR", "HR_AGENT", "HR_FREELANCE", "PDF_CACHE"];
-const STATUS_SELECT = { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lastErrorCode: true } as const;
+const STATUS_SELECT = { status: true, createdAt: true, attemptCount: true, nextRunAt: true, lockedUntil: true, lastErrorCode: true } as const;
 export class DriveStorageJobRepository {
   /** Share bootstrap across concurrent project creates; never reset an active or blocked job. */
   static enqueueGlobalIfNeeded(tx: Prisma.TransactionClient) {

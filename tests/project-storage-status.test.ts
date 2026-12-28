@@ -79,6 +79,21 @@ describe("Owner readiness gate", () => {
     expect(JSON.stringify(result)).not.toContain("provider-secret-internal");
     expect(result).not.toHaveProperty("lockToken");
   });
+  it("reports when a RUNNING lease can be reclaimed without exposing its lock", async () => {
+    const lockedUntil = new Date(Date.now() - 1_000);
+    vi.mocked(DriveFolderRepository.projectRows).mockResolvedValue([]);
+    vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({
+      status: "RUNNING", createdAt: new Date(), lockedUntil, attemptCount: 1,
+    });
+    const result = await ProjectStorageService.status(actor, "project");
+    expect(result).toMatchObject({ state: "PREPARING", jobStatus: "RUNNING", leaseReclaimable: true });
+    expect(result).not.toHaveProperty("lockToken");
+    expect(result).not.toHaveProperty("lockedUntil");
+    vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({
+      status: "RUNNING", createdAt: new Date(), lockedUntil: new Date(Date.now() + 30_000),
+    });
+    expect(await ProjectStorageService.status(actor, "project")).toMatchObject({ leaseReclaimable: false });
+  });
   it("keeps a pending queue distinct from a confirmed worker failure", async () => {
     vi.mocked(DriveFolderRepository.projectRows).mockResolvedValue([]);
     vi.mocked(DriveStorageJobRepository.projectStatus).mockResolvedValue({ status: "PENDING", createdAt: new Date(Date.now() - 120_000), attemptCount: 0 });
