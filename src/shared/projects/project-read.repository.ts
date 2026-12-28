@@ -46,6 +46,7 @@ export class ProjectReadRepository {
         status: true,
         timezone: true,
         startDate: true,
+        operationalStartDate: true,
         endDate: true,
         routineHolidays: true,
       },

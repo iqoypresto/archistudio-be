@@ -12,6 +12,16 @@ export class ExpenseContextRepository {
     });
   }
 
+  static preparing(supervisorId: string, today: Date) {
+    return prisma.areaAssignment.findFirst({
+      where: { supervisorId, startDate: { lte: today }, OR: [{ endDate: null }, { endDate: { gte: today } }],
+        area: { deletedAt: null, project: { deletedAt: null, status: "PERSIAPAN" } } },
+      select: { area: { select: { id: true, code: true, name: true,
+        project: { select: { id: true, code: true, name: true } } } } },
+      orderBy: { startDate: "asc" },
+    });
+  }
+
   static async history(supervisorId: string) {
     const areas = await prisma.area.findMany({
       where: { expenses: { some: { supervisorId } } },

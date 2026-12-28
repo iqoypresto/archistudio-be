@@ -21,13 +21,17 @@ export class ProjectRepository extends ProjectReadRepository {
     location: string;
     clientName: string;
     startDate: Date;
+    operationalStartDate?: Date | null;
     endDate?: Date | null;
     status: ProjectStatus;
     timezone: string;
     routineHolidays: number[];
   }): Promise<ProjectListItem> {
     return prisma.$transaction(async (tx) => {
-      const project = await tx.project.create({ data: { ...data, endDate: data.endDate ?? null }, select: projectSelect });
+      const project = await tx.project.create({
+        data: { ...data, operationalStartDate: data.operationalStartDate ?? null, endDate: data.endDate ?? null },
+        select: projectSelect,
+      });
       await DriveStorageJobRepository.enqueueGlobalIfNeeded(tx);
       await DriveStorageJobRepository.enqueue(tx, project.id);
       return project;

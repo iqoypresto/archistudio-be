@@ -39,9 +39,9 @@ export class SiteManagerReportRepository {
   }
   static findObligations(userId: string, dueDate: Date, weekStart: Date) {
     return prisma.siteManagerAssignment.findMany({
-      where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null } } },
+      where: { siteManagerId: userId, startDate: { lte: dueDate }, area: { deletedAt: null, project: { deletedAt: null, status: "BERJALAN" } } },
       select: {
-        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, endDate: true, completedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, routineWeekEnd: true, submittedAt: true } } } },
+        id: true, startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: { select: { id: true, code: true, name: true, startDate: true, operationalStartDate: true, endDate: true, completedAt: true } }, siteManagerReports: { where: { type: SiteManagerReportType.WEEKLY, routineWeekStart: { lte: weekStart } }, select: { id: true, routineWeekStart: true, routineWeekEnd: true, submittedAt: true } } } },
       },
       orderBy: { area: { code: "asc" } },
     });

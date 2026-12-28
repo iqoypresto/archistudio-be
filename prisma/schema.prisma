@@ -180,8 +180,9 @@ model Project {
   name            String
   location        String
   clientName      String        @map("client_name")
-  startDate       DateTime      @map("start_date") @db.Date /// Lihat BR-07
-  endDate         DateTime?     @map("end_date") @db.Date   /// Lihat BR-07
+  startDate            DateTime      @map("start_date") @db.Date /// Lihat BR-07
+  operationalStartDate DateTime?     @map("operational_start_date") @db.Date /// Tanggal resmi mulai BERJALAN (nullable untuk data lama / PERSIAPAN)
+  endDate              DateTime?     @map("end_date") @db.Date   /// Lihat BR-07
   status          ProjectStatus @default(PERSIAPAN)
   timezone        String        @default("Asia/Jakarta")     /// Lihat BR-18 & NFR-04
   routineHolidays Int[]         @default([0]) @map("routine_holidays") /// 0=Minggu..6=Sabtu, Lihat BR-11

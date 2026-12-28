@@ -248,4 +248,51 @@ describe("TASK-04 Project Management — Unit & Integration Tests", () => {
     expect(Array.isArray(res.body.data)).toBe(true);
     expect(res.body.statusCounts).toEqual({ all: 3, BERJALAN: 2, PERSIAPAN: 1, SELESAI: 0 });
   });
+
+  it("[Alternatif D] createProject mengisi operationalStartDate hanya saat langsung BERJALAN", async () => {
+    vi.spyOn(ProjectRepository, "findByCode").mockResolvedValue(false);
+    const createSpy = vi.spyOn(ProjectRepository, "create").mockResolvedValue({
+      id: "proj-prep", code: "PRP01", name: "Prep", location: "Jkt", clientName: "C",
+      startDate: new Date("2026-12-20T00:00:00.000Z"), operationalStartDate: null, endDate: null,
+      status: ProjectStatus.PERSIAPAN, timezone: "Asia/Jakarta", routineHolidays: [0],
+      createdAt: new Date(), updatedAt: new Date(),
+    });
+    await ProjectService.createProject(adminActor, {
+      code: "PRP01", name: "Prep", location: "Jkt", clientName: "C",
+      startDate: "2026-12-20", status: ProjectStatus.PERSIAPAN, timezone: "Asia/Jakarta", routineHolidays: [0],
+    });
+    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ operationalStartDate: null }));
+
+    await ProjectService.createProject(adminActor, {
+      code: "RUN01", name: "Run", location: "Jkt", clientName: "C",
+      startDate: "2026-12-20", status: ProjectStatus.BERJALAN, timezone: "Asia/Jakarta", routineHolidays: [0],
+    });
+    expect(createSpy).toHaveBeenLastCalledWith(expect.objectContaining({
+      operationalStartDate: new Date("2026-12-20T00:00:00.000Z"),
+    }));
+  });
+
+  it("[Alternatif D] updateProject PERSIAPAN -> BERJALAN memakai input Owner atau default hari ini WIB dan memvalidasi endDate", async () => {
+    mockProjectAccessMeta({ status: ProjectStatus.PERSIAPAN, startDate: new Date("2026-12-01T00:00:00.000Z"), endDate: new Date("2026-12-30T00:00:00.000Z") });
+    const updateSpy = vi.spyOn(ProjectRepository, "update").mockResolvedValue({
+      id: "proj-1", code: "VLA01", name: "Villa", location: "B", clientName: "C",
+      startDate: new Date("2026-12-01T00:00:00.000Z"), operationalStartDate: new Date("2026-12-15T00:00:00.000Z"),
+      endDate: new Date("2026-12-30T00:00:00.000Z"), status: ProjectStatus.BERJALAN,
+      timezone: "Asia/Jakarta", routineHolidays: [0], createdAt: new Date(), updatedAt: new Date(),
+    });
+    const now = new Date("2026-12-28T03:00:00.000Z");
+    await ProjectService.updateProject(adminActor, "proj-1", { status: ProjectStatus.BERJALAN, operationalStartDate: "2026-12-15" }, now);
+    expect(updateSpy).toHaveBeenLastCalledWith("proj-1", expect.objectContaining({
+      status: ProjectStatus.BERJALAN, operationalStartDate: new Date("2026-12-15T00:00:00.000Z"),
+    }));
+
+    await ProjectService.updateProject(adminActor, "proj-1", { status: ProjectStatus.BERJALAN }, now);
+    expect(updateSpy).toHaveBeenLastCalledWith("proj-1", expect.objectContaining({
+      status: ProjectStatus.BERJALAN, operationalStartDate: new Date("2026-12-28T00:00:00.000Z"),
+    }));
+
+    await expect(
+      ProjectService.updateProject(adminActor, "proj-1", { status: ProjectStatus.BERJALAN, operationalStartDate: "2027-01-05" }, now),
+    ).rejects.toMatchObject({ code: "INVALID_PROJECT_DATES", statusCode: 400 });
+  });
 });

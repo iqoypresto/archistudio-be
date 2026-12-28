@@ -1,6 +1,6 @@
 import { Prisma, ProjectStatus, Role } from "@prisma/client";
 import { ProjectReadService } from "../../../shared/projects/project-read.service.js";
-import { parseDateOnlyUtc } from "../../../core/time/business-date.js";
+import { BUSINESS_TIMEZONE, parseDateOnlyUtc, toBusinessDateString } from "../../../core/time/business-date.js";
 import type { AuthenticatedUser } from "../../../core/security/express.js";
 import { ResponseError } from "../../../core/errors/response-error.util.js";
 import {
@@ -66,13 +66,31 @@ function resolveCompletedProjectUpdate(
   return { status: dto.status, completedAt: null };
 }
 
-function buildActiveUpdateData(dto: UpdateProjectDTO, now: Date): Prisma.ProjectUpdateInput {
+function resolveOperationalStartDate(
+  existing: ProjectAccessMeta,
+  dto: UpdateProjectDTO,
+  effectiveEnd: string | null,
+  now: Date,
+): Date | undefined {
+  const isActivating = existing.status === ProjectStatus.PERSIAPAN && dto.status === ProjectStatus.BERJALAN;
+  const candidate = isActivating
+    ? (dto.operationalStartDate ?? toBusinessDateString(now, BUSINESS_TIMEZONE))
+    : (dto.operationalStartDate ?? undefined);
+  const effective = candidate ?? existing.operationalStartDate?.toISOString().slice(0, 10);
+  if (effectiveEnd && effective && effectiveEnd < effective) {
+    throw new ResponseError("INVALID_PROJECT_DATES", "Tanggal selesai project tidak boleh lebih awal dari tanggal mulai berjalan.");
+  }
+  return candidate ? parseDateOnlyUtc(candidate) : undefined;
+}
+
+function buildActiveUpdateData(dto: UpdateProjectDTO, now: Date, operationalStartDate?: Date): Prisma.ProjectUpdateInput {
   return {
     ...(dto.code && { code: dto.code }),
     ...(dto.name && { name: dto.name }),
     ...(dto.location && { location: dto.location }),
     ...(dto.clientName && { clientName: dto.clientName }),
     ...(dto.startDate && { startDate: parseDateOnlyUtc(dto.startDate) }),
+    ...(operationalStartDate && { operationalStartDate }),
     ...(dto.endDate !== undefined && { endDate: dto.endDate ? parseDateOnlyUtc(dto.endDate) : null }),
     ...(dto.status && { status: dto.status }),
     ...(dto.status === ProjectStatus.SELESAI && { completedAt: now }),
@@ -109,6 +127,7 @@ export class ProjectService extends ProjectReadService {
       location: dto.location,
       clientName: dto.clientName,
       startDate: parseDateOnlyUtc(dto.startDate),
+      operationalStartDate: dto.status === ProjectStatus.BERJALAN ? parseDateOnlyUtc(dto.startDate) : null,
       endDate: dto.endDate ? parseDateOnlyUtc(dto.endDate) : null,
       status: dto.status,
       timezone: dto.timezone,
@@ -141,7 +160,8 @@ export class ProjectService extends ProjectReadService {
     const currentEnd = existing.endDate ? existing.endDate.toISOString().slice(0, 10) : null;
     const effectiveEnd = dto.endDate !== undefined ? dto.endDate : currentEnd;
     if (effectiveEnd && effectiveEnd < effectiveStart) throw new ResponseError("INVALID_PROJECT_DATES");
+    const operationalStartDate = resolveOperationalStartDate(existing, dto, effectiveEnd, now);
 
-    return ProjectRepository.update(id, buildActiveUpdateData(dto, now));
+    return ProjectRepository.update(id, buildActiveUpdateData(dto, now, operationalStartDate));
   }
 }

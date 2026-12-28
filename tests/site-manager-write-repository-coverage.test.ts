@@ -9,17 +9,29 @@ vi.mock("../src/core/config/prisma.client.js", () => ({
 
 import { assertManagerWrite, SiteManagerWriteRepository } from "../src/shared/site-manager-reports/site-manager-write.repository.js";
 
+const areaRow = {
+  id: "area-1", code: "A1", name: "Area",
+  project: {
+    id: "project-1", code: "P1", name: "Project", status: "BERJALAN",
+    startDate: new Date("2026-12-01T00:00:00.000Z"), operationalStartDate: null as Date | null,
+    endDate: null as Date | null, completedAt: null as Date | null,
+  },
+};
 const area = { id: "area-1", code: "A1", name: "Area", project: { id: "project-1", code: "P1", name: "Project" } };
 const weekly: ManagerReportContext = {
   authorId: "manager-1", areaId: area.id, type: SiteManagerReportType.WEEKLY,
   weekStart: new Date("2026-12-21T00:00:00.000Z"), eventDate: null,
 };
 
-function tx(options: { actor?: { id: string } | null; assignment?: typeof area | null } = {}) {
+function tx(options: { actor?: { id: string } | null; assignment?: typeof areaRow | null } = {}) {
   return {
     $queryRaw: vi.fn().mockResolvedValue([]),
     user: { findFirst: vi.fn().mockResolvedValue(options.actor === undefined ? { id: "manager-1" } : options.actor) },
-    siteManagerAssignment: { findFirst: vi.fn().mockResolvedValue(options.assignment === undefined ? { area } : options.assignment) },
+    siteManagerAssignment: {
+      findFirst: vi.fn().mockResolvedValue(
+        options.assignment === undefined ? { area: areaRow } : options.assignment ? { area: options.assignment } : null,
+      ),
+    },
   };
 }
 
@@ -51,7 +63,7 @@ describe("SiteManagerWriteRepository", () => {
     expect(inactive.$queryRaw).toHaveBeenCalledOnce();
 
     const active = tx();
-    await expect(assertManagerWrite(active as never, weekly, true)).resolves.toBe(area);
+    await expect(assertManagerWrite(active as never, weekly, true)).resolves.toEqual(area);
     expect(active.$queryRaw).toHaveBeenCalledTimes(3);
     expect(active.user.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: weekly.authorId, role: "SITE_MANAGER", isActive: true, deletedAt: null },
@@ -67,7 +79,7 @@ describe("SiteManagerWriteRepository", () => {
       weekStart: null, eventDate: new Date("2026-12-22T00:00:00.000Z"),
     };
     const scoped = tx();
-    await expect(assertManagerWrite(scoped as never, event)).resolves.toBe(area);
+    await expect(assertManagerWrite(scoped as never, event)).resolves.toEqual(area);
     const call = scoped.siteManagerAssignment.findFirst.mock.calls[0]?.[0] as { where: { AND: unknown[] } };
     expect(call.where.AND[0]).toMatchObject({ startDate: { lte: new Date("2026-12-23T00:00:00.000Z") } });
     expect(call.where.AND[0]).toMatchObject({ OR: [{ endDate: null }, { endDate: { gte: new Date("2026-12-23T00:00:00.000Z") } }] });
@@ -76,10 +88,27 @@ describe("SiteManagerWriteRepository", () => {
     await expect(assertManagerWrite(outside as never, event)).rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
   });
 
+  it("rejects PERSIAPAN projects for both weekly and urgent reports", async () => {
+    const preparing = { ...areaRow, project: { ...areaRow.project, status: "PERSIAPAN" } };
+    const transaction = tx({ assignment: preparing });
+    await expect(assertManagerWrite(transaction as never, weekly)).rejects.toMatchObject({ code: "PROJECT_NOT_RUNNING" });
+    await expect(assertManagerWrite(transaction as never, {
+      ...weekly, type: SiteManagerReportType.URGENT, weekStart: null, eventDate: new Date("2026-12-22T00:00:00.000Z"),
+    })).rejects.toMatchObject({ code: "PROJECT_NOT_RUNNING" });
+  });
+
+  it("uses operationalStartDate when checking project start bounds", async () => {
+    const shifted = { ...areaRow, project: { ...areaRow.project, operationalStartDate: new Date("2026-12-25T00:00:00.000Z") } };
+    const transaction = tx({ assignment: shifted });
+    await expect(assertManagerWrite(transaction as never, {
+      ...weekly, type: SiteManagerReportType.URGENT, weekStart: null, eventDate: new Date("2026-12-23T00:00:00.000Z"),
+    })).rejects.toMatchObject({ code: "AREA_SCOPE_FORBIDDEN" });
+  });
+
   it("forwards transaction and existing-week lookup calls to Prisma", async () => {
     const transaction = tx();
     mocks.transaction.mockImplementation(async (callback: (client: unknown) => unknown) => callback(transaction));
-    await expect(SiteManagerWriteRepository.context(weekly)).resolves.toBe(area);
+    await expect(SiteManagerWriteRepository.context(weekly)).resolves.toEqual(area);
 
     const existing = { id: "report-1" };
     mocks.existingWeekly.mockResolvedValue(existing);

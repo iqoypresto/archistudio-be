@@ -13,6 +13,7 @@ describe("BR-43/50/54 — konteks pengeluaran SPV", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-09T03:00:00Z"));
     vi.spyOn(ExpenseContextRepository, "active").mockResolvedValue([active]);
+    vi.spyOn(ExpenseContextRepository, "preparing").mockResolvedValue(null);
     vi.spyOn(ExpenseContextRepository, "history").mockResolvedValue([
       { area: active.area, project: active.area.project },
       { area: { id: "old-area", code: "B", name: "Lama" }, project: active.area.project },
@@ -35,7 +36,20 @@ describe("BR-43/50/54 — konteks pengeluaran SPV", () => {
     vi.mocked(ExpenseContextRepository.active).mockResolvedValue([]);
     expect((await ExpenseContextService.get(actor.id)).history).toHaveLength(2);
     expect((await ExpenseContextService.get(actor.id)).active).toBeNull();
+    expect((await ExpenseContextService.get(actor.id)).preparing).toBeNull();
     await expect(ExpenseContextService.resolve(actor.id, "2026-12-09")).rejects.toMatchObject({ statusCode: 403 });
+  });
+  it("assignment pada proyek PERSIAPAN mengembalikan preparing dan menolak tulis dengan PROJECT_NOT_RUNNING", async () => {
+    vi.mocked(ExpenseContextRepository.active).mockResolvedValue([]);
+    vi.mocked(ExpenseContextRepository.preparing).mockResolvedValue({
+      area: { id: "area-p", code: "AP", name: "Area Prep", project: { id: "proj-p", code: "PP", name: "Kedai Ahmed" } },
+    });
+    const ctx = await ExpenseContextService.get(actor.id);
+    expect(ctx.active).toBeNull();
+    expect(ctx.preparing?.project.name).toBe("Kedai Ahmed");
+    await expect(ExpenseContextService.resolve(actor.id, "2026-12-09")).rejects.toMatchObject({
+      statusCode: 422, code: "PROJECT_NOT_RUNNING",
+    });
   });
   it("assignment ganda tidak dipilih diam-diam", async () => {
     vi.mocked(ExpenseContextRepository.active).mockResolvedValue([active, active]);
