@@ -25,21 +25,28 @@ export async function assertManagerWrite(tx: Prisma.TransactionClient, input: Ma
     await tx.$queryRaw(Prisma.sql`SELECT id FROM areas WHERE id=${input.areaId} FOR UPDATE`);
   }
   const active = input.type === "URGENT" ? { startDate: { lte: today }, OR: [{ endDate: null }, { endDate: { gte: today } }] } : {};
-  const assignment = await tx.siteManagerAssignment.findFirst({ where: {
-    areaId: input.areaId, siteManagerId: input.authorId, AND: [active, { startDate: { lte: target }, OR: [{ endDate: null }, { endDate: { gte: target } }] }],
-    area: { deletedAt: null, project: { deletedAt: null } },
-  }, select: { area: { select: { id: true, code: true, name: true, project: {
+  const select = { startDate: true, endDate: true, area: { select: { id: true, code: true, name: true, project: {
     select: { id: true, code: true, name: true, status: true, startDate: true, operationalStartDate: true, endDate: true, completedAt: true },
-  } } } } });
-  if (!assignment) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
-  const project = assignment.area.project;
+  } } } } as const;
+  const baseWhere = { areaId: input.areaId, siteManagerId: input.authorId, area: { deletedAt: null, project: { deletedAt: null } } };
+  const assignment = await tx.siteManagerAssignment.findFirst({
+    where: { ...baseWhere, AND: [active, { startDate: { lte: target }, OR: [{ endDate: null }, { endDate: { gte: target } }] }] },
+    select,
+  });
+  const scopeAssignment = assignment ?? await tx.siteManagerAssignment.findFirst({
+    where: { ...baseWhere, ...active },
+    select,
+  });
+  if (!scopeAssignment) throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+  const project = scopeAssignment.area.project;
   if (project.status === "PERSIAPAN") throw new ResponseError("PROJECT_NOT_RUNNING");
   if (input.type === "URGENT" && project.status === "SELESAI") throw new ResponseError("PROJECT_ALREADY_COMPLETED");
   const effectiveStart = project.operationalStartDate ?? project.startDate;
   const completedFloor = new Date(target.toISOString().slice(0, 10) + "T00:00:00+07:00");
   if (target < effectiveStart || (project.endDate && target > project.endDate) || (project.completedAt && project.completedAt < completedFloor)) {
-    throw new ResponseError("AREA_SCOPE_FORBIDDEN");
+    throw new ResponseError("REPORT_DATE_OUTSIDE_PROJECT");
   }
+  if (!assignment) throw new ResponseError("ASSIGNMENT_ENDED");
   return { id: assignment.area.id, code: assignment.area.code, name: assignment.area.name,
     project: { id: project.id, code: project.code, name: project.name } };
 }
