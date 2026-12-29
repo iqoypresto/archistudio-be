@@ -7,27 +7,27 @@ CSRF_INVALID: { code: "CSRF_INVALID", status: 403,
 AUTHENTICATION_REQUIRED: {
     code: "AUTHENTICATION_REQUIRED",
     status: StatusCodes.UNAUTHORIZED,
-    message: "Anda belum login atau sesi telah berakhir.",
+    message: "Anda belum masuk atau sesi telah berakhir.",
   },
 AUTH_SESSION_MISSING: {
     code: "AUTH_SESSION_MISSING",
     status: StatusCodes.UNAUTHORIZED,
-    message: "Belum ada sesi login. Silakan masuk.",
+    message: "Silakan masuk terlebih dahulu.",
   },
 ACCESS_TOKEN_EXPIRED: {
     code: "ACCESS_TOKEN_EXPIRED",
     status: StatusCodes.UNAUTHORIZED,
-    message: "Sesi kedaluwarsa. Memperbarui sesi Anda.",
+    message: "Memperbarui akses masuk Anda…",
   },
 RATE_LIMITED: {
     code: "RATE_LIMITED",
     status: StatusCodes.TOO_MANY_REQUESTS,
-    message: "Terlalu banyak permintaan. Coba lagi setelah beberapa saat.",
+    message: "Terlalu banyak permintaan. Coba lagi beberapa saat lagi.",
   },
 IDEMPOTENCY_KEY_REUSED: {
     code: "IDEMPOTENCY_KEY_REUSED",
     status: StatusCodes.CONFLICT,
-    message: "Kunci idempotensi sudah dipakai untuk isi permintaan yang berbeda.",
+    message: "Permintaan ini sudah pernah dikirim dengan isi yang berbeda.",
   },
 CONTRACT_AMOUNT_EXCEEDED: {
     code: "CONTRACT_AMOUNT_EXCEEDED",
@@ -57,7 +57,7 @@ INVALID_CREDENTIALS: {
 REFRESH_TOKEN_INVALID: {
     code: "REFRESH_TOKEN_INVALID",
     status: StatusCodes.UNAUTHORIZED,
-    message: "Sesi tidak valid atau telah dicabut. Silakan login ulang.",
+    message: "Sesi Anda tidak valid atau telah berakhir. Silakan masuk ulang.",
   },
 ACCOUNT_INACTIVE: {
     code: "ACCOUNT_INACTIVE",
