@@ -18,7 +18,7 @@ DUPLICATE_REPORT_NUMBER: {
 INVALID_PROJECT_DATES: {
     code: "INVALID_PROJECT_DATES",
     status: StatusCodes.BAD_REQUEST,
-    message: "Tanggal selesai project tidak boleh lebih awal dari tanggal mulai.",
+    message: "Tanggal selesai proyek tidak boleh lebih awal dari tanggal mulai.",
   },
 INVALID_ASSIGNMENT_DATE: {
     code: "INVALID_ASSIGNMENT_DATE",
@@ -43,27 +43,27 @@ NO_WORK_REASON_OR_PHOTO_REQUIRED: {
 UNSUPPORTED_FILE_TYPE: {
     code: "UNSUPPORTED_FILE_TYPE",
     status: StatusCodes.BAD_REQUEST,
-    message: "Format file tidak didukung untuk fitur ini.",
+    message: "Format file tidak didukung.",
   },
 FILE_TOO_LARGE: {
     code: "FILE_TOO_LARGE",
     status: StatusCodes.REQUEST_TOO_LONG,
-    message: "Ukuran file melebihi batas untuk fitur ini.",
+    message: "Ukuran file terlalu besar.",
   },
 DATE_RANGE_TOO_LONG: {
     code: "DATE_RANGE_TOO_LONG",
     status: StatusCodes.BAD_REQUEST,
-    message: "Rentang tanggal maksimal 7 hari kalender.",
+    message: "Rentang tanggal maksimal 7 hari.",
   },
 INVALID_FILE_REFERENCE: {
     code: "INVALID_FILE_REFERENCE",
     status: StatusCodes.BAD_REQUEST,
-    message: "Referensi file tidak valid atau bukan milik sesi/entitas ini.",
+    message: "File yang dipilih tidak valid. Silakan unggah ulang file tersebut.",
   },
 UPLOAD_SESSION_EXPIRED: {
     code: "UPLOAD_SESSION_EXPIRED",
     status: StatusCodes.CONFLICT,
-    message: "Sesi upload sudah kedaluwarsa. Pilih kembali file untuk membuat sesi baru.",
+    message: "Waktu unggah habis. Silakan pilih ulang file.",
   },
 UPLOAD_SESSION_FINALIZING: {
     code: "UPLOAD_SESSION_FINALIZING",
@@ -73,12 +73,12 @@ UPLOAD_SESSION_FINALIZING: {
 UPLOAD_OFFSET_CONFLICT: {
     code: "UPLOAD_OFFSET_CONFLICT",
     status: StatusCodes.CONFLICT,
-    message: "Posisi upload berubah. Periksa status sesi lalu lanjutkan dari byte yang dikonfirmasi server.",
+    message: "Proses unggah terganggu. Coba ulangi unggah file ini.",
   },
 STORAGE_UNAVAILABLE: {
     code: "STORAGE_UNAVAILABLE",
     status: StatusCodes.SERVICE_UNAVAILABLE,
-    message: "Google Drive tidak dapat dijangkau atau kredensial Drive belum disetel. Coba lagi beberapa saat.",
+    message: "Penyimpanan file sedang tidak dapat dijangkau. Coba lagi beberapa saat.",
   },
 VALIDATION_ERROR: {
     code: "VALIDATION_ERROR",
@@ -88,17 +88,17 @@ VALIDATION_ERROR: {
 PROJECT_ALREADY_COMPLETED: {
     code: "PROJECT_ALREADY_COMPLETED",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
-    message: "Project sudah berstatus selesai dan tidak menerima laporan baru.",
+    message: "Proyek sudah berstatus selesai dan tidak menerima laporan baru.",
   },
 PROJECT_NOT_RUNNING: {
     code: "PROJECT_NOT_RUNNING",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
-    message: "Project masih berstatus persiapan dan belum menerima laporan atau pengeluaran baru.",
+    message: "Proyek masih berstatus persiapan dan belum menerima laporan atau pengeluaran baru.",
   },
 PROJECT_TIMEZONE_INVALID: {
     code: "PROJECT_TIMEZONE_INVALID",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
-    message: "Zona waktu project tidak valid. Periksa pengaturan zona waktu project.",
+    message: "Zona waktu proyek tidak valid. Periksa pengaturan zona waktu proyek.",
   },
 REPORT_DATE_INVALID: {
     code: "REPORT_DATE_INVALID",
@@ -108,7 +108,7 @@ REPORT_DATE_INVALID: {
 REPORT_DATE_OUTSIDE_PROJECT: {
     code: "REPORT_DATE_OUTSIDE_PROJECT",
     status: StatusCodes.UNPROCESSABLE_ENTITY,
-    message: "Tanggal laporan harus berada di dalam periode project.",
+    message: "Tanggal laporan harus berada di dalam periode proyek.",
   },
 REPORT_DATE_IN_FUTURE: {
     code: "REPORT_DATE_IN_FUTURE",

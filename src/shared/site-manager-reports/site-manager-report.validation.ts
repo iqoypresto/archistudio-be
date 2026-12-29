@@ -12,7 +12,7 @@ const common = z.object({
   }
   if (new Set(value.photos.map((item) => item.storedFileId)).size !== value.photos.length ||
     new Set(value.photos.map((item) => item.position)).size !== value.photos.length) {
-    ctx.addIssue({ code: "custom", path: ["photos"], message: "Foto atau urutan foto tidak boleh duplikat." });
+    ctx.addIssue({ code: "custom", path: ["photos"], message: "Ada foto yang dipilih lebih dari sekali." });
   }
 });
 
